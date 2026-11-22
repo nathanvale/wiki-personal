@@ -97,7 +97,7 @@ export function fingerprint(folder: string): string {
 }
 
 export const approved = (name: string) =>
-  readFileSync(join(root, "templates", name), "utf8");
+  readFileSync(join(root, "tests/fixtures/approved-templates", name), "utf8");
 
 export const personTemplate = `---
 type: entity
