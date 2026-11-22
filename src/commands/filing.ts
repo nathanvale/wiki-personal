@@ -19,7 +19,7 @@ const planIdentity = "wiki-personal.filing.plan";
 
 const recordOption = stringOption(
   "--record",
-  "Path to one unfiled inbox note, relative to the wiki root, such as wiki/inbox/melanie.md.",
+  "Path to one unfiled note in the inbox folder, relative to the wiki root, such as wiki/inbox/draft.md.",
   true,
 );
 
@@ -48,7 +48,7 @@ const plan = command({
   identity: planIdentity,
   route: ["filing", "plan"],
   summary:
-    "Plan how one unfiled playground-format note becomes a record in a named family, listing unmapped headings, borrowed dates and findings. It writes nothing.",
+    "Show the filing plan for one unfiled note in playground source format, with its unmapped headings, borrowed dates and findings. It writes nothing.",
   input: {
     ...noInput,
     options: [wikiOption, recordOption, familyOption, titleOption],
