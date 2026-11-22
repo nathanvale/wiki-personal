@@ -77,9 +77,9 @@ rule.
 _From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what the family table says and installed for what is in a wiki.
 
 **Installed family**:
-A defined family whose family template is in a wiki and whose heading rule is
-in that wiki's gate policy.
-_From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what the family table says and installed for what is in a wiki.
+A defined family whose family template is in a wiki. Where the wiki uses a
+gate policy, the family's heading rule is in that policy too.
+_From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what the family table says and installed for what is in a wiki; gate policy made optional by his ruling of 22 November 2026 (22:41 AEDT).
 
 **Reserved family**:
 A record family that the family table names with a family folder and no
@@ -198,12 +198,6 @@ _Avoid_: lapse, expiry
 The Claude Obsidian core that owns a wiki's ledgers, transactions and lint.
 _Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 
-**Routing verifier**:
-The installed read-only check that a draft is going to the right record, that
-its source was not taken in before, and that its evidence links open. It
-writes nothing.
-_From_: Nathan's ruling of 19 November 2026 (22:10 AEDT), adding routing verifier as its own term and no longer refusing verifier.
-
 **Gate policy**:
 The file that registers a wiki with the pilot ingest gate and holds its heading
 rules. The file calls a registered wiki a pilot.
@@ -273,6 +267,26 @@ The date by which a source must be checked again to still count as fresh. A
 sent email or a receipt keeps until its event ends, or for a year.
 _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
+**Section history**:
+For each section of one record, when it was added, when it last changed, how
+many times it changed and any earlier names, read from the record's history.
+_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
+
+**Untouched**:
+Said of a section that has not changed since it was added. A record needs at
+least three commits over thirty days before any section is called untouched.
+_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
+
+**Source locator**:
+Where a source sits in the source ledger, such as a Gmail message ID. Find
+record matches a record by its source locator.
+_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
+
+**Tool status**:
+What the status command reports: that the command-line tool runs. It is not a
+record's Status.
+_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
+
 **Status**:
 Where a record is in its life: seed while it is being planned, active while it
 is happening, archived once it is done or dropped.
@@ -295,16 +309,13 @@ Person template followed by the me sections, which come from the headings of
 the profile he already keeps (Nathan's ruling of 22 November 2026, 18:43 AEDT).
 _From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT.
 
-**Hardened**:
-Said of the wiki's design once every point on the hardened checklist is true.
-Real sources are taken in only after that.
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
-
 ## Retired terms
 
-These proposed terms from the pilot were never accepted by a ruling and are not
-used in this repository. Each line states why it was retired.
+These terms from the pilot are no longer used in this repository. Each line
+states why it was retired, and by whose ruling where Nathan had ruled on it.
 
+- **Routing verifier.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). Nothing in this repository uses it; its skill lives only on an unmerged dotfiles branch.
+- **Hardened.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). No hardened checklist exists, and real notes were filed from 22 November 2026.
 - **Ingest gate.** Retired on 22 November 2026. No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
 - **Mined.** Retired on 22 November 2026. Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts Nathan's 22 November 2026 rulings for `wiki/inbox/`, Filing and Filing plan.
 - **Cutover.** Retired on 22 November 2026. Never accepted and unused in code; it referred to the old playground's vault routing file.
