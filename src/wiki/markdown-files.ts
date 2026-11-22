@@ -82,10 +82,8 @@ function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
   );
 }
 
-function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
-  const content = unixLineEndings(
-    readFileSync(join(wikiRoot, path), "utf8").replace(/^\uFEFF/, ""),
-  );
+export function parseNote(path: string, text: string): Note {
+  const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
   const block = headerPattern.exec(content)?.[1] ?? "";
   const properties = parsed(block);
   return {
@@ -98,6 +96,10 @@ function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
     recordId: asWritten(block, "record_id"),
     contactSources: texts(properties["contact_sources"]),
   };
+}
+
+function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
+  return parseNote(path, readFileSync(join(wikiRoot, path), "utf8"));
 }
 
 export function folderOf(path: string): string | null {

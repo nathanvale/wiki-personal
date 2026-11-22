@@ -1,5 +1,10 @@
-import { commonCauses, station } from "agent-cli-kernel";
+import { resolve } from "node:path";
+import { command, commonCauses, station } from "agent-cli-kernel";
 import type { JsonValue } from "agent-cli-kernel";
+import { familyTable } from "../families/family-table.ts";
+import { checkRecord } from "../records/check-record.ts";
+import type { FindingKind } from "../records/check-record.ts";
+import { isWikiRoot, readRecords } from "../wiki/markdown-files.ts";
 
 const unchanged = {
   completed: [],
@@ -126,4 +131,38 @@ export function preconditionUnmet<const Identity extends string>(
 
 export function report(message: string, data: unknown) {
   return { message, data: json(data), effects: unchanged } as const;
+}
+
+export function recordCheckCommand<const Identity extends string>(
+  identity: Identity,
+  route: readonly [string, ...string[]],
+  summary: string,
+  kinds: ReadonlySet<FindingKind>,
+) {
+  return command({
+    identity,
+    route,
+    summary,
+    input: wikiInput,
+    capabilities: {},
+    stations: wikiStations(identity),
+    run: (input, context) => {
+      const wikiRoot = resolve(input["--wiki"]);
+      if (!isWikiRoot(wikiRoot))
+        return context.result(preconditionUnmet(identity), noWikiRoot);
+      const notes = readRecords(wikiRoot);
+      const findings = notes.flatMap((note) =>
+        checkRecord(note, familyTable).filter((finding) =>
+          kinds.has(finding.kind),
+        ),
+      );
+      return context.result(
+        succeeded(identity),
+        report(`${findings.length} findings in ${notes.length} notes.`, {
+          notes: notes.length,
+          findings,
+        }),
+      );
+    },
+  });
 }
