@@ -169,6 +169,18 @@ function withoutCode(markdown: string): string {
     .replace(/`[^`\n]*`/g, "");
 }
 
+export function sectionBodies(text: string): Map<string, string> {
+  const parts = withoutCode(
+    unixLineEndings(text).replace(headerPattern, ""),
+  ).split(/^## (.+?)[ \t]*$/m);
+  const sections = new Map<string, string>();
+  for (let index = 1; index < parts.length - 1; index += 2) {
+    const name = parts[index] ?? "";
+    sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
+  }
+  return sections;
+}
+
 export function sectionsOf(note: Note): Map<string, string> {
   const parts = withoutCode(note.text.replace(headerPattern, "")).split(
     /^## (.+?)[ \t]*$/m,
