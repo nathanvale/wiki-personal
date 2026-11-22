@@ -1,0 +1,58 @@
+import type { Ledgers, Source } from "../wiki/ledgers.ts";
+import { normalized } from "../wiki/markdown-files.ts";
+import type { Note } from "../wiki/markdown-files.ts";
+
+export type MatchedOn = "source" | "record-id" | "title" | "alias" | "partial-name";
+export type Match = { readonly path: string; readonly matchedOn: readonly MatchedOn[] };
+export type Found = {
+  readonly query: string;
+  readonly answer: "none" | "one" | "several";
+  readonly matches: readonly Match[];
+  readonly missingNotes: readonly string[];
+  readonly sourceLedger: "read" | "missing" | "invalid";
+};
+
+type Hit = readonly [path: string, on: MatchedOn];
+
+function names(source: Source, query: string): boolean {
+  return source.locator === query || source.locator === `gmail-message:${query}` || source.fingerprint === query;
+}
+
+function exactHits(note: Note, query: string, wanted: string): Hit[] {
+  const hits: Hit[] = [];
+  if (note.recordId === query) hits.push([note.path, "record-id"]);
+  if (note.title !== null && normalized(note.title) === wanted) hits.push([note.path, "title"]);
+  if (note.aliases.some((alias) => normalized(alias) === wanted)) hits.push([note.path, "alias"]);
+  return hits;
+}
+
+function partialHits(notes: readonly Note[], wanted: string): Hit[] {
+  return notes
+    .filter((note) => [note.title ?? "", ...note.aliases].some((name) => normalized(name).includes(wanted)))
+    .map((note) => [note.path, "partial-name"]);
+}
+
+function answerOf(matches: number): Found["answer"] {
+  if (matches === 0) return "none";
+  return matches === 1 ? "one" : "several";
+}
+
+export function findRecord(notes: readonly Note[], ledgers: Ledgers, query: string): Found {
+  const asTyped = query.trim();
+  const wanted = normalized(query);
+  const existing = new Set(notes.map((note) => note.path));
+  const listed = ledgers.status === "read" ? ledgers.sources.filter((source) => names(source, asTyped)).flatMap((source) => source.notePaths) : [];
+  const exact: Hit[] = [
+    ...listed.filter((path) => existing.has(path)).map((path): Hit => [path, "source"]),
+    ...(wanted === "" ? [] : notes.flatMap((note) => exactHits(note, asTyped, wanted))),
+  ];
+  const hits = exact.length > 0 || wanted === "" ? exact : partialHits(notes, wanted);
+  const paths = [...new Set(hits.map(([path]) => path))].sort();
+  return {
+    query,
+    answer: answerOf(paths.length),
+    matches: paths.map((path) => ({ path, matchedOn: [...new Set(hits.filter(([hit]) => hit === path).map(([, on]) => on))] })),
+    missingNotes: [...new Set(listed.filter((path) => !existing.has(path)))].sort(),
+    sourceLedger: ledgers.status,
+  };
+}
