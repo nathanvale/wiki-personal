@@ -11,7 +11,7 @@ Keep domain implementation in separate files and preserve one public application
 Check command: bun run check
 Smoke: bun run start --help
 Source packet: /Users/nathanvale/code/scratch/claude-obsidian-pilot
-Template source: 0039ef359dad9f86bffb087aa146fa8624556a2b
+Template source: 5cdccf68253658b212cdd753720f27cf0fddb8ae
 
 ## Personal home
 

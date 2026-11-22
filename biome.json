@@ -10,7 +10,6 @@
       "!**/.fallow",
       "!**/bun.lock",
       "!templates",
-      "!wiki",
       "!tests/fixtures/approved-templates"
     ]
   },
@@ -18,6 +17,11 @@
     "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
   },
   "linter": {
     "enabled": false
