@@ -29,21 +29,45 @@ contact_sources: []
 
 <!-- Details that are unverified, in conflict or of unclear origin. Say what is not recorded. Omit this section if empty. -->
 
-## Values
+## Identity and roles
 
-<!-- What matters most to Nathan. Omit this section if empty. -->
+<!-- Who Nathan is and the roles he holds, in his own words. Omit this section if empty. -->
 
-## Goals
+## Personality and humour
 
-<!-- Current goals, each with an "As of" date. Omit this section if empty. -->
+<!-- How Nathan describes his personality and sense of humour, in his own words, with no assessment scores. Omit this section if empty. -->
 
-## Routines
+## Family and relationships
 
-<!-- Regular routines that plans should respect. Omit this section if empty. -->
+<!-- Nathan as a partner, a father and a family member. Omit this section if empty. -->
+
+## Inner life
+
+<!-- Emotions, grief and growth, each line linked to its evidence. Omit this section if empty. -->
+
+## Work and creative life
+
+<!-- Career, craft and creative work. Omit this section if empty. -->
+
+## What lights me up
+
+<!-- What gives Nathan energy and joy. Omit this section if empty. -->
+
+## How I show up for others
+
+<!-- How Nathan supports the people around him. Omit this section if empty. -->
+
+## Health
+
+<!-- Link to the health note; keep health details there. Omit this section if empty. -->
 
 ## Working preferences
 
-<!-- How Nathan likes work and plans presented. Omit this section if empty. -->
+<!-- Link to the agent instructions that own how to work with Nathan; keep the details there. Omit this section if empty. -->
+
+## Signals
+
+<!-- New observations as they arrive, each with a date and a link to its source. Omit this section if empty. -->
 
 ## Evidence
 

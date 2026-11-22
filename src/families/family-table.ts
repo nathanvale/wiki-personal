@@ -52,27 +52,44 @@ const personHeadings: readonly Heading[] = [
   evidence,
 ];
 
+const meSection = (name: string, hint: string): Heading => ({
+  name,
+  hint: `${hint}${omit}`,
+  optional: true,
+});
+
 const meSections: readonly Heading[] = [
-  {
-    name: "Values",
-    hint: `What matters most to Nathan.${omit}`,
-    optional: true,
-  },
-  {
-    name: "Goals",
-    hint: `Current goals, each with an "As of" date.${omit}`,
-    optional: true,
-  },
-  {
-    name: "Routines",
-    hint: `Regular routines that plans should respect.${omit}`,
-    optional: true,
-  },
-  {
-    name: "Working preferences",
-    hint: `How Nathan likes work and plans presented.${omit}`,
-    optional: true,
-  },
+  meSection(
+    "Identity and roles",
+    "Who Nathan is and the roles he holds, in his own words.",
+  ),
+  meSection(
+    "Personality and humour",
+    "How Nathan describes his personality and sense of humour, in his own words, with no assessment scores.",
+  ),
+  meSection(
+    "Family and relationships",
+    "Nathan as a partner, a father and a family member.",
+  ),
+  meSection(
+    "Inner life",
+    "Emotions, grief and growth, each line linked to its evidence.",
+  ),
+  meSection("Work and creative life", "Career, craft and creative work."),
+  meSection("What lights me up", "What gives Nathan energy and joy."),
+  meSection(
+    "How I show up for others",
+    "How Nathan supports the people around him.",
+  ),
+  meSection("Health", "Link to the health note; keep health details there."),
+  meSection(
+    "Working preferences",
+    "Link to the agent instructions that own how to work with Nathan; keep the details there.",
+  ),
+  meSection(
+    "Signals",
+    "New observations as they arrive, each with a date and a link to its source.",
+  ),
 ];
 
 function contactFamily(

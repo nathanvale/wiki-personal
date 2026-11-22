@@ -256,9 +256,13 @@ _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight te
 
 **Me note**:
 The one note about Nathan himself. It has everything a Person note has, plus
-his values, goals, routines and working preferences. It is the only record in
+the me sections: identity and roles, personality and humour, family and
+relationships, inner life, work and creative life, what lights him up, how he
+shows up for others, pointers to his health note and working preferences, and
+signals. It is the only record in
 the me family, and it carries no assessment scores. Its family template is the
-Person template followed by the me sections.
+Person template followed by the me sections, which come from the headings of
+the profile he already keeps (Nathan's ruling of 22 November 2026, 18:43 AEDT).
 _From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT.
 
 **Hardened**:

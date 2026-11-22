@@ -10,7 +10,18 @@ const personHeadings = [
   "Open questions",
 ];
 
-const meSections = ["Values", "Goals", "Routines", "Working preferences"];
+const meSections = [
+  "Identity and roles",
+  "Personality and humour",
+  "Family and relationships",
+  "Inner life",
+  "Work and creative life",
+  "What lights me up",
+  "How I show up for others",
+  "Health",
+  "Working preferences",
+  "Signals",
+];
 
 function templates(): Record<string, string> {
   return wiki("families", "render").envelope.result.data[
