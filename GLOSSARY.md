@@ -1,9 +1,9 @@
 # Wiki CLI glossary
 
 This file is the source of truth for the words the wiki CLI owns: a wiki and
-its records, the family table, the checks the CLI runs and what they report.
-No other glossary defines them. `GLOSSARY-MAP.md` names the glossaries that own
-every other word.
+its records, the family table, filing, the checks the CLI runs and what they
+report. No other glossary defines them. `GLOSSARY-MAP.md` names the glossaries
+that own every other word.
 
 Nathan settles a term. A term with a `_From_` line is accepted, and that line
 names the ruling it comes from. Every other term is proposed.
@@ -11,38 +11,41 @@ names the ruling it comes from. Every other term is proposed.
 ## Language
 
 An `_Avoid_` line lists words not to use for its term. A note in parentheses
-says when. A word with no note is refused in every file and folder name.
+says when: it covers the words before it, back to the previous note or
+semicolon. A word with no note after it is refused in every file and folder
+name.
 
 ### A wiki and what it holds
 
 **Wiki**:
-One domain's Markdown knowledge, run by the engine: its records, family
-templates, evidence and ledgers. The engine and Obsidian call it a vault.
+One domain's Markdown knowledge: its records, family templates, evidence and,
+when the engine runs on it, its ledgers. The engine and Obsidian call it a
+vault.
 _Avoid_: vault, second brain, knowledge base
 
 **Wiki root**:
 The folder that holds one wiki. The CLI's `--wiki` option takes a wiki root.
-_Avoid_: vault, repo, domain home (for a wiki root: a domain home is the repository)
+_Avoid_: vault, repo; domain home (for a wiki root: a domain home is the repository)
 _From_: Nathan's ruling of 19 November 2026 (21:00 AEDT), accepting wiki root and the `--wiki` option in place of vault.
 
 **Wiki folder**:
-The `wiki/` folder inside a wiki root. It holds the family folders and the
-ledgers. The engine fixes its name.
-_Avoid_: wiki (for the folder: a wiki is the whole), wiki notes (the engine has its own notes folder inside the wiki folder), vault
+The `wiki/` folder inside a wiki root. It holds the family folders, the
+family-free folders and, when present, the ledgers. The engine fixes its name.
+_Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes (the engine has its own notes folder inside the wiki folder)
 _From_: Nathan's ruling of 19 November 2026 (21:58 AEDT), choosing wiki folder over wiki notes.
 
 **Note**:
 One Markdown file inside the wiki folder. It holds knowledge. A family
 template, a design doc and an instruction file such as `AGENTS.md` are not
 notes.
-_Avoid_: page (the engine's word), document
+_Avoid_: page (the engine's word); document
 _From_: Nathan's ruling of 19 November 2026 (22:18 AEDT), making a note only a Markdown file inside the wiki folder.
 
 **Record**:
 A note that owns one thing, such as one person or one project, and belongs to
 a record family. In everyday speech a record may be named by its family: a
 Person note or a Reference note is a record.
-_Avoid_: entity (the engine's page type), entry
+_Avoid_: entity (the engine's page type); entry
 _From_: Nathan's ruling of 19 November 2026 (22:15 AEDT), keeping record as the precise word with Person note and Reference note still allowed.
 
 **Record ID**:
@@ -59,11 +62,11 @@ Another name a reader might use to look for a record.
 The grouping of records by what they own, such as people, projects or
 products. A family decides the record's folder, its family template and its
 headings. Say family once the context is clear.
-_Avoid_: type (the engine's native type), category, taxonomy, kind (for a family: a finding has a kind)
+_Avoid_: type (the engine's native type); category, taxonomy; kind (for a family: a finding has a kind)
 
 **Family table**:
-The one table that defines every record family, the discovery tags and the
-accepted renames.
+The one table that defines every record family, the reserved families, the
+family-free folders, the base tag, the discovery tags and the accepted renames.
 
 **Family folder**:
 The one folder inside the wiki folder that holds a family's records.
@@ -95,7 +98,7 @@ _From_: Nathan's ruling of 22 November 2026 (17:56 AEDT).
 
 **Family-free folder**:
 A folder inside the wiki folder that holds records of any family or none. The
-inbox and the archive are family-free.
+inbox folder and the archive are family-free.
 _From_: Nathan's ruling of 22 November 2026 (17:29 AEDT).
 
 **Unfiled**:
@@ -104,7 +107,7 @@ vault and files each one himself; no rule checks a note until it is filed.
 _From_: Nathan's ruling of 22 November 2026 (17:29 AEDT): he sorts the inbox by eye, not an agent.
 
 **Inbox folder**:
-The wiki's `inbox/` folder, where unfiled notes wait.
+The `wiki/inbox/` folder inside the wiki folder, where unfiled notes wait.
 _Avoid_: inbox (unqualified: the engine owns Inbox)
 _From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
@@ -128,8 +131,9 @@ _From_: Nathan's ruling of 22 November 2026 (21:26 AEDT).
 
 **Record check**:
 Every rule about one record on its own: its folder, family, tags, headings,
-title, summary, links and body. Two records that share a name or an ID form a
-duplicate group, which is not a record check.
+title, summary, links and body. Two records that share a record ID, a contact
+source, or a title or alias within one family form a duplicate group, which is
+not a record check.
 _From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Family template**:
@@ -149,7 +153,7 @@ The tag every record carries.
 **Discovery tag**:
 A tag that says where a reader might look. One discovery tag can cross
 families.
-_Avoid_: label (a provenance label is a different thing), category
+_Avoid_: label (a provenance label is a different thing); category
 
 **Accepted rename**:
 A change of a family name, a family folder or a heading that Nathan accepted
@@ -169,7 +173,7 @@ date, one provenance label and a link.
 _Avoid_: claim (unqualified: the engine's claim ledger holds ledger claims)
 
 **Ledger claim**:
-One entry in the engine's claim ledger.
+One row in the engine's claim ledger.
 _Avoid_: claim (unqualified)
 
 **Provenance label**:
@@ -182,7 +186,7 @@ Words that name a personality assessment or its results.
 
 **Fingerprint**:
 The SHA-256 of a source's content.
-_Avoid_: checksum, digest, hash (unqualified)
+_Avoid_: checksum, digest; hash (unqualified)
 
 **First failing day**:
 The first date on which the engine fails an accepted ledger claim.
@@ -194,11 +198,6 @@ _Avoid_: lapse, expiry
 The Claude Obsidian core that owns a wiki's ledgers, transactions and lint.
 _Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 
-**Ingest gate**:
-The installed step that applies a reviewed draft to a registered wiki. It
-refuses a draft unless the routing verifier has passed it.
-_Avoid_: gate (unqualified: the template's gates are its own checks)
-
 **Routing verifier**:
 The installed read-only check that a draft is going to the right record, that
 its source was not taken in before, and that its evidence links open. It
@@ -206,9 +205,9 @@ writes nothing.
 _From_: Nathan's ruling of 19 November 2026 (22:10 AEDT), adding routing verifier as its own term and no longer refusing verifier.
 
 **Gate policy**:
-The file that registers a wiki with the ingest gate and holds its heading
+The file that registers a wiki with the pilot ingest gate and holds its heading
 rules. The file calls a registered wiki a pilot.
-_Avoid_: policy (unqualified), config (for this file), pilot (the Personal plugin's word: it appears here only where the CLI reads the gate policy)
+_Avoid_: policy (unqualified), config (for this file), gate (unqualified: the template's gates are its own checks), pilot (the Personal plugin's word: it appears here only where the CLI reads the gate policy)
 _From_: Nathan's ruling of 19 November 2026 (22:21 AEDT), keeping `--pilot` as the Personal plugin's word, as with the engine's `--vault`.
 
 ### What a check reports
@@ -238,13 +237,15 @@ One record that a search found, with what it matched on.
 
 **Answer**:
 What a search for a record comes to: none, one or several.
-_Avoid_: verdict (the stamp check gives a verdict), result, ruling (a ruling is one of Nathan's decisions)
+_Avoid_: verdict (the template's gates give a verdict), result (for a search answer: a command returns a kernel result), ruling (a ruling is one of Nathan's decisions)
 _From_: Nathan's ruling of 19 November 2026 (22:19 AEDT), keeping answer for a search and calling his decisions rulings.
 
 ### Running the wiki
 
-The CLI does not use these words yet. They come from Nathan's grilling
-decisions of 19 November 2026.
+Words for operating the wiki from Nathan's rulings of 19 November 2026 (with
+Me note updated on 22 November 2026). The CLI already uses Status, Me note and
+Conflict; the remaining intake and lifecycle terms are accepted for upcoming
+work.
 
 **Candidate**:
 A source the coordinator proposes for intake. Nathan picks which candidates go
@@ -264,7 +265,7 @@ _From_: Nathan's ruling of 19 November 2026 (22:28 AEDT), sending every later so
 **Skipped source**:
 A source Nathan chose not to take in. It is recorded as rejected, so it is not
 proposed again.
-_Avoid_: skip record (the record of it is a rejected entry in the engine's source ledger)
+_Avoid_: skip record (the record of it is a rejected row in the engine's source ledger)
 _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Refresh date**:
@@ -299,10 +300,11 @@ Said of the wiki's design once every point on the hardened checklist is true.
 Real sources are taken in only after that.
 _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
-**Mined**:
-Said of the playground once Nathan has brought across every project he chose.
-Mining a note means bringing it into the wiki through the engine's inbox.
+## Retired terms
 
-**Cutover**:
-The moment the vault routing file names `wiki-personal` as the home for
-personal knowledge.
+These proposed terms from the pilot were never accepted by a ruling and are not
+used in this repository. Each line states why it was retired.
+
+- **Ingest gate.** Retired on 22 November 2026. No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
+- **Mined.** Retired on 22 November 2026. Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts Nathan's 22 November 2026 rulings for `wiki/inbox/`, Filing and Filing plan.
+- **Cutover.** Retired on 22 November 2026. Never accepted and unused in code; it referred to the old playground's vault routing file.
