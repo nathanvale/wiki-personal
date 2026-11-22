@@ -99,9 +99,38 @@ inbox and the archive are family-free.
 _From_: Nathan's ruling of 22 November 2026 (17:29 AEDT).
 
 **Unfiled**:
-Said of a note in the inbox. Nathan copies notes there from an old vault and
-files each one himself; no rule checks a note until it is filed.
+Said of a note in the inbox folder. Nathan copies notes there from an old
+vault and files each one himself; no rule checks a note until it is filed.
 _From_: Nathan's ruling of 22 November 2026 (17:29 AEDT): he sorts the inbox by eye, not an agent.
+
+**Inbox folder**:
+The wiki's `inbox/` folder, where unfiled notes wait.
+_Avoid_: inbox (unqualified: the engine owns Inbox)
+_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
+
+**Filing**:
+Turning an unfiled note into a record in its family folder. Nathan names the
+family; filing changes the note's shape, never his choice of family.
+_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
+
+**Filing plan**:
+The read-only view of one filing: the record the note would become and every
+finding it would still have. Applying it is a separate step Nathan runs.
+_Avoid_: proposal (the vault context's word)
+_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
+
+**Source format**:
+The way one old vault writes a note, such as the playground's short person
+notes or the legacy vault's long profiles. Each source format has its own
+filing plan converter; what does not map stays in the old vault, linked from
+the record's Evidence.
+_From_: Nathan's ruling of 22 November 2026 (21:26 AEDT).
+
+**Record check**:
+Every rule about one record on its own: its folder, family, tags, headings,
+title, summary, links and body. Two records that share a name or an ID form a
+duplicate group, which is not a record check.
+_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Family template**:
 The Markdown file a new record of one family starts from.
