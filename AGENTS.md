@@ -1,12 +1,17 @@
 # Repository commands
 
+The kernel's skills are installed under `.agents/skills/` (and linked under `.claude/skills/`). Read the matching skill before working:
+
+- Write commands on the agent-cli-kernel package: read `.agents/skills/agent-cli-kernel/SKILL.md`.
+- Prove that a CLI built on agent-cli-kernel really works, the way a user meets it: read `.agents/skills/verify-cli/SKILL.md`.
+
 Use the existing repository CLI at src/cli.ts. Add commands through src/commands.ts.
 Keep domain implementation in separate files and preserve one public application CLI.
 
 Check command: bun run check
 Smoke: bun run start --help
 Source packet: /Users/nathanvale/code/scratch/claude-obsidian-pilot
-Template source: 8062fbaa9403b743bf9fd3dc94098c9dc8f0f23b
+Template source: 0039ef359dad9f86bffb087aa146fa8624556a2b
 
 ## Personal home
 
