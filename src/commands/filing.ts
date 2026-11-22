@@ -3,6 +3,7 @@ import { command } from "agent-cli-kernel";
 import { familyTable } from "../families/family-table.ts";
 import { planPlaygroundFiling } from "../filing/playground.ts";
 import { folderOf, isWikiRoot, readNoteText } from "../wiki/markdown-files.ts";
+import { utcDay } from "../wiki/values.ts";
 import {
   noInput,
   noWikiRoot,
@@ -36,13 +37,6 @@ const titleOption = stringOption(
   false,
   256,
 );
-
-function localDay(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 const plan = command({
   identity: planIdentity,
@@ -86,7 +80,7 @@ const plan = command({
         sourceText,
         family: chosenFamily,
         explicitTitle: input["--title"] ?? null,
-        today: localDay(new Date()),
+        today: utcDay(new Date()),
       },
       familyTable,
     );

@@ -43,7 +43,6 @@ type SectionMappingState = {
   readonly familyHeadingKeys: ReadonlySet<string>;
   readonly sourceUpdated: string | null;
   readonly playgroundLink: string;
-  readonly keepWords: ReadonlySet<string>;
   readonly mapped: Map<string, string>;
   readonly unmappedHeadings: string[];
   readonly borrowedDates: BorrowedDate[];
@@ -158,17 +157,6 @@ function collectTags(
   return [table.baseTag, ...approved];
 }
 
-function lowerSentenceStart(
-  text: string,
-  keepWords: ReadonlySet<string>,
-): string {
-  const word = /^([A-Za-z][A-Za-z'\u2019-]*)/.exec(text)?.[1];
-  if (word === undefined || word === "I" || word === "Nathan") return text;
-  if (word.length >= 2 && word === word.toUpperCase()) return text;
-  if (keepWords.has(word.toLowerCase())) return text;
-  return `${word.slice(0, 1).toLowerCase()}${text.slice(1)}`;
-}
-
 function bulletItems(body: string): string[] {
   const items: string[] = [];
   for (const line of body.split("\n")) {
@@ -203,7 +191,6 @@ function mapNathanToldUs(
   body: string,
   sourceUpdated: string | null,
   playgroundLink: string,
-  keepWords: ReadonlySet<string>,
   borrowedDates: BorrowedDate[],
 ): string | null {
   const claims = bulletItems(body);
@@ -214,20 +201,19 @@ function mapNathanToldUs(
       const ownDate = own === null ? null : isoDate(own[1]);
       const bodyText = ownDate === null ? raw : (own?.[2] ?? "").trim();
       const cleaned = bodyText.replace(/^nathan['\u2019]s report:\s*/i, "");
-      const phrased = lowerSentenceStart(cleaned, keepWords);
       const linkSuffix = `([playground note](${playgroundLink}))`;
       if (ownDate !== null)
-        return `- As of ${ownDate}, Nathan's report: ${phrased} ${linkSuffix}`;
+        return `- As of ${ownDate}, Nathan's report: ${cleaned} ${linkSuffix}`;
       if (sourceUpdated !== null) {
         borrowedDates.push({
           section: "Current relationship context",
           date: sourceUpdated,
           from: "source front matter updated",
-          detail: phrased,
+          detail: cleaned,
         });
-        return `- As of ${sourceUpdated}, Nathan's report: ${phrased} ${linkSuffix}`;
+        return `- As of ${sourceUpdated}, Nathan's report: ${cleaned} ${linkSuffix}`;
       }
-      return `- Nathan's report: ${phrased} ${linkSuffix}`;
+      return `- Nathan's report: ${cleaned} ${linkSuffix}`;
     })
     .join("\n");
 }
@@ -303,18 +289,6 @@ function buildFrontMatter(options: {
   return lines.join("\n");
 }
 
-function keepNameWords(
-  title: string,
-  aliases: readonly string[],
-): ReadonlySet<string> {
-  return new Set(
-    [title, ...aliases]
-      .flatMap((name) => name.split(/\s+/))
-      .map((word) => word.toLowerCase())
-      .filter((word) => word !== ""),
-  );
-}
-
 function setIfPresent(
   mapped: Map<string, string>,
   key: string,
@@ -357,7 +331,6 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
         section.body,
         state.sourceUpdated,
         state.playgroundLink,
-        state.keepWords,
         state.borrowedDates,
       ),
     );
@@ -405,11 +378,7 @@ export function planPlaygroundFiling(
     stringList(properties["aliases"]),
   );
   const { contactSources, droppedHandles } = collectContactHandles(properties);
-  const rawSummary = nonBlank(properties["summary"]);
-  const summary =
-    rawSummary === null
-      ? null
-      : rawSummary.replace(/\bthis pilot note\b/gi, "this note");
+  const summary = nonBlank(properties["summary"]);
   const playgroundLink = playgroundSourceLink(
     input.sourcePath,
     input.family,
@@ -421,7 +390,6 @@ export function planPlaygroundFiling(
     ),
     sourceUpdated: dateValue(properties["updated"]),
     playgroundLink,
-    keepWords: keepNameWords(title, aliases),
     mapped: new Map<string, string>(),
     unmappedHeadings: [],
     borrowedDates: [],

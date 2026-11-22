@@ -1,15 +1,9 @@
 import { expect, test } from "bun:test";
+import { utcDay } from "../src/wiki/values.ts";
 import { fingerprint, wiki, wikiFixture } from "./support/wiki.ts";
 
-function localDay(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
-  const today = localDay(new Date());
+  const today = utcDay(new Date());
   const folder = wikiFixture({
     "wiki/inbox/robin.md": [
       "---",
@@ -89,7 +83,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
       section: "Current relationship context",
       date: "2026-08-06",
       from: "source front matter updated",
-      detail: "this friendship started at the bayside boatshed.",
+      detail: "This friendship started at the bayside boatshed.",
     },
   ]);
 
@@ -105,7 +99,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
     "family: person",
     'aliases: ["Robin", "Rob"]',
     'contact_sources: ["google:people/c1000000099", "google:people/c1000000100"]',
-    'summary: "Invented friend; this note keeps only context useful for staying in touch."',
+    'summary: "Invented friend; this pilot note keeps only context useful for staying in touch."',
     "---",
     "",
     "# Robin Vance",
@@ -117,7 +111,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
     "",
     "## Current relationship context",
     "",
-    "- As of 2026-08-06, Nathan's report: this friendship started at the bayside boatshed. ([playground note](../../../my-second-brain-playground/people/robin.md))",
+    "- As of 2026-08-06, Nathan's report: This friendship started at the bayside boatshed. ([playground note](../../../my-second-brain-playground/people/robin.md))",
     "",
     "## Open questions",
     "",
@@ -193,7 +187,7 @@ test("filing plan lists unmapped headings, skips flagging explicit dates and rep
       section: "Current relationship context",
       date: "2026-07-15",
       from: "source front matter updated",
-      detail: "prefers quiet cafes.",
+      detail: "Prefers quiet cafes.",
     },
   ]);
   const findingKinds = (data["findings"] as { kind: string }[])
@@ -341,4 +335,60 @@ test("filing plan maps organization notes and reports sections that the chosen f
   expect(data["targetPath"]).toBe("wiki/organizations/harbour-press.md");
   expect(data["unmappedHeadings"]).toEqual(["Nathan told us"]);
   expect(data["findings"]).toEqual([]);
+});
+
+test("filing plan carries source summary and claim text across word for word without special-case rewrites", () => {
+  const sourceSummary =
+    "Invented neighbour; this pilot note keeps only context useful for sharing garden tools.";
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      `summary: ${JSON.stringify(sourceSummary)}`,
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "### Relationship",
+      "",
+      "Morgan is an invented neighbour next door.",
+      "",
+      "## Nathan told us",
+      "",
+      "- This friendship started over a borrowed ladder.",
+      "- Melbourne winters keep the shared shed busy.",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+
+  expect(exitCode).toBe(0);
+  const recordText = String(envelope.result.data["record"]);
+  expect(recordText).toContain(`summary: ${JSON.stringify(sourceSummary)}`);
+  expect(recordText).toContain(
+    "- As of 2026-08-06, Nathan's report: This friendship started over a borrowed ladder. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
+  );
+  expect(recordText).toContain(
+    "- As of 2026-08-06, Nathan's report: Melbourne winters keep the shared shed busy. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
+  );
 });
