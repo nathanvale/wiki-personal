@@ -1,0 +1,6 @@
+[global]
+flavor = "obsidian"
+disable = ["MD013"]
+
+[MD025]
+front-matter-title = ""

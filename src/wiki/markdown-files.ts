@@ -1,5 +1,13 @@
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
 
 export type FamilyTemplateFile = {
@@ -74,6 +82,70 @@ export function isWikiRoot(wikiRoot: string): boolean {
 
 export function isFile(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+function isDirectory(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+function isExecutableFile(path: string): boolean {
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (info === undefined || !info.isFile()) return false;
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function markdownTargets(wikiRoot: string): {
+  readonly targets: readonly string[];
+  readonly filesChecked: number;
+} {
+  const targets = [join(wikiRoot, "wiki")];
+  const templatesFolder = join(wikiRoot, "templates");
+  if (isDirectory(templatesFolder)) targets.push(templatesFolder);
+  const filesChecked = targets.reduce(
+    (count, folder) =>
+      count +
+      filesUnder(folder).filter((filePath) => filePath.endsWith(".md")).length,
+    0,
+  );
+  return { targets, filesChecked };
+}
+
+const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {
+  "darwin-arm64": ["cli-darwin-arm64"],
+  "darwin-x64": ["cli-darwin-x64"],
+  "linux-x64": ["cli-linux-x64", "cli-linux-x64-musl"],
+  "linux-arm64": ["cli-linux-arm64", "cli-linux-arm64-musl"],
+};
+
+function nativeRumdlBinary(repoRoot: string): string | null {
+  const key = `${process.platform}-${process.arch}`;
+  const packages = Object.hasOwn(nativeRumdlPackages, key)
+    ? (nativeRumdlPackages[key] ?? [])
+    : [];
+  for (const name of packages) {
+    const candidate = join(repoRoot, "node_modules/@rumdl", name, "rumdl");
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function resolvePinnedRumdl(
+  repoRoot: string,
+  overridePath: string | undefined,
+): string | null {
+  if (overridePath !== undefined && overridePath.trim() !== "") {
+    const resolved = resolve(overridePath);
+    return isExecutableFile(resolved) ? resolved : null;
+  }
+  const native = nativeRumdlBinary(repoRoot);
+  if (native !== null) return native;
+  const shim = join(repoRoot, "node_modules/.bin/rumdl");
+  return isExecutableFile(shim) ? shim : null;
 }
 
 function filesInWikiRoot(wikiRoot: string, folder: string): string[] {

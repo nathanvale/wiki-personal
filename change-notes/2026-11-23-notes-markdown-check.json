@@ -1,0 +1,7 @@
+{
+  "kind": "added",
+  "breaking": false,
+  "affects": ["cli", "check", "hosted-check"],
+  "summary": "Added the `notes check` CLI command backed by pinned rumdl 0.3.5 (with rumdl.toml in Obsidian mode), mapping rumdl findings into wiki-worded cause codes and Repair lines with kernel diagnostics observability, and wired it into `bun run check` and the hosted check.",
+  "action": "Run `bun install --frozen-lockfile` to install pinned `rumdl@0.3.5`; no changes to existing notes or templates are required."
+}
