@@ -107,7 +107,7 @@ vault and files each one himself; no rule checks a note until it is filed.
 _From_: Nathan's ruling of 22 November 2026 (17:29 AEDT): he sorts the inbox by eye, not an agent.
 
 **Inbox folder**:
-The `wiki/inbox/` folder inside the wiki folder, where unfiled notes wait.
+The family-free folder inside the wiki folder where unfiled notes wait.
 _Avoid_: inbox (unqualified: the engine owns Inbox)
 _From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
@@ -124,9 +124,8 @@ _From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Source format**:
 The way one old vault writes a note, such as the playground's short person
-notes or the legacy vault's long profiles. Each source format has its own
-filing plan converter; what does not map stays in the old vault, linked from
-the record's Evidence.
+notes or the legacy vault's long profiles. Filing keeps what fits the chosen
+family and links to the old note for what does not.
 _From_: Nathan's ruling of 22 November 2026 (21:26 AEDT).
 
 **Record check**:
@@ -199,8 +198,8 @@ The Claude Obsidian core that owns a wiki's ledgers, transactions and lint.
 _Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 
 **Gate policy**:
-The file that registers a wiki with the pilot ingest gate and holds its heading
-rules. The file calls a registered wiki a pilot.
+An optional file that holds a wiki's heading rules under the name the wiki is
+registered by. The file calls a registered wiki a pilot.
 _Avoid_: policy (unqualified), config (for this file), gate (unqualified: the template's gates are its own checks), pilot (the Personal plugin's word: it appears here only where the CLI reads the gate policy)
 _From_: Nathan's ruling of 19 November 2026 (22:21 AEDT), keeping `--pilot` as the Personal plugin's word, as with the engine's `--vault`.
 
@@ -231,15 +230,15 @@ One record that a search found, with what it matched on.
 
 **Answer**:
 What a search for a record comes to: none, one or several.
-_Avoid_: verdict (the template's gates give a verdict), result (for a search answer: a command returns a kernel result), ruling (a ruling is one of Nathan's decisions)
+_Avoid_: verdict (the template's gates give a verdict), result (for a search answer: a command returns a command result), ruling (a ruling is one of Nathan's decisions)
 _From_: Nathan's ruling of 19 November 2026 (22:19 AEDT), keeping answer for a search and calling his decisions rulings.
 
 ### Running the wiki
 
-Words for operating the wiki from Nathan's rulings of 19 November 2026 (with
-Me note updated on 22 November 2026). The CLI already uses Status, Me note and
-Conflict; the remaining intake and lifecycle terms are accepted for upcoming
-work.
+Words for operating the wiki, from Nathan's rulings of 19 and 22 November
+2026. The CLI uses Me note, Section history, Untouched, Source locator and
+Tool status. Its family templates start a record at Status active. The other
+terms are accepted for intake work that has not been built yet.
 
 **Candidate**:
 A source the coordinator proposes for intake. Nathan picks which candidates go
@@ -270,6 +269,7 @@ _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight te
 **Section history**:
 For each section of one record, when it was added, when it last changed, how
 many times it changed and any earlier names, read from the record's history.
+A section since removed is listed with the day it went.
 _From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Untouched**:
@@ -278,8 +278,9 @@ least three commits over thirty days before any section is called untouched.
 _From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Source locator**:
-Where a source sits in the source ledger, such as a Gmail message ID. Find
-record matches a record by its source locator.
+Where a source itself can be found, such as a Gmail message, as the source
+ledger records it. Find record answers a source locator with the records that
+the source's ledger row lists.
 _From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Tool status**:
@@ -306,8 +307,8 @@ shows up for others, pointers to his health note and working preferences, and
 signals. It is the only record in
 the me family, and it carries no assessment scores. Its family template is the
 Person template followed by the me sections, which come from the headings of
-the profile he already keeps (Nathan's ruling of 22 November 2026, 18:43 AEDT).
-_From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT.
+the profile he already keeps.
+_From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT; me sections taken from his profile's headings by his ruling of 22 November 2026 (18:43 AEDT).
 
 ## Retired terms
 
@@ -317,5 +318,5 @@ states why it was retired, and by whose ruling where Nathan had ruled on it.
 - **Routing verifier.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). Nothing in this repository uses it; its skill lives only on an unmerged dotfiles branch.
 - **Hardened.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). No hardened checklist exists, and real notes were filed from 22 November 2026.
 - **Ingest gate.** Retired on 22 November 2026. No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
-- **Mined.** Retired on 22 November 2026. Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts Nathan's 22 November 2026 rulings for `wiki/inbox/`, Filing and Filing plan.
+- **Mined.** Retired on 22 November 2026. Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts Nathan's 22 November 2026 rulings for the inbox folder, Filing and Filing plan.
 - **Cutover.** Retired on 22 November 2026. Never accepted and unused in code; it referred to the old playground's vault routing file.
