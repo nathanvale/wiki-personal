@@ -119,7 +119,9 @@ test("filing plan converts a playground-format person note, carries mapped secti
     "",
     "## Evidence",
     "",
-    `- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/robin.md), which was promoted on 2026-09-30 from the [historical person note](../../../my-second-brain-vault-spike/people/robin.md). The source claims were not reverified.`,
+    "Promoted into the canonical playground on 2026-09-30 from the [historical person note](../../my-second-brain-vault-spike/people/robin.md) for the People dashboard. The original source remains intact. This move does not reverify the source claims.",
+    "",
+    `- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/robin.md).`,
     "",
   ].join("\n");
 
@@ -390,5 +392,55 @@ test("filing plan carries source summary and claim text across word for word wit
   );
   expect(recordText).toContain(
     "- As of 2026-08-06, Nathan's report: Melbourne winters keep the shared shed busy. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
+  );
+});
+
+test("filing plan keeps source Provenance wording word for word under Evidence and adds the filing line after it", () => {
+  const provenanceText =
+    "Promoted into the canonical playground on 2026-09-30 from the [historical person note](../../my-second-brain-vault-spike/people/morgan.md) for the People dashboard. The original source remains intact. This move does not reverify the source claims.";
+  const today = utcDay(new Date());
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour next door."',
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "Morgan is an invented neighbour next door.",
+      "",
+      "## Provenance",
+      "",
+      provenanceText,
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+
+  expect(exitCode).toBe(0);
+  const recordText = String(envelope.result.data["record"]);
+  expect(recordText).toContain(
+    `## Evidence\n\n${provenanceText}\n\n- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/morgan.md).`,
   );
 });

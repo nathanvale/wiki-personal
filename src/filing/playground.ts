@@ -71,10 +71,6 @@ function slugOf(text: string, fallbackPath: string): string {
   return base.replace(/\.md$/i, "");
 }
 
-function shiftRelativeLinks(text: string): string {
-  return text.replace(/\]\(\.\.\/\.\.\/([^.)][^)]*)\)/g, "](../../../$1)");
-}
-
 function playgroundSourceLink(
   sourcePath: string,
   family: Family,
@@ -223,27 +219,9 @@ function mapProvenance(
   today: string,
   playgroundLink: string,
 ): string {
-  const base = `Filed on ${today} from the [playground note](${playgroundLink})`;
-  if (provenanceBody === null || provenanceBody === "") return `- ${base}.`;
-  const promoted =
-    /Promoted\b.*?\bon\s+(\d{4}-\d{2}-\d{2})\s+from\s+the\s+(\[[^\]]+\]\([^)]+\))/i.exec(
-      provenanceBody,
-    );
-  if (promoted !== null) {
-    const promotedDate = promoted[1] ?? "";
-    const historicalLink = shiftRelativeLinks(promoted[2] ?? "");
-    const notReverified =
-      /does not reverify the source claims|not reverified/i.test(provenanceBody)
-        ? " The source claims were not reverified."
-        : "";
-    return `- ${base}, which was promoted on ${promotedDate} from the ${historicalLink}.${notReverified}`;
-  }
-  const shifted = shiftRelativeLinks(provenanceBody)
-    .split(/\n{2,}/)
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .map((part) => (part.startsWith("- ") ? part : `- ${part}`));
-  return [`- ${base}.`, ...shifted].join("\n");
+  const filingLine = `- Filed on ${today} from the [playground note](${playgroundLink}).`;
+  if (provenanceBody === null || provenanceBody === "") return filingLine;
+  return `${provenanceBody}\n\n${filingLine}`;
 }
 
 function formatRecordId(recordId: string | null): string {
