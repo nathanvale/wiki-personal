@@ -5,8 +5,7 @@ its records, the family table, filing, the checks the CLI runs and what they
 report. No other glossary defines them. `GLOSSARY-MAP.md` names the glossaries
 that own every other word.
 
-Nathan settles a term. A term with a `_From_` line is accepted, and that line
-names the ruling it comes from. Every other term is proposed.
+Each term below is the word to use, with what it means and the words to avoid.
 
 ## Language
 
@@ -26,27 +25,23 @@ _Avoid_: vault, second brain, knowledge base
 **Wiki root**:
 The folder that holds one wiki. The CLI's `--wiki` option takes a wiki root.
 _Avoid_: vault, repo; domain home (for a wiki root: a domain home is the repository)
-_From_: Nathan's ruling of 19 November 2026 (21:00 AEDT), accepting wiki root and the `--wiki` option in place of vault.
 
 **Wiki folder**:
 The `wiki/` folder inside a wiki root. It holds the family folders, the
 family-free folders and, when present, the ledgers. The engine fixes its name.
 _Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes (the engine has its own notes folder inside the wiki folder)
-_From_: Nathan's ruling of 19 November 2026 (21:58 AEDT), choosing wiki folder over wiki notes.
 
 **Note**:
 One Markdown file inside the wiki folder. It holds knowledge. A family
 template, a design doc and an instruction file such as `AGENTS.md` are not
 notes.
 _Avoid_: page (the engine's word); document
-_From_: Nathan's ruling of 19 November 2026 (22:18 AEDT), making a note only a Markdown file inside the wiki folder.
 
 **Record**:
 A note that owns one thing, such as one person or one project, and belongs to
 a record family. In everyday speech a record may be named by its family: a
 Person note or a Reference note is a record.
 _Avoid_: entity (the engine's page type); entry
-_From_: Nathan's ruling of 19 November 2026 (22:15 AEDT), keeping record as the precise word with Person note and Reference note still allowed.
 
 **Record ID**:
 The stable identity of a record. It does not change when the record's title,
@@ -74,12 +69,10 @@ The one folder inside the wiki folder that holds a family's records.
 **Defined family**:
 A record family that the family table gives a family template and a heading
 rule.
-_From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what the family table says and installed for what is in a wiki.
 
 **Installed family**:
 A defined family whose family template is in a wiki. Where the wiki uses a
 gate policy, the family's heading rule is in that policy too.
-_From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what the family table says and installed for what is in a wiki; gate policy made optional by his ruling of 22 November 2026 (22:41 AEDT).
 
 **Reserved family**:
 A record family that the family table names with a family folder and no
@@ -89,51 +82,42 @@ family template yet.
 The properties that every record of someone Nathan can contact shares: its
 aliases and its contact sources. The person, me and organization families are
 each built from it.
-_From_: Nathan's ruling of 22 November 2026 (17:56 AEDT).
 
 **Contact source**:
 A pointer, such as a Google contact ID, to where a contact's canonical details
 are kept. A record stores the pointer, never a copy of the phone number or email.
-_From_: Nathan's ruling of 22 November 2026 (17:56 AEDT).
 
 **Family-free folder**:
 A folder inside the wiki folder that holds records of any family or none. The
 inbox folder and the archive are family-free.
-_From_: Nathan's ruling of 22 November 2026 (17:29 AEDT).
 
 **Unfiled**:
 Said of a note in the inbox folder. Nathan copies notes there from an old
 vault and files each one himself; no rule checks a note until it is filed.
-_From_: Nathan's ruling of 22 November 2026 (17:29 AEDT): he sorts the inbox by eye, not an agent.
 
 **Inbox folder**:
 The family-free folder inside the wiki folder where unfiled notes wait.
 _Avoid_: inbox (unqualified: the engine owns Inbox)
-_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Filing**:
 Turning an unfiled note into a record in its family folder. Nathan names the
 family; filing changes the note's shape, never his choice of family.
-_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Filing plan**:
 The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
-_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Source format**:
 The way one old vault writes a note, such as the playground's short person
 notes or the legacy vault's long profiles. Filing keeps what fits the chosen
 family and links to the old note for what does not.
-_From_: Nathan's ruling of 22 November 2026 (21:26 AEDT).
 
 **Record check**:
 Every rule about one record on its own: its folder, family, tags, headings,
 title, summary, links and body. Two records that share a record ID, a contact
 source, or a title or alias within one family form a duplicate group, which is
 not a record check.
-_From_: Nathan's ruling of 22 November 2026 (21:23 AEDT).
 
 **Family template**:
 The Markdown file a new record of one family starts from.
@@ -144,7 +128,6 @@ The record of which headings a family's records carry, in what order, and
 which may be left out when empty. Once it sits in a gate policy it may be
 called a gate rule.
 _Avoid_: heading template (the Personal plugin's key is `heading_templates`: it appears here only where the CLI reads or renders the gate policy)
-_From_: Nathan's ruling of 19 November 2026 (22:22 AEDT), allowing gate rule as the everyday word for a heading rule in the gate policy.
 
 **Base tag**:
 The tag every record carries.
@@ -164,7 +147,6 @@ _Avoid_: migration
 **Fact line**:
 One line under a record's Facts heading. It carries a link to its evidence.
 _Avoid_: fact (for the line: a fact is any confirmed statement, wherever it sits in a record)
-_From_: Nathan's ruling of 19 November 2026 (22:11 AEDT), renaming the narrow term to fact line and leaving fact its everyday meaning.
 
 **Relationship claim**:
 One line in a record's Current relationship context section. It carries an as-of
@@ -201,7 +183,6 @@ _Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 An optional file that holds a wiki's heading rules under the name the wiki is
 registered by. The file calls a registered wiki a pilot.
 _Avoid_: policy (unqualified), config (for this file), gate (unqualified: the template's gates are its own checks), pilot (the Personal plugin's word: it appears here only where the CLI reads the gate policy)
-_From_: Nathan's ruling of 19 November 2026 (22:21 AEDT), keeping `--pilot` as the Personal plugin's word, as with the engine's `--vault`.
 
 ### What a check reports
 
@@ -231,73 +212,61 @@ One record that a search found, with what it matched on.
 **Answer**:
 What a search for a record comes to: none, one or several.
 _Avoid_: verdict (the template's gates give a verdict), result (for a search answer: a command returns a command result), ruling (a ruling is one of Nathan's decisions)
-_From_: Nathan's ruling of 19 November 2026 (22:19 AEDT), keeping answer for a search and calling his decisions rulings.
 
 ### Running the wiki
 
-Words for operating the wiki, from Nathan's rulings of 19 and 22 November
-2026. The CLI uses Me note, Section history, Untouched, Source locator and
-Tool status. Its family templates start a record at Status active. The other
-terms are accepted for intake work that has not been built yet.
+Words for operating the wiki. The CLI uses Me note, Section history, Untouched,
+Source locator and Tool status. Its family templates start a record at Status
+active. The other terms are accepted for intake work that has not been built
+yet.
 
 **Candidate**:
 A source the coordinator proposes for intake. Nathan picks which candidates go
 in. The coordinator proposes at most ten at a time.
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Correction**:
 A later source from the same sender that changes a fact already on a record.
 It updates that record.
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Conflict**:
 A later source that disagrees with a record and is not a correction. It goes
 to Nathan for review.
-_From_: Nathan's ruling of 19 November 2026 (22:28 AEDT), sending every later source that is not a correction to him for review.
 
 **Skipped source**:
 A source Nathan chose not to take in. It is recorded as rejected, so it is not
 proposed again.
 _Avoid_: skip record (the record of it is a rejected row in the engine's source ledger)
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Refresh date**:
 The date by which a source must be checked again to still count as fresh. A
 sent email or a receipt keeps until its event ends, or for a year.
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Section history**:
 For each section of one record, when it was added, when it last changed, how
 many times it changed and any earlier names, read from the record's history.
 A section since removed is listed with the day it went.
-_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Untouched**:
 Said of a section that has not changed since it was added. A record needs at
 least three commits over thirty days before any section is called untouched.
-_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Source locator**:
 Where a source itself can be found, such as a Gmail message, as the source
 ledger records it. Find record answers a source locator with the records that
 the source's ledger row lists.
-_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Tool status**:
 What the status command reports: that the command-line tool runs. It is not a
 record's Status.
-_From_: Nathan's ruling of 22 November 2026 (22:41 AEDT).
 
 **Status**:
 Where a record is in its life: seed while it is being planned, active while it
 is happening, archived once it is done or dropped.
 _Avoid_: stage (a stage is one of the three adoption stages)
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Reference note**:
 A record in the reference family. It holds long research or instructions that
 a later record can link back to.
-_From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight terms drawn from his own grilling answers.
 
 **Me note**:
 The one note about Nathan himself. It has everything a Person note has, plus
@@ -308,15 +277,13 @@ signals. It is the only record in
 the me family, and it carries no assessment scores. Its family template is the
 Person template followed by the me sections, which come from the headings of
 the profile he already keeps.
-_From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT; me sections taken from his profile's headings by his ruling of 22 November 2026 (18:43 AEDT).
 
 ## Retired terms
 
-These terms from the pilot are no longer used in this repository. Each line
-states why it was retired, and by whose ruling where Nathan had ruled on it.
+These terms are no longer used in this repository. Each line states why.
 
-- **Routing verifier.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). Nothing in this repository uses it; its skill lives only on an unmerged dotfiles branch.
-- **Hardened.** Retired on 22 November 2026 by Nathan's ruling (22:41 AEDT). No hardened checklist exists, and real notes were filed from 22 November 2026.
-- **Ingest gate.** Retired on 22 November 2026. No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
-- **Mined.** Retired on 22 November 2026. Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts Nathan's 22 November 2026 rulings for the inbox folder, Filing and Filing plan.
-- **Cutover.** Retired on 22 November 2026. Never accepted and unused in code; it referred to the old playground's vault routing file.
+- **Routing verifier.** Nothing in this repository uses it; its skill lives only on an unmerged dotfiles branch.
+- **Hardened.** No hardened checklist exists, and real notes are already filed.
+- **Ingest gate.** No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
+- **Mined.** Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts the definitions of inbox folder, Filing and Filing plan.
+- **Cutover.** Never accepted and unused in code; it referred to the old playground's vault routing file.

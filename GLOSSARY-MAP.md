@@ -23,8 +23,8 @@ Use **wiki root** for the folder and **domain home** for the repository that
 holds it. Use **record** for a note that owns one thing, and **note** for any
 Markdown file inside the wiki folder. A record is what the vault context calls a canonical note.
 
-Two words mean something else here than in the vault context, by Nathan's
-ruling of 19 November 2026 (22:23 AEDT). **Project** here is a record family:
+Two words mean something else here than in the vault context. **Project** here
+is a record family:
 one record for a holiday or a home project. The vault context's Project is an
 undertaking that holds Goals. **Freshness** here is the engine's: whether a
 source still supports a ledger claim on a given date. The wiki's own word for
