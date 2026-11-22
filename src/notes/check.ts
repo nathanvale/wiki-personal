@@ -240,13 +240,14 @@ function buildCheckOutcome(options: {
     budgetExceeded ? "error" : "info",
   );
 
+  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files or oversized generated assets under wiki/ or templates/, exclude non-wiki outputs via .gitignore, and run notes check again.`;
   const primary = groups[0];
   if (primary === undefined) {
     if (budgetExceeded) {
       return {
         kind: "refused",
         causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
-        message: `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files or oversized generated assets under wiki/ or templates/, exclude non-wiki outputs via .gitignore, and run notes check again.`,
+        message: budgetMessage,
       };
     }
     return {
@@ -264,10 +265,17 @@ function buildCheckOutcome(options: {
       },
     };
   }
+  const findingsMessage = formatGroupedRefusal(
+    groups,
+    filesChecked,
+    inWikiFindings.length,
+  );
   return {
     kind: "refused",
     causeCode: primary.causeCode,
-    message: formatGroupedRefusal(groups, filesChecked, inWikiFindings.length),
+    message: budgetExceeded
+      ? `${findingsMessage}\n[DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED] ${budgetMessage}`
+      : findingsMessage,
   };
 }
 

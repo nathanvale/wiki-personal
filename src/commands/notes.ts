@@ -198,7 +198,7 @@ const notesCheck = command({
       commandIdentity: notesCheckIdentity,
       causeCode: "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
       trigger:
-        "One or more notes contain trailing whitespace, tabs, encoding problems, or merge conflict markers.",
+        "One or more notes contain trailing whitespace, tabs, encoding findings, or merge conflict markers.",
       repairAction:
         "Apply each whitespace or encoding Repair named in the message, then run notes check again.",
       guidance: {

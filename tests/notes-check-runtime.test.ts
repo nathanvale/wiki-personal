@@ -201,3 +201,30 @@ exit 0
     budgetExceeded: true,
   });
 });
+
+test("still reports DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED when both Markdown findings and a budget overrun occur", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const notePath = join(folder, "wiki/people/ada-lovelace.md");
+  const slowFindingRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+bun -e 'const end = Date.now() + 25; while (Date.now() < end) {}'
+printf '[{"file":%s,"line":1,"column":1,"rule":"MD009","message":"Trailing spaces","severity":"warning","fixable":true}]\\n' '${JSON.stringify(notePath)}'
+exit 1
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: slowFindingRumdl,
+    WIKI_NOTES_CHECK_BUDGET_MS: "1",
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
+  );
+  expect(envelope.message).toContain("MD009");
+  expect(envelope.message).toContain("DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED");
+  expect(envelope.message).toContain("exceeding the 1 ms budget");
+});
