@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import {
+  addedFamilyRules,
+  addedFamilyTemplates,
   approved,
   fingerprint,
   note,
@@ -19,7 +21,11 @@ test("render reproduces the approved family templates with the accepted family n
     string
   >;
   expect(Object.keys(templates).sort()).toEqual([
+    "templates/me.md",
+    "templates/organization.md",
     "templates/person.md",
+    "templates/pet.md",
+    "templates/place.md",
     "templates/product.md",
     "templates/project.md",
   ]);
@@ -51,6 +57,34 @@ test("render gives one gate heading rule per family folder, under the gate polic
       template: "templates/person.md",
       optional: ["Facts", "Current relationship context", "Open questions"],
     },
+    "wiki/me/": {
+      family: "me",
+      template: "templates/me.md",
+      optional: [
+        "Facts",
+        "Current relationship context",
+        "Open questions",
+        "Values",
+        "Goals",
+        "Routines",
+        "Working preferences",
+      ],
+    },
+    "wiki/organizations/": {
+      family: "organization",
+      template: "templates/organization.md",
+      optional: ["Facts", "Open questions"],
+    },
+    "wiki/pets/": {
+      family: "pet",
+      template: "templates/pet.md",
+      optional: ["Care", "Health", "Open questions"],
+    },
+    "wiki/places/": {
+      family: "place",
+      template: "templates/place.md",
+      optional: ["Visits", "Open questions"],
+    },
   });
 });
 
@@ -65,13 +99,17 @@ test("list reports the families, the tag rules and a table whose rows cannot col
     "project wiki/projects/",
     "product wiki/products/",
     "person wiki/people/",
+    "me wiki/me/",
+    "organization wiki/organizations/",
+    "pet wiki/pets/",
+    "place wiki/places/",
   ]);
   expect(data["baseTag"]).toBe("vault-pilot");
   expect(data["discoveryTags"]).toEqual(["home", "travel"]);
   expect(data["discoveryTagLimit"]).toBe(2);
-  expect((data["reservedFamilies"] as Record<string, string>)["wiki/me/"]).toBe(
-    "me",
-  );
+  expect(
+    (data["reservedFamilies"] as Record<string, string>)["wiki/systems/"],
+  ).toBe("system");
   const folders = [
     ...rows.map((row) => row.folder),
     ...Object.keys(data["reservedFamilies"] as object),
@@ -215,10 +253,12 @@ test("families drift reports each family template and gate rule that differs fro
     "wiki/index.md": "# Index\n",
     "templates/product.md": approved("product.md"),
     "templates/trip.md": approved("trip.md"),
+    ...addedFamilyTemplates(),
     "gate-policy.json": JSON.stringify({
       pilots: {
         personal: {
           heading_templates: {
+            ...addedFamilyRules(),
             "wiki/projects/": {
               family: "trip",
               template: "templates/trip.md",
@@ -291,6 +331,7 @@ test("families drift is silent once the family templates carry the accepted fami
       "family: project",
     ),
     "templates/person.md": personTemplate,
+    ...addedFamilyTemplates(),
   });
   expect(
     wiki("families", "drift", "--wiki", folder).envelope.result.data[
@@ -315,10 +356,12 @@ test("families drift ignores key order and names what is wrong with an unusable 
       "family: project",
     ),
     "templates/person.md/keep.txt": "a folder where a file should be",
+    ...addedFamilyTemplates(),
     "gate-policy.json": JSON.stringify({
       pilots: {
         personal: {
           heading_templates: {
+            ...addedFamilyRules(),
             "wiki/people/": rule("person", [
               "Facts",
               "Current relationship context",

@@ -1,19 +1,21 @@
 # Wiki
 
-Every folder below is empty. No personal content has been added yet, and the brief overview in `me/` is not written.
+Every folder below is empty. No personal content has been added yet, and the me note in `me/` is not written.
 
-Each note is a Markdown file in one of these folders. `bun run start families list` shows which folders have a family template.
+Each note is a Markdown file in one of these folders. People, the me note and organizations carry `contact_sources`: pointers to where their contact details are kept, never copies. `bun run start families list` shows which folders have a family template.
 
-| Folder              | What belongs there                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `me/`               | Nathan's broader context: priorities, values, goals, routines and working preferences. Read only the part a task needs. |
-| `people/`           | One note per person.                                                                                                    |
-| `organizations/`    | One note per company, venue, shop or other organisation.                                                                |
-| `areas/`            | Ongoing parts of life with no end date, such as home, health or money.                                                  |
-| `projects/`         | Work with an end: a trip, a purchase decision, a move.                                                                  |
-| `products/`         | One note per thing owned or being chosen.                                                                               |
-| `systems/`          | How a recurring routine or tool is set up, such as the household calendar.                                              |
-| `reference/`        | Facts kept for lookup that belong to no single project.                                                                 |
-| `source-artifacts/` | One note per original source, such as an email, booking or receipt, linking to where the original is kept.              |
-| `inbox/`            | Items not yet filed.                                                                                                    |
-| `archive/`          | Notes that are finished or replaced, kept for history.                                                                  |
+| Folder              | What belongs there                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `me/`               | The me note: Nathan's person details plus his values, goals, routines and working preferences. Read only the part a task needs. |
+| `people/`           | One note per person.                                                                                                            |
+| `pets/`             | One note per animal in the household.                                                                                           |
+| `places/`           | One note per city, town, beach or road worth remembering. Somewhere you book or pay is an organization.                         |
+| `organizations/`    | One note per company, venue, shop or other organisation you book, pay or contact.                                               |
+| `areas/`            | Ongoing parts of life with no end date, such as home, health or money.                                                          |
+| `projects/`         | Work with an end: a trip, a purchase decision, a move.                                                                          |
+| `products/`         | One note per thing owned or being chosen.                                                                                       |
+| `systems/`          | How a recurring routine or tool is set up, such as the household calendar.                                                      |
+| `reference/`        | Facts kept for lookup that belong to no single project.                                                                         |
+| `source-artifacts/` | One note per original source, such as an email, booking or receipt, linking to where the original is kept.                      |
+| `inbox/`            | Notes Nathan copies from an old vault, waiting for him to file them himself. No rule checks them until they are filed.          |
+| `archive/`          | Notes of any family that are finished or replaced, kept for history.                                                            |

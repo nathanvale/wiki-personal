@@ -4,6 +4,7 @@ import type { Note } from "../wiki/markdown-files.ts";
 
 export type MatchedOn =
   | "source"
+  | "contact-source"
   | "record-id"
   | "title"
   | "alias"
@@ -33,6 +34,8 @@ function names(source: Source, query: string): boolean {
 function exactHits(note: Note, query: string, wanted: string): Hit[] {
   const hits: Hit[] = [];
   if (note.recordId === query) hits.push([note.path, "record-id"]);
+  if (note.contactSources.includes(query))
+    hits.push([note.path, "contact-source"]);
   if (note.title !== null && normalized(note.title) === wanted)
     hits.push([note.path, "title"]);
   if (note.aliases.some((alias) => normalized(alias) === wanted))

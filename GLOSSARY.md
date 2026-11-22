@@ -82,6 +82,27 @@ _From_: Nathan's ruling of 19 November 2026 (22:16 AEDT), using defined for what
 A record family that the family table names with a family folder and no
 family template yet.
 
+**Contact base**:
+The properties that every record of someone Nathan can contact shares: its
+aliases and its contact sources. The person, me and organization families are
+each built from it.
+_From_: Nathan's ruling of 22 November 2026 (17:56 AEDT).
+
+**Contact source**:
+A pointer, such as a Google contact ID, to where a contact's canonical details
+are kept. A record stores the pointer, never a copy of the phone number or email.
+_From_: Nathan's ruling of 22 November 2026 (17:56 AEDT).
+
+**Family-free folder**:
+A folder inside the wiki folder that holds records of any family or none. The
+inbox and the archive are family-free.
+_From_: Nathan's ruling of 22 November 2026 (17:29 AEDT).
+
+**Unfiled**:
+Said of a note in the inbox. Nathan copies notes there from an old vault and
+files each one himself; no rule checks a note until it is filed.
+_From_: Nathan's ruling of 22 November 2026 (17:29 AEDT): he sorts the inbox by eye, not an agent.
+
 **Family template**:
 The Markdown file a new record of one family starts from.
 _Avoid_: template (unqualified: Template is the repository that makes repositories)
@@ -180,8 +201,8 @@ _Avoid_: migration step
 A planned change that would move a file onto a path that already exists.
 
 **Duplicate group**:
-Two or more records that share a record ID, or a title or alias within one
-family.
+Two or more records that share a record ID or a contact source, or a title or
+alias within one family.
 
 **Match**:
 One record that a search found, with what it matched on.
@@ -236,7 +257,8 @@ _From_: Nathan's ruling of 19 November 2026 (22:25 AEDT), accepting the eight te
 **Me note**:
 The one note about Nathan himself. It has everything a Person note has, plus
 his values, goals, routines and working preferences. It is the only record in
-the me family, and it carries no assessment scores.
+the me family, and it carries no assessment scores. Its family template is the
+Person template followed by the me sections.
 _From_: Nathan's rulings of 19 November 2026: accepted at 22:25 AEDT, then made one note composed of the Person note and the me sections at 22:27 AEDT.
 
 **Hardened**:

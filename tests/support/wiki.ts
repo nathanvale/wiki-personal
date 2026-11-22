@@ -109,6 +109,7 @@ tags: [vault-pilot]
 record_id: ""
 family: person
 aliases: []
+contact_sources: []
 ---
 
 # {{title}}
@@ -133,3 +134,31 @@ aliases: []
 
 <!-- Link the original evidence for the retained facts. -->
 `;
+
+const addedFamilies = ["me", "organization", "pet", "place"];
+
+function rendered(): Record<string, unknown> {
+  return wiki("families", "render").envelope.result.data;
+}
+
+export function addedFamilyTemplates(): Record<string, string> {
+  const templates = rendered()["familyTemplates"] as Record<string, string>;
+  return Object.fromEntries(
+    addedFamilies.map((family) => {
+      const path = `templates/${family}.md`;
+      return [path, templates[path] ?? ""];
+    }),
+  );
+}
+
+export function addedFamilyRules(): Record<string, unknown> {
+  const rules = rendered()["heading_templates"] as Record<
+    string,
+    { family: string }
+  >;
+  return Object.fromEntries(
+    Object.entries(rules).filter(([, rule]) =>
+      addedFamilies.includes(rule.family),
+    ),
+  );
+}

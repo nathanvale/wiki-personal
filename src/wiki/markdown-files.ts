@@ -21,6 +21,7 @@ export type MarkdownFile = {
   readonly title: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
+  readonly contactSources: readonly string[];
 };
 
 export type Note = MarkdownFile;
@@ -95,6 +96,7 @@ function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
     title: nonBlank(properties["title"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
+    contactSources: texts(properties["contact_sources"]),
   };
 }
 

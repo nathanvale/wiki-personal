@@ -4,6 +4,8 @@ import {
   discoveryTags,
   families,
   renames,
+  familyFreeFolders,
+  unfiledFolder,
   reservedFamilies,
 } from "./family-table.ts";
 import { folderOf } from "../wiki/markdown-files.ts";
@@ -38,6 +40,7 @@ function unknownFolder(note: Note, folder: string): FamilyFinding {
 }
 
 function familyFindings(note: Note, folder: string): FamilyFinding[] {
+  if (familyFreeFolders.includes(folder)) return [];
   const defined = families.find((family) => family.folder === folder);
   const expected = defined?.family ?? reservedFamilies[folder];
   if (expected === undefined) return [unknownFolder(note, folder)];
@@ -89,6 +92,7 @@ function tagFindings(note: Note): FamilyFinding[] {
 
 function noteFindings(note: Note): FamilyFinding[] {
   const folder = folderOf(note.path);
+  if (folder === unfiledFolder) return [];
   if (folder !== null)
     return [...familyFindings(note, folder), ...tagFindings(note)];
   return note.family === null

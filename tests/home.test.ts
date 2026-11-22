@@ -1,12 +1,18 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { families, reservedFamilies } from "../src/families/family-table.ts";
+import {
+  families,
+  familyFreeFolders,
+  reservedFamilies,
+} from "../src/families/family-table.ts";
 import { root, wiki } from "./support/wiki.ts";
 
 const homeFolders = [
   "me",
   "people",
+  "pets",
+  "places",
   "organizations",
   "areas",
   "projects",
@@ -24,7 +30,7 @@ const wikiFolders = () =>
     .map((item) => item.name)
     .sort();
 
-test("the home has exactly the eleven agreed wiki folders, each kept in git", () => {
+test("the home has exactly the thirteen agreed wiki folders, each kept in git", () => {
   expect(wikiFolders()).toEqual([...homeFolders].sort());
   for (const folder of homeFolders)
     expect(existsSync(join(root, "wiki", folder, ".gitkeep"))).toBe(true);
@@ -40,10 +46,11 @@ test("the wiki map gives every folder one row that says what belongs there", () 
   }
 });
 
-test("every folder the family table defines or reserves is a home folder", () => {
+test("every folder the family table defines, reserves or leaves family-free is a home folder", () => {
   const tableFolders = [
     ...families.map((family) => family.folder),
     ...Object.keys(reservedFamilies),
+    ...familyFreeFolders,
   ];
   for (const folder of tableFolders)
     expect(homeFolders.map((name) => `wiki/${name}/`)).toContain(folder);

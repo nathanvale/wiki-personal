@@ -8,6 +8,7 @@ tags: [vault-pilot]
 record_id: ""
 family: person
 aliases: []
+contact_sources: []
 ---
 
 # {{title}}

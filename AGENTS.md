@@ -13,8 +13,9 @@ Template source: b8f4264dc50b1b673aa3edd0206f7bd9cb646182
 This repository is Nathan's private Personal home: its wiki, its CLI and its instructions.
 
 - Read `wiki/README.md` for what belongs in each folder. Every folder is empty today, so report missing context as missing.
-- Read `wiki/me/` only for the part a task needs. The brief overview is not written yet.
-- Run `bun run start find record --wiki . --query <name>` before drafting a note, so an existing record is updated instead of duplicated.
+- Read `wiki/me/` only for the part a task needs. The me note is not written yet.
+- Run `bun run start find record --wiki . --query <name or contact source ID>` before drafting a note, so an existing record is updated instead of duplicated.
+- Leave `wiki/inbox/` to Nathan: he files each copied note himself. Sort or move inbox notes only when he asks.
 - Plans, decisions and open work live in Linear: team myagentdojo, project "Agent ecosystem", epic MAG-90.
 - Change code, templates and these instructions on a task branch in `.worktrees/` with a draft pull request.
 - File confirmed wiki content straight to `main` (Nathan's accepted rule). Ask Nathan before filing an interpretation he has not confirmed.

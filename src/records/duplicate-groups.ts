@@ -2,7 +2,7 @@ import { folderOf, normalized } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
 
 export type DuplicateGroup = {
-  readonly kind: "record-id" | "title" | "alias";
+  readonly kind: "record-id" | "contact-source" | "title" | "alias";
   readonly family: string | null;
   readonly value: string;
   readonly paths: readonly string[];
@@ -51,6 +51,21 @@ function recordIdDuplicates(notes: readonly Note[]): DuplicateGroup[] {
   }));
 }
 
+function contactSourceDuplicates(notes: readonly Note[]): DuplicateGroup[] {
+  const claims = notes.flatMap((note) =>
+    [...new Set(note.contactSources)].map((source) => ({
+      source,
+      path: note.path,
+    })),
+  );
+  return shared(claims, (claim) => claim.source).map((group) => ({
+    kind: "contact-source",
+    family: null,
+    value: group[0]?.source ?? "",
+    paths: group.map((claim) => claim.path).sort(),
+  }));
+}
+
 function nameDuplicates(notes: readonly Note[]): DuplicateGroup[] {
   return shared(
     notes.flatMap(namesOf),
@@ -69,6 +84,10 @@ export function findDuplicates(notes: readonly Note[]): {
 } {
   return {
     notes: notes.length,
-    duplicates: [...recordIdDuplicates(notes), ...nameDuplicates(notes)],
+    duplicates: [
+      ...recordIdDuplicates(notes),
+      ...contactSourceDuplicates(notes),
+      ...nameDuplicates(notes),
+    ],
   };
 }

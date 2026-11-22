@@ -13,6 +13,76 @@ export type Family = {
 
 const omit = " Omit this section if empty.";
 
+const facts: Heading = {
+  name: "Facts",
+  hint: `One supported fact per line, each linked to its evidence.${omit}`,
+  optional: true,
+};
+
+const openQuestions: Heading = {
+  name: "Open questions",
+  hint: `Details that are unverified, in conflict or of unclear origin. Say what is not recorded.${omit}`,
+  optional: true,
+};
+
+const evidence: Heading = {
+  name: "Evidence",
+  hint: "Link the original evidence for the retained facts.",
+  optional: false,
+};
+
+const contactBaseProperties: readonly string[] = [
+  "aliases: []",
+  "contact_sources: []",
+];
+
+const personHeadings: readonly Heading[] = [
+  {
+    name: "Context",
+    hint: "Say who this person is to Nathan and why the record exists, in one or two sentences.",
+    optional: false,
+  },
+  facts,
+  {
+    name: "Current relationship context",
+    hint: `At most three claims that matter for a decision. Give each an "As of" date, one provenance label (Confirmed fact, Nathan's report or Approved interpretation) and a link.${omit}`,
+    optional: true,
+  },
+  openQuestions,
+  evidence,
+];
+
+const meSections: readonly Heading[] = [
+  {
+    name: "Values",
+    hint: `What matters most to Nathan.${omit}`,
+    optional: true,
+  },
+  {
+    name: "Goals",
+    hint: `Current goals, each with an "As of" date.${omit}`,
+    optional: true,
+  },
+  {
+    name: "Routines",
+    hint: `Regular routines that plans should respect.${omit}`,
+    optional: true,
+  },
+  {
+    name: "Working preferences",
+    hint: `How Nathan likes work and plans presented.${omit}`,
+    optional: true,
+  },
+];
+
+function contactFamily(
+  family: string,
+  folder: string,
+  headings: readonly Heading[],
+): Family {
+  return { family, folder, extraProperties: contactBaseProperties, headings };
+}
+
 export const families: readonly Family[] = [
   {
     family: "project",
@@ -63,48 +133,80 @@ export const families: readonly Family[] = [
       },
     ],
   },
+  contactFamily("person", "wiki/people/", personHeadings),
+  contactFamily("me", "wiki/me/", [
+    ...personHeadings.slice(0, -1),
+    ...meSections,
+    evidence,
+  ]),
+  contactFamily("organization", "wiki/organizations/", [
+    {
+      name: "Context",
+      hint: "Say what this organization is to Nathan and why the record exists, in one or two sentences.",
+      optional: false,
+    },
+    facts,
+    openQuestions,
+    evidence,
+  ]),
   {
-    family: "person",
-    folder: "wiki/people/",
+    family: "pet",
+    folder: "wiki/pets/",
     extraProperties: ["aliases: []"],
     headings: [
       {
         name: "Context",
-        hint: "Say who this person is to Nathan and why the record exists, in one or two sentences.",
+        hint: "Say whose pet this is and why the record exists, in one or two sentences.",
         optional: false,
       },
       {
-        name: "Facts",
-        hint: `One supported fact per line, each linked to its evidence.${omit}`,
+        name: "Care",
+        hint: `Feeding, routines, carers and sitters, each linked to its evidence.${omit}`,
         optional: true,
       },
       {
-        name: "Current relationship context",
-        hint: `At most three claims that matter for a decision. Give each an "As of" date, one provenance label (Confirmed fact, Nathan's report or Approved interpretation) and a link.${omit}`,
+        name: "Health",
+        hint: `Vet, insurance and health facts, each linked to its evidence.${omit}`,
         optional: true,
       },
+      openQuestions,
+      evidence,
+    ],
+  },
+  {
+    family: "place",
+    folder: "wiki/places/",
+    extraProperties: ["aliases: []"],
+    headings: [
       {
-        name: "Open questions",
-        hint: `Details that are unverified, in conflict or of unclear origin. Say what is not recorded.${omit}`,
-        optional: true,
-      },
-      {
-        name: "Evidence",
-        hint: "Link the original evidence for the retained facts.",
+        name: "Context",
+        hint: "Say what this place is and why the record exists, in one or two sentences.",
         optional: false,
       },
+      {
+        name: "Visits",
+        hint: `Past and planned visits, each linked to its project.${omit}`,
+        optional: true,
+      },
+      openQuestions,
+      evidence,
     ],
   },
 ];
 
 export const reservedFamilies: Readonly<Record<string, string>> = {
-  "wiki/me/": "me",
   "wiki/systems/": "system",
   "wiki/reference/": "reference",
-  "wiki/organizations/": "organization",
   "wiki/areas/": "area",
   "wiki/source-artifacts/": "source-artifact",
 };
+
+export const unfiledFolder = "wiki/inbox/";
+
+export const familyFreeFolders: readonly string[] = [
+  "wiki/inbox/",
+  "wiki/archive/",
+];
 
 export const baseTag = "vault-pilot";
 export const discoveryTags: readonly string[] = ["home", "travel"];
