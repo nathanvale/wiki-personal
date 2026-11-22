@@ -1,13 +1,20 @@
 import { expect, test } from "bun:test";
 import { fingerprint, record, wikiFixture, wiki } from "./support/wiki.ts";
 
-const ledger = (sources: Record<string, unknown>) => JSON.stringify({ sources });
-const stopSource = { origin: { kind: "manual", locator: "gmail-message:abc123" }, content_sha256: "f00d", pages: ["wiki/projects/stop.md"] };
+const ledger = (sources: Record<string, unknown>) =>
+  JSON.stringify({ sources });
+const stopSource = {
+  origin: { kind: "manual", locator: "gmail-message:abc123" },
+  content_sha256: "f00d",
+  pages: ["wiki/projects/stop.md"],
+};
 
 const people = {
   "wiki/index.md": "# Index\n",
   "wiki/people/alex.md": record("person", "Alex River", "alex", ["Alex"]),
-  "wiki/people/alex-r.md": record("person", "Alexander River", "alex-2", ["alex  river"]),
+  "wiki/people/alex-r.md": record("person", "Alexander River", "alex-2", [
+    "alex  river",
+  ]),
   "wiki/projects/stop.md": record("project", "Holbrook stop", "trip-1"),
   "wiki/projects/stop-copy.md": record("project", "Holbrook  Stop", "trip-1"),
   "wiki/products/alex.md": record("product", "Alex River", "lamp-1"),
@@ -16,9 +23,19 @@ const people = {
 };
 
 function duplicates(folder: string): string[] {
-  const data = wiki("duplicates", "check", "--wiki", folder).envelope.result.data;
-  return (data["duplicates"] as { kind: string; family: string | null; value: string; paths: string[] }[])
-    .map((d) => `${d.kind} ${d.family ?? "-"} "${d.value}": ${d.paths.join(",")}`)
+  const data = wiki("duplicates", "check", "--wiki", folder).envelope.result
+    .data;
+  return (
+    data["duplicates"] as {
+      kind: string;
+      family: string | null;
+      value: string;
+      paths: string[];
+    }[]
+  )
+    .map(
+      (d) => `${d.kind} ${d.family ?? "-"} "${d.value}": ${d.paths.join(",")}`,
+    )
     .sort();
 }
 
@@ -53,8 +70,11 @@ test("duplicates check ignores blank names and unrelated folders, and reads IDs 
 });
 
 function find(folder: string, query: string): string {
-  const data = wiki("find", "record", "--wiki", folder, "--query", query).envelope.result.data;
-  const matches = (data["matches"] as { path: string; matchedOn: string[] }[]).map((m) => `${m.path}:${m.matchedOn.join("+")}`);
+  const data = wiki("find", "record", "--wiki", folder, "--query", query)
+    .envelope.result.data;
+  const matches = (
+    data["matches"] as { path: string; matchedOn: string[] }[]
+  ).map((m) => `${m.path}:${m.matchedOn.join("+")}`);
   return `${String(data["answer"])} ${matches.join(" ")}`.trim();
 }
 
@@ -64,18 +84,47 @@ test("find record answers one, several or none, and says what matched", () => {
   expect(find(folder, "abc123")).toBe("one wiki/projects/stop.md:source");
   expect(find(folder, "f00d")).toBe("one wiki/projects/stop.md:source");
   expect(find(folder, "Alex")).toBe("one wiki/people/alex.md:alias");
-  expect(find(folder, "ALEX RIVER")).toBe("several wiki/people/alex-r.md:alias wiki/people/alex.md:title wiki/products/alex.md:title");
-  expect(find(folder, "alexander")).toBe("one wiki/people/alex-r.md:partial-name");
+  expect(find(folder, "ALEX RIVER")).toBe(
+    "several wiki/people/alex-r.md:alias wiki/people/alex.md:title wiki/products/alex.md:title",
+  );
+  expect(find(folder, "alexander")).toBe(
+    "one wiki/people/alex-r.md:partial-name",
+  );
   expect(find(folder, "nobody")).toBe("none");
   expect(find(folder, "   ")).toBe("none");
   expect(find(folder, "123")).toBe("none");
 });
 
 test("find record reports a note the source ledger names that no longer exists and survives a broken ledger", () => {
-  const gone = wikiFixture({ ...people, "wiki/meta/ledgers/source-ledger.json": ledger({ s: { ...stopSource, pages: ["wiki/projects/gone.md"] } }) });
-  const data = wiki("find", "record", "--wiki", gone, "--query", "abc123").envelope.result.data;
-  expect([data["answer"], data["matches"], data["missingNotes"], data["sourceLedger"]]).toEqual(["none", [], ["wiki/projects/gone.md"], "read"]);
-  const broken = wikiFixture({ ...people, "wiki/meta/ledgers/source-ledger.json": "{not json" });
-  const { exitCode, envelope } = wiki("find", "record", "--wiki", broken, "--query", "Alex");
-  expect([exitCode, envelope.result.data["answer"], envelope.result.data["sourceLedger"]]).toEqual([0, "one", "invalid"]);
+  const gone = wikiFixture({
+    ...people,
+    "wiki/meta/ledgers/source-ledger.json": ledger({
+      s: { ...stopSource, pages: ["wiki/projects/gone.md"] },
+    }),
+  });
+  const data = wiki("find", "record", "--wiki", gone, "--query", "abc123")
+    .envelope.result.data;
+  expect([
+    data["answer"],
+    data["matches"],
+    data["missingNotes"],
+    data["sourceLedger"],
+  ]).toEqual(["none", [], ["wiki/projects/gone.md"], "read"]);
+  const broken = wikiFixture({
+    ...people,
+    "wiki/meta/ledgers/source-ledger.json": "{not json",
+  });
+  const { exitCode, envelope } = wiki(
+    "find",
+    "record",
+    "--wiki",
+    broken,
+    "--query",
+    "Alex",
+  );
+  expect([
+    exitCode,
+    envelope.result.data["answer"],
+    envelope.result.data["sourceLedger"],
+  ]).toEqual([0, "one", "invalid"]);
 });

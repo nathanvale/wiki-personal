@@ -19,9 +19,21 @@ export const families: readonly Family[] = [
     folder: "wiki/projects/",
     extraProperties: [],
     headings: [
-      { name: "Purpose", hint: "State why this trip or stop matters.", optional: false },
-      { name: "Plan", hint: "Keep planned and confirmed details clear.", optional: false },
-      { name: "Evidence", hint: "Link to the source for retained booking or research details.", optional: false },
+      {
+        name: "Purpose",
+        hint: "State why this trip or stop matters.",
+        optional: false,
+      },
+      {
+        name: "Plan",
+        hint: "Keep planned and confirmed details clear.",
+        optional: false,
+      },
+      {
+        name: "Evidence",
+        hint: "Link to the source for retained booking or research details.",
+        optional: false,
+      },
     ],
   },
   {
@@ -29,10 +41,26 @@ export const families: readonly Family[] = [
     folder: "wiki/products/",
     extraProperties: [],
     headings: [
-      { name: "Item", hint: "Identify the owned item in one sentence.", optional: false },
-      { name: "Purchase", hint: `Include purchase or warranty facts with evidence when useful.${omit}`, optional: true },
-      { name: "Current state", hint: `State the last supported condition or setup.${omit}`, optional: true },
-      { name: "Evidence", hint: "Link the original evidence for the retained facts.", optional: false },
+      {
+        name: "Item",
+        hint: "Identify the owned item in one sentence.",
+        optional: false,
+      },
+      {
+        name: "Purchase",
+        hint: `Include purchase or warranty facts with evidence when useful.${omit}`,
+        optional: true,
+      },
+      {
+        name: "Current state",
+        hint: `State the last supported condition or setup.${omit}`,
+        optional: true,
+      },
+      {
+        name: "Evidence",
+        hint: "Link the original evidence for the retained facts.",
+        optional: false,
+      },
     ],
   },
   {
@@ -40,11 +68,31 @@ export const families: readonly Family[] = [
     folder: "wiki/people/",
     extraProperties: ["aliases: []"],
     headings: [
-      { name: "Context", hint: "Say who this person is to Nathan and why the record exists, in one or two sentences.", optional: false },
-      { name: "Facts", hint: `One supported fact per line, each linked to its evidence.${omit}`, optional: true },
-      { name: "Current relationship context", hint: `At most three claims that matter for a decision. Give each an "As of" date, one provenance label (Confirmed fact, Nathan's report or Approved interpretation) and a link.${omit}`, optional: true },
-      { name: "Open questions", hint: `Details that are unverified, in conflict or of unclear origin. Say what is not recorded.${omit}`, optional: true },
-      { name: "Evidence", hint: "Link the original evidence for the retained facts.", optional: false },
+      {
+        name: "Context",
+        hint: "Say who this person is to Nathan and why the record exists, in one or two sentences.",
+        optional: false,
+      },
+      {
+        name: "Facts",
+        hint: `One supported fact per line, each linked to its evidence.${omit}`,
+        optional: true,
+      },
+      {
+        name: "Current relationship context",
+        hint: `At most three claims that matter for a decision. Give each an "As of" date, one provenance label (Confirmed fact, Nathan's report or Approved interpretation) and a link.${omit}`,
+        optional: true,
+      },
+      {
+        name: "Open questions",
+        hint: `Details that are unverified, in conflict or of unclear origin. Say what is not recorded.${omit}`,
+        optional: true,
+      },
+      {
+        name: "Evidence",
+        hint: "Link the original evidence for the retained facts.",
+        optional: false,
+      },
     ],
   },
 ];
@@ -75,9 +123,12 @@ export const renames: readonly Rename[] = [
   { kind: "heading", from: "Operating status", to: "Current state" },
 ];
 
-export const provenanceLabels: readonly string[] = ["Confirmed fact", "Nathan's report", "Approved interpretation"];
+export const provenanceLabels: readonly string[] = [
+  "Confirmed fact",
+  "Nathan's report",
+  "Approved interpretation",
+];
 export const relationshipClaimLimit = 3;
-// Whole words only, so "Myers" the surname and "disagreeable" are not flagged.
 export const assessmentWords: readonly string[] = [
   "big five",
   "openness",

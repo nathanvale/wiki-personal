@@ -22,11 +22,17 @@ export type LedgerClaim = {
 };
 
 export type Ledgers =
-  | { readonly status: "read"; readonly sources: readonly Source[]; readonly ledgerClaims: readonly LedgerClaim[] }
+  | {
+      readonly status: "read";
+      readonly sources: readonly Source[];
+      readonly ledgerClaims: readonly LedgerClaim[];
+    }
   | { readonly status: "missing"; readonly detail: string }
   | { readonly status: "invalid"; readonly detail: string };
 
-type Rows = { readonly ok: true; readonly rows: [string, Record<string, unknown>][] } | { readonly ok: false; readonly ledger: Ledgers };
+type Rows =
+  | { readonly ok: true; readonly rows: [string, Record<string, unknown>][] }
+  | { readonly ok: false; readonly ledger: Ledgers };
 
 function fields(value: unknown): Record<string, unknown> {
   return fieldsOf(value) ?? {};
@@ -45,12 +51,28 @@ function dates(...values: unknown[]): string[] {
 
 function rowsOf(wikiRoot: string, name: string, key: string): Rows {
   const path = join(wikiRoot, "wiki/meta/ledgers", name);
-  if (!isFile(path)) return { ok: false, ledger: { status: "missing", detail: `wiki/meta/ledgers/${name} is not a file` } };
+  if (!isFile(path))
+    return {
+      ok: false,
+      ledger: {
+        status: "missing",
+        detail: `wiki/meta/ledgers/${name} is not a file`,
+      },
+    };
   try {
     const rows = fields(fields(JSON.parse(readFileSync(path, "utf8")))[key]);
-    return { ok: true, rows: Object.entries(rows).map(([id, row]) => [id, fields(row)]) };
+    return {
+      ok: true,
+      rows: Object.entries(rows).map(([id, row]) => [id, fields(row)]),
+    };
   } catch {
-    return { ok: false, ledger: { status: "invalid", detail: `wiki/meta/ledgers/${name} is not valid JSON` } };
+    return {
+      ok: false,
+      ledger: {
+        status: "invalid",
+        detail: `wiki/meta/ledgers/${name} is not valid JSON`,
+      },
+    };
   }
 }
 
@@ -62,12 +84,17 @@ function sourceOf([id, row]: [string, Record<string, unknown>]): Source {
     locator: nonEmpty(fields(row["origin"])["locator"]) ?? "",
     fingerprint: nonEmpty(row["content_sha256"]),
     refreshDue: isoDate(row["refresh_due"]),
-    notePaths: listed.map(nonEmpty).filter((path): path is string => path !== null),
+    notePaths: listed
+      .map(nonEmpty)
+      .filter((path): path is string => path !== null),
     dates: dates(row["refresh_due"], row["retrieved_at"], row["ingested_at"]),
   };
 }
 
-function ledgerClaimOf([id, row]: [string, Record<string, unknown>]): LedgerClaim {
+function ledgerClaimOf([id, row]: [
+  string,
+  Record<string, unknown>,
+]): LedgerClaim {
   const location = fields(row["location"]);
   return {
     id,
@@ -83,5 +110,9 @@ export function readLedgers(wikiRoot: string): Ledgers {
   if (!sources.ok) return sources.ledger;
   const ledgerClaims = rowsOf(wikiRoot, "claim-ledger.json", "claims");
   if (!ledgerClaims.ok) return ledgerClaims.ledger;
-  return { status: "read", sources: sources.rows.map(sourceOf), ledgerClaims: ledgerClaims.rows.map(ledgerClaimOf) };
+  return {
+    status: "read",
+    sources: sources.rows.map(sourceOf),
+    ledgerClaims: ledgerClaims.rows.map(ledgerClaimOf),
+  };
 }

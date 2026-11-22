@@ -12,25 +12,58 @@ const source = (due: string) => ({
   refresh_due: due,
   pages: ["wiki/projects/stop.md"],
 });
-const claim = (assessment: string) => ({ location: { path: "wiki/projects/stop.md", anchor: "Plan" }, assessment, reviewed_at: "2026-11-19" });
+const claim = (assessment: string) => ({
+  location: { path: "wiki/projects/stop.md", anchor: "Plan" },
+  assessment,
+  reviewed_at: "2026-11-19",
+});
 
 const ledgers = {
   "wiki/index.md": "# Index\n",
-  "wiki/meta/ledgers/source-ledger.json": JSON.stringify({ sources: { a: source("2027-01-18"), b: source("2026-12-03") } }),
-  "wiki/meta/ledgers/claim-ledger.json": JSON.stringify({ claims: { c1: claim("accepted"), c2: claim("accepted"), c3: claim("provisional") } }),
+  "wiki/meta/ledgers/source-ledger.json": JSON.stringify({
+    sources: { a: source("2027-01-18"), b: source("2026-12-03") },
+  }),
+  "wiki/meta/ledgers/claim-ledger.json": JSON.stringify({
+    claims: {
+      c1: claim("accepted"),
+      c2: claim("accepted"),
+      c3: claim("provisional"),
+    },
+  }),
   "fake-engine.json": JSON.stringify({ fails_from: { c1: "2027-01-19" } }),
 };
 
 function report(folder: string, asOf: string, within: string) {
-  const { exitCode, envelope } = wiki("freshness", "report", "--wiki", folder, "--engine", engine, "--as-of", asOf, "--within", within);
+  const { exitCode, envelope } = wiki(
+    "freshness",
+    "report",
+    "--wiki",
+    folder,
+    "--engine",
+    engine,
+    "--as-of",
+    asOf,
+    "--within",
+    within,
+  );
   const data = envelope.result.data;
   return {
     exitCode,
     asked: data["datesAsked"],
     first: data["firstFailingDay"],
     message: envelope.message,
-    sources: (data["sources"] as { id: string; due: string }[]).map((s) => `${s.id} ${s.due}`).sort(),
-    claims: (data["ledgerClaims"] as { id: string; state: string; firstFailingDay: string | null }[]).map((c) => `${c.id} ${c.state} ${c.firstFailingDay}`).sort(),
+    sources: (data["sources"] as { id: string; due: string }[])
+      .map((s) => `${s.id} ${s.due}`)
+      .sort(),
+    claims: (
+      data["ledgerClaims"] as {
+        id: string;
+        state: string;
+        firstFailingDay: string | null;
+      }[]
+    )
+      .map((c) => `${c.id} ${c.state} ${c.firstFailingDay}`)
+      .sort(),
   };
 }
 
@@ -41,41 +74,85 @@ test("freshness report asks the engine on each date a ledger names and reports t
     exitCode: 0,
     asked: ["2026-12-10", "2027-01-18", "2027-01-19"],
     first: "2027-01-19",
-    message: "The engine fails 1 of 2 accepted ledger claims on or within 45 days of 2026-12-10. First failing day: 2027-01-19.",
+    message:
+      "The engine fails 1 of 2 accepted ledger claims on or within 45 days of 2026-12-10. First failing day: 2027-01-19.",
     sources: ["a soon", "b past"],
     claims: ["c1 fails-soon 2027-01-19", "c2 holds null"],
   });
-  expect(report(folder, "2027-01-18", "0").claims).toEqual(["c1 holds null", "c2 holds null"]);
+  expect(report(folder, "2027-01-18", "0").claims).toEqual([
+    "c1 holds null",
+    "c2 holds null",
+  ]);
   expect(report(folder, "2027-01-18", "0").first).toBeNull();
-  expect(report(folder, "2027-01-18", "0").message).toBe("The engine fails 0 of 2 accepted ledger claims on or within 0 days of 2027-01-18. No first failing day in that time.");
-  expect(report(folder, "2027-01-19", "0").claims).toEqual(["c1 failing 2027-01-19", "c2 holds null"]);
+  expect(report(folder, "2027-01-18", "0").message).toBe(
+    "The engine fails 0 of 2 accepted ledger claims on or within 0 days of 2027-01-18. No first failing day in that time.",
+  );
+  expect(report(folder, "2027-01-19", "0").claims).toEqual([
+    "c1 failing 2027-01-19",
+    "c2 holds null",
+  ]);
   expect(fingerprint(folder)).toBe(before);
 });
 
 test("freshness report refuses when it cannot get a trustworthy answer", () => {
   const refusal = (files: Record<string, string>, ...extra: string[]) => {
-    const args = ["freshness", "report", "--wiki", wikiFixture(files), "--engine", engine, ...extra];
+    const args = [
+      "freshness",
+      "report",
+      "--wiki",
+      wikiFixture(files),
+      "--engine",
+      engine,
+      ...extra,
+    ];
     const { exitCode, envelope } = wiki(...args);
     return `${exitCode} ${envelope.result.outcome} ${envelope.message}`;
   };
-  const { "wiki/meta/ledgers/claim-ledger.json": _dropped, ...noClaims } = ledgers;
-  expect(refusal(ledgers, "--as-of", "2026-13-45")).toBe("3 refused --as-of is not a calendar date.");
-  expect(refusal(noClaims)).toBe("3 refused The ledgers cannot be read: wiki/meta/ledgers/claim-ledger.json is not a file.");
-  expect(refusal({ ...ledgers, "wiki/meta/ledgers/source-ledger.json": "{oops" })).toBe(
+  const noClaims = Object.fromEntries(
+    Object.entries(ledgers).filter(
+      ([path]) => path !== "wiki/meta/ledgers/claim-ledger.json",
+    ),
+  );
+  expect(refusal(ledgers, "--as-of", "2026-13-45")).toBe(
+    "3 refused --as-of is not a calendar date.",
+  );
+  expect(refusal(noClaims)).toBe(
+    "3 refused The ledgers cannot be read: wiki/meta/ledgers/claim-ledger.json is not a file.",
+  );
+  expect(
+    refusal({ ...ledgers, "wiki/meta/ledgers/source-ledger.json": "{oops" }),
+  ).toBe(
     "3 refused The ledgers cannot be read: wiki/meta/ledgers/source-ledger.json is not valid JSON.",
   );
-  expect(refusal({ ...ledgers, "fake-engine.json": JSON.stringify({ garbage: true }) }, "--as-of", "2026-12-10")).toBe(
-    "3 refused The engine gave no usable answer for 2026-12-10.",
+  expect(
+    refusal(
+      { ...ledgers, "fake-engine.json": JSON.stringify({ garbage: true }) },
+      "--as-of",
+      "2026-12-10",
+    ),
+  ).toBe("3 refused The engine gave no usable answer for 2026-12-10.");
+  const missing = wiki(
+    "freshness",
+    "report",
+    "--wiki",
+    wikiFixture(ledgers),
+    "--engine",
+    join(root, "no-such-engine.py"),
   );
-  const missing = wiki("freshness", "report", "--wiki", wikiFixture(ledgers), "--engine", join(root, "no-such-engine.py"));
-  expect([missing.exitCode, missing.envelope.message]).toEqual([3, "No engine script at the --engine path."]);
+  expect([missing.exitCode, missing.envelope.message]).toEqual([
+    3,
+    "No engine script at the --engine path.",
+  ]);
 });
 
-const head = (family: string) => `---\ntitle: "T"\nfamily: ${family}\ntags: [vault-pilot]\n---\n\n# T\n\n`;
+const head = (family: string) =>
+  `---\ntitle: "T"\nfamily: ${family}\ntags: [vault-pilot]\n---\n\n# T\n\n`;
 
 function evidence(folder: string): string[] {
   const data = wiki("evidence", "check", "--wiki", folder).envelope.result.data;
-  return (data["findings"] as { path: string; kind: string }[]).map((f) => `${f.path} ${f.kind}`).sort();
+  return (data["findings"] as { path: string; kind: string }[])
+    .map((f) => `${f.path} ${f.kind}`)
+    .sort();
 }
 
 test("evidence check reports unlinked fact lines, malformed relationship claims and assessment wording", () => {

@@ -4,7 +4,12 @@ import type { MarkdownFile, RenameInputs } from "../wiki/markdown-files.ts";
 
 export type PlannedChange = {
   readonly path: string;
-  readonly kind: "family-property" | "move-note" | "move-template" | "heading" | "path-reference";
+  readonly kind:
+    | "family-property"
+    | "move-note"
+    | "move-template"
+    | "heading"
+    | "path-reference";
   readonly from: string;
   readonly to: string;
   readonly occurrences: number;
@@ -22,11 +27,29 @@ function occurrences(text: string, pattern: RegExp): number {
 function familyChanges(inputs: RenameInputs, rename: Rename): PlannedChange[] {
   const properties = inputs.markdownFiles
     .filter((file) => file.family === rename.from)
-    .map((file): PlannedChange => ({ path: file.path, kind: "family-property", from: rename.from, to: rename.to, occurrences: 1, collision: false }));
+    .map(
+      (file): PlannedChange => ({
+        path: file.path,
+        kind: "family-property",
+        from: rename.from,
+        to: rename.to,
+        occurrences: 1,
+        collision: false,
+      }),
+    );
   const template = `templates/${rename.from}.md`;
   const target = `templates/${rename.to}.md`;
   const move: PlannedChange[] = inputs.paths.has(template)
-    ? [{ path: template, kind: "move-template", from: template, to: target, occurrences: 1, collision: inputs.paths.has(target) }]
+    ? [
+        {
+          path: template,
+          kind: "move-template",
+          from: template,
+          to: target,
+          occurrences: 1,
+          collision: inputs.paths.has(target),
+        },
+      ]
     : [];
   return [...properties, ...move];
 }
@@ -36,25 +59,58 @@ function folderChanges(inputs: RenameInputs, rename: Rename): PlannedChange[] {
     .filter((path) => path.startsWith(rename.from))
     .map((path): PlannedChange => {
       const to = path.replace(rename.from, rename.to);
-      return { path, kind: "move-note", from: path, to, occurrences: 1, collision: inputs.paths.has(to) };
+      return {
+        path,
+        kind: "move-note",
+        from: path,
+        to,
+        occurrences: 1,
+        collision: inputs.paths.has(to),
+      };
     });
   const short = rename.from.replace(/^wiki\//, "");
-  const pattern = new RegExp(`${escaped(rename.from)}|(?<=\\[\\[|\\]\\()${escaped(short)}`, "g");
-  const references = [...inputs.texts].flatMap(([path, text]): PlannedChange[] => {
-    const count = occurrences(text, pattern);
-    return count > 0
-      ? [{ path, kind: "path-reference", from: rename.from, to: rename.to, occurrences: count, collision: false }]
-      : [];
-  });
+  const pattern = new RegExp(
+    `${escaped(rename.from)}|(?<=\\[\\[|\\]\\()${escaped(short)}`,
+    "g",
+  );
+  const references = [...inputs.texts].flatMap(
+    ([path, text]): PlannedChange[] => {
+      const count = occurrences(text, pattern);
+      return count > 0
+        ? [
+            {
+              path,
+              kind: "path-reference",
+              from: rename.from,
+              to: rename.to,
+              occurrences: count,
+              collision: false,
+            },
+          ]
+        : [];
+    },
+  );
   return [...moves, ...references];
 }
 
-function headingChanges(files: readonly MarkdownFile[], rename: Rename): PlannedChange[] {
+function headingChanges(
+  files: readonly MarkdownFile[],
+  rename: Rename,
+): PlannedChange[] {
   const pattern = new RegExp(`^## ${escaped(rename.from)}[ \\t]*$`, "gm");
   return files.flatMap((file): PlannedChange[] => {
     const count = occurrences(file.text, pattern);
     return count > 0
-      ? [{ path: file.path, kind: "heading", from: rename.from, to: rename.to, occurrences: count, collision: false }]
+      ? [
+          {
+            path: file.path,
+            kind: "heading",
+            from: rename.from,
+            to: rename.to,
+            occurrences: count,
+            collision: false,
+          },
+        ]
       : [];
   });
 }

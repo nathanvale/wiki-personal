@@ -4,15 +4,23 @@ import { join } from "node:path";
 import { root } from "./support/wiki.ts";
 
 function sourceFiles(folder: string): string[] {
-  return readdirSync(join(root, folder), { withFileTypes: true }).flatMap((item) => {
-    const path = `${folder}/${item.name}`;
-    return item.isDirectory() ? sourceFiles(path) : [path];
-  });
+  return readdirSync(join(root, folder), { withFileTypes: true }).flatMap(
+    (item) => {
+      const path = `${folder}/${item.name}`;
+      return item.isDirectory() ? sourceFiles(path) : [path];
+    },
+  );
 }
 
 test("only src/wiki reads files, so every rule can be judged on data alone", () => {
-  const readers = sourceFiles("src").filter((path) => /from "node:fs"/.test(readFileSync(join(root, path), "utf8")));
-  expect(readers.sort()).toEqual(["src/wiki/gate-policy.ts", "src/wiki/ledgers.ts", "src/wiki/markdown-files.ts"]);
+  const readers = sourceFiles("src").filter((path) =>
+    /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
+  );
+  expect(readers.sort()).toEqual([
+    "src/wiki/gate-policy.ts",
+    "src/wiki/ledgers.ts",
+    "src/wiki/markdown-files.ts",
+  ]);
 });
 
 function avoidedEverywhere(): string[] {
@@ -20,13 +28,24 @@ function avoidedEverywhere(): string[] {
   return [...glossary.matchAll(/^_Avoid_: (.+)$/gm)]
     .flatMap((line) => (line[1] ?? "").split(/[,;]/))
     .map((word) => word.trim().toLowerCase())
-    .filter((word) => word !== "" && !word.includes("(") && !word.includes(")") && !word.includes(" "));
+    .filter(
+      (word) =>
+        word !== "" &&
+        !word.includes("(") &&
+        !word.includes(")") &&
+        !word.includes(" "),
+    );
 }
 
 test("no file or folder name uses a word the glossary says to avoid", () => {
   const avoided = avoidedEverywhere();
   expect(avoided).toContain("vault");
   const names = [...sourceFiles("src"), ...sourceFiles("tests")];
-  const offending = names.filter((path) => path.toLowerCase().split(/[^a-z]+/).some((word) => avoided.includes(word)));
+  const offending = names.filter((path) =>
+    path
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .some((word) => avoided.includes(word)),
+  );
   expect(offending).toEqual([]);
 });

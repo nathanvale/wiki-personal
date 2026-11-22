@@ -1,5 +1,6 @@
 export function fieldsOf(value: unknown): Record<string, unknown> | null {
-  const isMap = typeof value === "object" && value !== null && !Array.isArray(value);
+  const isMap =
+    typeof value === "object" && value !== null && !Array.isArray(value);
   return isMap ? Object.fromEntries(Object.entries(value)) : null;
 }
 

@@ -1,44 +1,78 @@
 import { afterAll } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
+import { testFolder } from "./test-folder.ts";
 
 export const root = join(import.meta.dir, "../..");
 
 export type Envelope = {
   readonly contractVersion: string;
   readonly message: string;
-  readonly result: { readonly outcome: string; readonly data: Record<string, unknown> };
+  readonly result: {
+    readonly outcome: string;
+    readonly data: Record<string, unknown>;
+  };
 };
 
-export function wiki(...args: string[]): { exitCode: number; envelope: Envelope } {
-  const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], { cwd: root });
-  return { exitCode: run.exitCode, envelope: JSON.parse(run.stdout.toString()) as Envelope };
+export function wiki(...args: string[]): {
+  exitCode: number;
+  envelope: Envelope;
+} {
+  const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
+    cwd: root,
+  });
+  return {
+    exitCode: run.exitCode,
+    envelope: JSON.parse(run.stdout.toString()) as Envelope,
+  };
 }
 
-export function wikiText(...args: string[]): { exitCode: number; text: string } {
+export function wikiText(...args: string[]): {
+  exitCode: number;
+  text: string;
+} {
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args], { cwd: root });
-  return { exitCode: run.exitCode, text: run.stdout.toString() + run.stderr.toString() };
+  return {
+    exitCode: run.exitCode,
+    text: run.stdout.toString() + run.stderr.toString(),
+  };
 }
 
-export function note(family: string | null, tags: string, body: string): string {
+export function note(
+  family: string | null,
+  tags: string,
+  body: string,
+): string {
   const familyLine = family === null ? "" : `family: ${family}\n`;
   return `---\ntype: entity\ntitle: "T"\nstatus: active\ncreated: 2026-11-19\nupdated: 2026-11-19\ntags: [${tags}]\nrecord_id: r\n${familyLine}---\n\n# T\n\n${body}`;
 }
 
-export function record(family: string | null, title: string, recordId: string, aliases: string[] = []): string {
+export function record(
+  family: string | null,
+  title: string,
+  recordId: string,
+  aliases: string[] = [],
+): string {
   const familyLine = family === null ? "" : `family: ${family}\n`;
   return `---\ntitle: "${title}"\n${familyLine}record_id: ${recordId}\naliases: ${JSON.stringify(aliases)}\ntags: [vault-pilot]\n---\n\n# ${title}\n`;
 }
 
 const created: string[] = [];
 afterAll(() => {
-  for (const folder of created) rmSync(folder, { recursive: true, force: true });
+  for (const folder of created)
+    rmSync(folder, { recursive: true, force: true });
 });
 
 export function wikiFixture(files: Record<string, string>): string {
-  const folder = mkdtempSync(join(tmpdir(), "wiki-cli-test-"));
+  const folder = testFolder("wiki-cli-test-");
   created.push(folder);
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
@@ -49,16 +83,22 @@ export function wikiFixture(files: Record<string, string>): string {
 
 export function fingerprint(folder: string): string {
   const walk = (path: string): string[] =>
-    readdirSync(path).sort().flatMap((name) => {
-      const child = join(path, name);
-      return statSync(child).isDirectory() ? walk(child) : [`${child}:${createHash("sha256").update(readFileSync(child)).digest("hex")}`];
-    });
+    readdirSync(path)
+      .sort()
+      .flatMap((name) => {
+        const child = join(path, name);
+        return statSync(child).isDirectory()
+          ? walk(child)
+          : [
+              `${child}:${createHash("sha256").update(readFileSync(child)).digest("hex")}`,
+            ];
+      });
   return walk(folder).join("\n");
 }
 
-export const approved = (name: string) => readFileSync(join(root, "templates", name), "utf8");
+export const approved = (name: string) =>
+  readFileSync(join(root, "templates", name), "utf8");
 
-// Independent oracle: the Person template text approved in the 19 November 2026 review.
 export const personTemplate = `---
 type: entity
 title: "{{title}}"
@@ -93,4 +133,3 @@ aliases: []
 
 <!-- Link the original evidence for the retained facts. -->
 `;
-

@@ -2,10 +2,12 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
 
-export type FamilyTemplateFile = { readonly path: string; readonly text: string | null };
+export type FamilyTemplateFile = {
+  readonly path: string;
+  readonly text: string | null;
+};
 
 export type RenameInputs = {
-  // Notes from the wiki folder, plus family templates read the same way. A family template is not a note.
   readonly markdownFiles: readonly MarkdownFile[];
   readonly texts: ReadonlyMap<string, string>;
   readonly paths: ReadonlySet<string>;
@@ -21,7 +23,6 @@ export type MarkdownFile = {
   readonly recordId: string | null;
 };
 
-// A note is a Markdown file inside the wiki folder.
 export type Note = MarkdownFile;
 
 const headerPattern = /^---\n([\s\S]*?)\n---(?:\n|$)/;
@@ -29,7 +30,9 @@ const headerPattern = /^---\n([\s\S]*?)\n---(?:\n|$)/;
 function filesUnder(folder: string): string[] {
   if (!existsSync(folder)) return [];
   return readdirSync(folder, { withFileTypes: true })
-    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .sort((left, right) =>
+      left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+    )
     .flatMap((item) => {
       const path = join(folder, item.name);
       if (item.isSymbolicLink()) return [];
@@ -50,10 +53,9 @@ function texts(value: unknown): string[] {
   return items.map(nonBlank).filter((item): item is string => item !== null);
 }
 
-// A record ID such as 0012 must keep its leading zeros, so it is read as written
-// and not as the number YAML makes of it.
 function asWritten(block: string, key: string): string | null {
-  const line = new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "m").exec(block)?.[1] ?? "";
+  const line =
+    new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "m").exec(block)?.[1] ?? "";
   return nonBlank(line.replace(/^(["'])(.*)\1$/, "$2"));
 }
 
@@ -62,7 +64,11 @@ export function normalized(name: string): string {
 }
 
 export function isWikiRoot(wikiRoot: string): boolean {
-  return lstatSync(join(wikiRoot, "wiki"), { throwIfNoEntry: false })?.isDirectory() ?? false;
+  return (
+    lstatSync(join(wikiRoot, "wiki"), {
+      throwIfNoEntry: false,
+    })?.isDirectory() ?? false
+  );
 }
 
 export function isFile(path: string): boolean {
@@ -70,11 +76,15 @@ export function isFile(path: string): boolean {
 }
 
 function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
-  return filesUnder(join(wikiRoot, folder)).map((path) => relative(wikiRoot, path));
+  return filesUnder(join(wikiRoot, folder)).map((path) =>
+    relative(wikiRoot, path),
+  );
 }
 
 function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
-  const content = unixLineEndings(readFileSync(join(wikiRoot, path), "utf8").replace(/^\uFEFF/, ""));
+  const content = unixLineEndings(
+    readFileSync(join(wikiRoot, path), "utf8").replace(/^\uFEFF/, ""),
+  );
   const block = headerPattern.exec(content)?.[1] ?? "";
   const properties = parsed(block);
   return {
@@ -100,14 +110,18 @@ function wikiNotes(wikiRoot: string): Note[] {
 }
 
 export function readRecords(wikiRoot: string): Note[] {
-  return wikiNotes(wikiRoot).filter((note) => folderOf(note.path) !== null || note.family !== null);
+  return wikiNotes(wikiRoot).filter(
+    (note) => folderOf(note.path) !== null || note.family !== null,
+  );
 }
 
-// A folder named like a family template is reported with no text, so a rule can say the path is not a file.
 export function readFamilyTemplates(wikiRoot: string): FamilyTemplateFile[] {
   const files = filesInWikiRoot(wikiRoot, "templates")
     .filter((path) => path.endsWith(".md"))
-    .map((path) => ({ path, text: readFileSync(join(wikiRoot, path), "utf8") }));
+    .map((path) => ({
+      path,
+      text: readFileSync(join(wikiRoot, path), "utf8"),
+    }));
   const folder = join(wikiRoot, "templates");
   const folders = existsSync(folder)
     ? readdirSync(folder, { withFileTypes: true })
@@ -125,23 +139,38 @@ export function readRenameInputs(wikiRoot: string): RenameInputs {
   const referenced = [
     ...wiki.filter((path) => path.endsWith(".md") || path.endsWith(".json")),
     ...templates,
-    ...filesInWikiRoot(wikiRoot, ".raw").filter((path) => path.endsWith(".manifest.json")),
+    ...filesInWikiRoot(wikiRoot, ".raw").filter((path) =>
+      path.endsWith(".manifest.json"),
+    ),
     ...(existsSync(join(wikiRoot, configFile)) ? [configFile] : []),
   ];
   return {
-    markdownFiles: [...wikiNotes(wikiRoot), ...templates.filter((path) => path.endsWith(".md")).map((path) => readMarkdownFile(wikiRoot, path))],
-    texts: new Map(referenced.map((path) => [path, readFileSync(join(wikiRoot, path), "utf8")])),
+    markdownFiles: [
+      ...wikiNotes(wikiRoot),
+      ...templates
+        .filter((path) => path.endsWith(".md"))
+        .map((path) => readMarkdownFile(wikiRoot, path)),
+    ],
+    texts: new Map(
+      referenced.map((path) => [
+        path,
+        readFileSync(join(wikiRoot, path), "utf8"),
+      ]),
+    ),
     paths: new Set([...wiki, ...templates]),
   };
 }
 
 function withoutCode(markdown: string): string {
-  return markdown.replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "").replace(/`[^`\n]*`/g, "");
+  return markdown
+    .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
+    .replace(/`[^`\n]*`/g, "");
 }
 
-// Section names are lower-cased, and a heading that appears twice keeps both bodies.
 export function sectionsOf(note: Note): Map<string, string> {
-  const parts = withoutCode(note.text.replace(headerPattern, "")).split(/^## (.+?)[ \t]*$/m);
+  const parts = withoutCode(note.text.replace(headerPattern, "")).split(
+    /^## (.+?)[ \t]*$/m,
+  );
   const sections = new Map<string, string>();
   for (let index = 1; index < parts.length - 1; index += 2) {
     const name = (parts[index] ?? "").toLowerCase();
