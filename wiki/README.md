@@ -1,16 +1,16 @@
 # Wiki
 
-Every folder below is empty. No personal content has been added yet, and the me note in `me/` is not written.
+Most folders below are still empty, and the me note in `me/` is not written yet.
 
-Each note is a Markdown file in one of these folders. People, the me note and organizations carry `contact_sources`: pointers to where their contact details are kept, never copies. `bun run start families list` shows which folders have a family template.
+Each note is a Markdown file in one of these folders. People, the me note and organizations carry contact sources: pointers to where their contact details are kept, never copies. `bun run start families list` shows which folders have a family template.
 
 | Folder              | What belongs there                                                                                                                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `me/`               | The me note: Nathan's person details plus identity, personality, family, inner life, work, what lights him up, and pointers to his health note and working preferences. Read only the part a task needs. |
+| `me/`               | The me note: Nathan's person details plus identity, personality, family, inner life, work, what lights him up, how he shows up for others, pointers to his health note and working preferences, and signals. Read only the part a task needs. |
 | `people/`           | One note per person.                                                                                                                                                                                     |
 | `pets/`             | One note per animal in the household.                                                                                                                                                                    |
 | `places/`           | One note per city, town, beach or road worth remembering. Somewhere run by someone you could book, pay or contact is an organization, from its first note.                                               |
-| `organizations/`    | One note per company, venue, shop or other organisation you could book, pay or contact, even before you do.                                                                                              |
+| `organizations/`    | One note per company, venue, shop or other organization you could book, pay or contact, even before you do.                                                                                              |
 | `areas/`            | Ongoing parts of life with no end date, such as home, health or money.                                                                                                                                   |
 | `projects/`         | Work with an end: a trip, a purchase decision, a move.                                                                                                                                                   |
 | `products/`         | One note per thing owned or being chosen.                                                                                                                                                                |
