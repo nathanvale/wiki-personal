@@ -55,10 +55,25 @@ function texts(value: unknown): string[] {
   return items.map(nonBlank).filter((item): item is string => item !== null);
 }
 
-function asWritten(block: string, key: string): string | null {
+export function asWritten(block: string, key: string): string | null {
   const line =
     new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "m").exec(block)?.[1] ?? "";
   return nonBlank(line.replace(/^(["'])(.*)\1$/, "$2"));
+}
+
+export function parseHeader(text: string): {
+  readonly block: string;
+  readonly properties: Record<string, unknown>;
+  readonly body: string;
+} {
+  const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
+  const matched = headerPattern.exec(content);
+  const block = matched?.[1] ?? "";
+  return {
+    block,
+    properties: parsed(block),
+    body: matched === null ? content : content.slice(matched[0].length),
+  };
 }
 
 export function normalized(name: string): string {
@@ -75,6 +90,11 @@ export function isWikiRoot(wikiRoot: string): boolean {
 
 export function isFile(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+export function readNoteText(wikiRoot: string, path: string): string | null {
+  const full = join(wikiRoot, path);
+  return isFile(full) ? readFileSync(full, "utf8") : null;
 }
 
 function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
@@ -189,33 +209,62 @@ export function bodyOf(note: Note): string {
   return note.text.replace(headerPattern, "");
 }
 
-export function rawSectionsOf(note: Note): Map<string, string> {
-  const sections = new Map<string, string>();
+export type MarkdownSection = {
+  readonly name: string;
+  readonly key: string;
+  readonly body: string;
+};
+
+function nextFence(fence: string | null, line: string): string | null {
+  const match = /^(```|~~~)/.exec(line);
+  if (match === null) return fence;
+  const marker = match[1] ?? "";
+  if (fence === null) return marker;
+  return fence === marker ? null : fence;
+}
+
+export function splitMarkdownSections(
+  body: string,
+  level: 2 | 3,
+): { readonly preamble: string; readonly sections: MarkdownSection[] } {
+  const prefix = level === 2 ? /^## (.+?)[ \t]*$/ : /^### (.+?)[ \t]*$/;
+  const sections: MarkdownSection[] = [];
+  const preambleLines: string[] = [];
   let fence: string | null = null;
   let current: string | null = null;
   let buffer: string[] = [];
   const flush = () => {
     if (current === null) return;
-    const content = `${buffer.join("\n")}\n`;
-    sections.set(current, `${sections.get(current) ?? ""}${content}`);
+    sections.push({
+      name: current,
+      key: current.toLowerCase(),
+      body: buffer.join("\n").trim(),
+    });
   };
-  for (const line of bodyOf(note).split("\n")) {
-    const fenceMatch = /^(```|~~~)/.exec(line);
-    if (fenceMatch !== null) {
-      const marker = fenceMatch[1] ?? "";
-      if (fence === null) fence = marker;
-      else if (fence === marker) fence = null;
-    }
-    const headingMatch = fence === null ? /^## (.+?)[ \t]*$/.exec(line) : null;
-    if (headingMatch !== null) {
+  for (const line of body.split("\n")) {
+    fence = nextFence(fence, line);
+    const heading = fence === null ? prefix.exec(line)?.[1]?.trim() : undefined;
+    if (heading !== undefined) {
       flush();
-      current = (headingMatch[1] ?? "").toLowerCase();
+      current = heading;
       buffer = [];
-    } else if (current !== null) {
-      buffer.push(line);
+    } else {
+      (current === null ? preambleLines : buffer).push(line);
     }
   }
   flush();
+  return { preamble: preambleLines.join("\n").trim(), sections };
+}
+
+export function rawSectionsOf(note: Note): Map<string, string> {
+  const sections = new Map<string, string>();
+  for (const section of splitMarkdownSections(bodyOf(note), 2).sections) {
+    const existing = sections.get(section.key);
+    sections.set(
+      section.key,
+      existing === undefined ? section.body : `${existing}\n${section.body}`,
+    );
+  }
   return sections;
 }
 
