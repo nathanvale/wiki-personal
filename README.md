@@ -25,3 +25,21 @@ change the kernel in the kernel repository.
 
 A command gets an add-on's capability only when `installedAddons` in
 `src/cli.ts` lists it. The add-ons ship under `agent-cli-kernel/addons/`.
+
+## Wiki commands
+
+Every command only reads the wiki. `<wiki root>` is the folder that has the `wiki/` folder inside it.
+
+```sh
+bun run start families list
+bun run start families render --json
+bun run start families check --wiki <wiki root>
+bun run start families drift --wiki <wiki root> [--gate-policy <gate policy>]
+bun run start renames plan --wiki <wiki root>
+bun run start duplicates check --wiki <wiki root>
+bun run start find record --wiki <wiki root> --query <name, ID or source>
+bun run start evidence check --wiki <wiki root>
+bun run start freshness report --wiki <wiki root> --engine <engine script> [--as-of <date>] [--within <days>]
+```
+
+`freshness report` runs the engine with `python3` from the path. `GLOSSARY.md` owns this CLI's words.

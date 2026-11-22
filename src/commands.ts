@@ -1,5 +1,8 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command } from "agent-cli-kernel";
+import { evidenceCommands } from "./commands/evidence.ts";
+import { familyCommands } from "./commands/families.ts";
+import { recordCommands } from "./commands/records.ts";
 
 const noInput = {
   arguments: [],
@@ -39,4 +42,9 @@ const status = command({
     ),
 });
 
-export const commands = [status] as const;
+export const commands = [
+  status,
+  ...familyCommands,
+  ...evidenceCommands,
+  ...recordCommands,
+] as const;
