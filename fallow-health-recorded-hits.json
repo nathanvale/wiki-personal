@@ -1,0 +1,8 @@
+{
+  "kind": "health",
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "src/wiki/markdown-files.ts:high impact",
+    "src/wiki/values.ts:high impact"
+  ]
+}
