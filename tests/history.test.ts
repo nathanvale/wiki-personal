@@ -25,6 +25,8 @@ function repository(
   git("init", "-q", "-b", "main");
   git("config", "user.email", "invented@example.test");
   git("config", "user.name", "Invented");
+  git("config", "maintenance.auto", "false");
+  git("config", "gc.auto", "0");
   mkdirSync(join(folder, "wiki/me"), { recursive: true });
   for (const [date, sections] of versions) {
     writeFileSync(join(folder, record), page(sections));
