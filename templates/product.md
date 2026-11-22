@@ -6,7 +6,7 @@ created: "{{date}}"
 updated: "{{date}}"
 tags: [vault-pilot]
 record_id: ""
-family: purchase
+family: product
 ---
 
 # {{title}}

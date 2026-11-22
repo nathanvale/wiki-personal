@@ -9,7 +9,8 @@
       "!**/coverage",
       "!**/.fallow",
       "!**/bun.lock",
-      "!templates"
+      "!templates",
+      "!tests/fixtures/approved-templates"
     ]
   },
   "formatter": {

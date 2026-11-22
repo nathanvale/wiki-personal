@@ -21,6 +21,7 @@ export type MarkdownFile = {
   readonly title: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
+  readonly contactSources: readonly string[];
 };
 
 export type Note = MarkdownFile;
@@ -95,6 +96,7 @@ function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
     title: nonBlank(properties["title"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
+    contactSources: texts(properties["contact_sources"]),
   };
 }
 
@@ -165,6 +167,18 @@ function withoutCode(markdown: string): string {
   return markdown
     .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
     .replace(/`[^`\n]*`/g, "");
+}
+
+export function sectionBodies(text: string): Map<string, string> {
+  const parts = withoutCode(
+    unixLineEndings(text).replace(headerPattern, ""),
+  ).split(/^## (.+?)[ \t]*$/m);
+  const sections = new Map<string, string>();
+  for (let index = 1; index < parts.length - 1; index += 2) {
+    const name = parts[index] ?? "";
+    sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
+  }
+  return sections;
 }
 
 export function sectionsOf(note: Note): Map<string, string> {

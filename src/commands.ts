@@ -2,6 +2,7 @@ import type { commonCauses } from "agent-cli-kernel";
 import { command } from "agent-cli-kernel";
 import { evidenceCommands } from "./commands/evidence.ts";
 import { familyCommands } from "./commands/families.ts";
+import { historyCommands } from "./commands/history.ts";
 import { recordCommands } from "./commands/records.ts";
 
 const noInput = {
@@ -47,4 +48,5 @@ export const commands = [
   ...familyCommands,
   ...evidenceCommands,
   ...recordCommands,
+  ...historyCommands,
 ] as const;

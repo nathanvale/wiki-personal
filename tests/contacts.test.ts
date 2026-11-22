@@ -1,0 +1,141 @@
+import { expect, test } from "bun:test";
+import { wiki, wikiFixture } from "./support/wiki.ts";
+
+const contactBaseLines = ["aliases: []", "contact_sources: []"];
+
+const personHeadings = [
+  "Context",
+  "Facts",
+  "Current relationship context",
+  "Open questions",
+];
+
+const meSections = [
+  "Identity and roles",
+  "Personality and humour",
+  "Family and relationships",
+  "Inner life",
+  "Work and creative life",
+  "What lights me up",
+  "How I show up for others",
+  "Health",
+  "Working preferences",
+  "Signals",
+];
+
+function templates(): Record<string, string> {
+  return wiki("families", "render").envelope.result.data[
+    "familyTemplates"
+  ] as Record<string, string>;
+}
+
+const headingsOf = (template: string) =>
+  [...template.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+
+function record(
+  family: string | null,
+  title: string,
+  extra: string[],
+  tags = "[vault-pilot]",
+): string {
+  const familyLine = family === null ? [] : [`family: ${family}`];
+  return [
+    "---",
+    `title: "${title}"`,
+    ...familyLine,
+    `tags: ${tags}`,
+    ...extra,
+    "---",
+    "",
+    `# ${title}`,
+    "",
+  ].join("\n");
+}
+
+test("person, me and organization templates each carry every contact base field", () => {
+  const rendered = templates();
+  for (const family of ["person", "me", "organization"]) {
+    const lines = (rendered[`templates/${family}.md`] ?? "").split("\n");
+    for (const field of contactBaseLines)
+      expect({ family, field, present: lines.includes(field) }).toEqual({
+        family,
+        field,
+        present: true,
+      });
+  }
+});
+
+test("the me template has every person heading, then the me sections, then Evidence", () => {
+  expect(headingsOf(templates()["templates/me.md"] ?? "")).toEqual([
+    ...personHeadings,
+    ...meSections,
+    "Evidence",
+  ]);
+});
+
+test("find record finds a note by its contact source ID", () => {
+  const folder = wikiFixture({
+    "wiki/people/robin.md": record("person", "Robin Invented", [
+      'contact_sources: ["google:people/c1000000001"]',
+    ]),
+    "wiki/organizations/lamp-co.md": record("organization", "Lamp Co", [
+      'contact_sources: ["google:people/c1000000002"]',
+    ]),
+  });
+  const data = wiki(
+    "find",
+    "record",
+    "--wiki",
+    folder,
+    "--query",
+    "google:people/c1000000001",
+  ).envelope.result.data;
+  expect(data["answer"]).toBe("one");
+  expect(data["matches"]).toEqual([
+    { path: "wiki/people/robin.md", matchedOn: ["contact-source"] },
+  ]);
+});
+
+test("two notes with one contact source ID are reported as duplicates", () => {
+  const shared = 'contact_sources: ["google:people/c1000000003"]';
+  const folder = wikiFixture({
+    "wiki/people/robin.md": record("person", "Robin Invented", [shared]),
+    "wiki/people/rob.md": record("person", "Rob Invented", [shared]),
+  });
+  const groups = wiki("duplicates", "check", "--wiki", folder).envelope.result
+    .data["duplicates"];
+  expect(groups).toEqual([
+    {
+      kind: "contact-source",
+      family: null,
+      value: "google:people/c1000000003",
+      paths: ["wiki/people/rob.md", "wiki/people/robin.md"],
+    },
+  ]);
+});
+
+test("pet, place, inbox and archive notes pass the family check", () => {
+  const folder = wikiFixture({
+    "wiki/pets/pip.md": record("pet", "Pip Invented", []),
+    "wiki/places/harbour.md": record("place", "Harbour Invented", []),
+    "wiki/inbox/copied.md": record(null, "Copied Invented", [], "[]"),
+    "wiki/inbox/person.md": record("person", "Inbox Person Invented", [], "[]"),
+    "wiki/archive/old-trip.md": record("project", "Old Trip Invented", []),
+  });
+  const data = wiki("families", "check", "--wiki", folder).envelope.result.data;
+  expect(data["findings"]).toEqual([]);
+});
+
+test("an archive note still needs the base tag, because only the inbox is unfiled", () => {
+  const folder = wikiFixture({
+    "wiki/archive/old-trip.md": record(
+      "project",
+      "Old Trip Invented",
+      [],
+      "[]",
+    ),
+  });
+  const findings = wiki("families", "check", "--wiki", folder).envelope.result
+    .data["findings"] as { kind: string }[];
+  expect(findings.map((finding) => finding.kind)).toEqual(["base-tag-missing"]);
+});

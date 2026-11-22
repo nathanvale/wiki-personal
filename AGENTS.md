@@ -8,6 +8,21 @@ Smoke: bun run start --help
 Source packet: /Users/nathanvale/code/scratch/claude-obsidian-pilot
 Template source: 8062fbaa9403b743bf9fd3dc94098c9dc8f0f23b
 
+## Personal home
+
+This repository is Nathan's private Personal home: its wiki, its CLI and its instructions.
+
+- Read `wiki/README.md` for what belongs in each folder. Every folder is empty today, so report missing context as missing.
+- Read `wiki/me/` only for the part a task needs. The me note is not written yet.
+- Run `bun run start find record --wiki . --query <name or contact source ID>` before drafting a note, so an existing record is updated instead of duplicated.
+- Leave `wiki/inbox/` to Nathan: he files each copied note himself. Sort or move inbox notes only when he asks.
+- Plans, decisions and open work live in Linear: team myagentdojo, project "Agent ecosystem", epic MAG-90.
+- Change code, templates and these instructions on a task branch in `.worktrees/` with a draft pull request.
+- File confirmed wiki content straight to `main` (Nathan's accepted rule). Ask Nathan before filing an interpretation he has not confirmed.
+- Keep personal content inside this repository and local tools; send none to an outside service.
+
+Repositories: this one is `~/code/wiki-personal`, remote `nathanvale/wiki-personal`. Its Linux path is not chosen yet. Reach any other repository only when a task names it.
+
 ## Comments
 
 Lint refuses a comment in code, so say it in a name, a type or a test title.
