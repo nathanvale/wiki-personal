@@ -14,8 +14,11 @@ export type RawRumdlFinding = {
   readonly fixable: boolean;
 };
 
+export type TargetLabel = "note" | "template";
+
 export type MappedNoteFinding = {
   readonly path: string;
+  readonly targetLabel: TargetLabel;
   readonly line: number;
   readonly column: number;
   readonly rule: string;
@@ -121,6 +124,7 @@ const listAndTableRules: Readonly<Record<string, string>> = {
   MD075: "Add a table header and separator row or rewrite without pipe syntax.",
   MD076: "Keep blank lines between list items consistent across the list.",
   MD077: "Align list continuation lines with the item's text column.",
+  MD096: "Sort the Markdown table rows by the configured column.",
 };
 
 const codeAndInlineRules: Readonly<Record<string, string>> = {
@@ -299,6 +303,27 @@ export function partitionExternalRelativeLinks(
   return { inWikiFindings, skippedExternalLinks };
 }
 
+function classifyTarget(relativePath: string): TargetLabel {
+  return relativePath === "templates" || relativePath.startsWith("templates/")
+    ? "template"
+    : "note";
+}
+
+export function countFindingsByLabel(groups: readonly GroupedNoteFindings[]): {
+  readonly note: number;
+  readonly template: number;
+} {
+  let note = 0;
+  let template = 0;
+  for (const group of groups) {
+    for (const item of group.findings) {
+      if (item.targetLabel === "template") template += 1;
+      else note += 1;
+    }
+  }
+  return { note, template };
+}
+
 export function groupFindings(
   raw: readonly RawRumdlFinding[],
   wikiRoot: string,
@@ -311,8 +336,10 @@ export function groupFindings(
     const repair =
       mapped?.repair ??
       `Unmapped rumdl rule ${finding.rule}: ${finding.message}. Add a mapping for ${finding.rule} in src/notes/rules.ts and fix the note.`;
+    const path = relativeNotePath(wikiRoot, finding.file);
     const entry: MappedNoteFinding = {
-      path: relativeNotePath(wikiRoot, finding.file),
+      path,
+      targetLabel: classifyTarget(path),
       line: finding.line,
       column: finding.column,
       rule: finding.rule,
@@ -359,7 +386,7 @@ export function formatGroupedRefusal(
     );
     for (const item of group.findings) {
       lines.push(
-        `  - ${item.path}:${String(item.line)} [${item.rule}] ${item.message}`,
+        `  - [${item.targetLabel}] ${item.path}:${String(item.line)} [${item.rule}] ${item.message}`,
       );
       lines.push(`    Repair: ${item.repair}`);
     }

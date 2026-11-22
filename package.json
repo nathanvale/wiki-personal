@@ -7,7 +7,7 @@
   "scripts": {
     "start": "bun run src/cli.ts",
     "check:notes": "bun run src/cli.ts notes check --wiki .",
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run check:notes && bun run --silent quality:fallow",
+    "check": "bun run lint && bun run format:check && bun run check:notes && bun run typecheck && bun run test && bun run --silent quality:fallow",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
     "quality:fallow": "node_modules/.bin/fallow --format json --quiet --type-aware --type-aware-require complete --fail-on-issues --baseline-mode identity --baseline fallow-dead-code-recorded-hits.json --dupes-baseline fallow-duplicates-recorded-hits.json --health-baseline fallow-health-recorded-hits.json",
@@ -25,6 +25,7 @@
     "@eslint/js": "10.0.1",
     "@types/bun": "1.4.4",
     "@typescript/native": "npm:typescript@7.1.0-beta",
+    "agent-gates": "github:nathanvale/agent-gates#bdf422887766d6b277ddf81c76074236c22ca8c4",
     "eslint": "10.15.0",
     "fallow": "3.43.2",
     "fallow-type-aware": "3.43.2",

@@ -2,7 +2,10 @@ import { resolve } from "node:path";
 import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../notes/causes.ts";
-import { runNotesCheck } from "../notes/check.ts";
+import {
+  defaultNotesBudgetMilliseconds,
+  runNotesCheck,
+} from "../notes/check.ts";
 import { pinnedRumdlVersion } from "../notes/rules.ts";
 import { programPath } from "./program-path.ts";
 import { refused, report, wikiInput } from "./shared.ts";
@@ -11,9 +14,22 @@ const notesCheckIdentity = "wiki-personal.notes.check";
 const defaultRepoRoot = resolve(import.meta.dirname, "../..");
 
 let rumdlOverride: string | undefined;
+let budgetOverride = defaultNotesBudgetMilliseconds;
 
 export function useRumdlOverride(value: string | undefined): void {
   rumdlOverride = value;
+}
+
+export function useNotesBudgetOverride(value: string | undefined): void {
+  if (value === undefined) {
+    budgetOverride = defaultNotesBudgetMilliseconds;
+    return;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  budgetOverride =
+    Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : defaultNotesBudgetMilliseconds;
 }
 
 const stationWords = {
@@ -46,11 +62,11 @@ const notesCheck = command({
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       trigger: "The wiki root or rumdl settings file cannot be used as given.",
       repairAction:
-        "Check that the --wiki path contains a wiki/ folder and that rumdl.toml exists in the repository root, then run notes check again.",
+        "Check that the --wiki path contains a wiki/ folder and that .rumdl.toml exists in the repository root, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Correct the wiki root path or restore rumdl.toml, then run notes check again.",
+          text: "Correct the wiki root path or restore .rumdl.toml, then run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:precondition`,
@@ -90,14 +106,29 @@ const notesCheck = command({
       trigger:
         "rumdl exited with an unexpected status or produced unreadable JSON output.",
       repairAction:
-        "Inspect the rumdl output in the message and verify rumdl.toml syntax, then run notes check again.",
+        "Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Inspect the rumdl failure details and rumdl.toml, fix the setup, and run notes check again.",
+          text: "Inspect the rumdl failure details and .rumdl.toml, fix the setup, and run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:linter-failed`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
+      trigger: `rumdl check took longer than the ${String(defaultNotesBudgetMilliseconds)} ms duration budget.`,
+      repairAction:
+        "Inspect the diagnostics log for slow files or oversized generated assets under wiki/ or templates/, exclude non-wiki outputs via .gitignore, and run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Inspect the diagnostics log for the cause of the slowdown, remove or ignore oversized non-wiki files, and run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:budget-exceeded`,
     }),
     station(wikiCauses, {
       ...stationWords,
@@ -200,6 +231,7 @@ const notesCheck = command({
       repoRoot: defaultRepoRoot,
       wikiRoot: resolve(input["--wiki"]),
       rumdlOverride,
+      budgetMilliseconds: budgetOverride,
       programs: context.programs,
       diagnostics: context.diagnostics,
       parsePath: programPath,

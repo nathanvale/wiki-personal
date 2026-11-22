@@ -14,6 +14,7 @@ import {
 } from "../wiki/markdown-files.ts";
 import type { NotesFindingGroupCause } from "./causes.ts";
 import {
+  countFindingsByLabel,
   formatGroupedRefusal,
   groupFindings,
   parseRumdlFindings,
@@ -22,6 +23,8 @@ import {
   pinnedRumdlVersion,
 } from "./rules.ts";
 import type { RawRumdlFinding, SkippedExternalLink } from "./rules.ts";
+
+export const defaultNotesBudgetMilliseconds = 10_000;
 
 export type NotesCheckOutcome =
   | {
@@ -32,6 +35,7 @@ export type NotesCheckOutcome =
         readonly configPath: string;
         readonly filesChecked: number;
         readonly durationMilliseconds: number;
+        readonly budgetMilliseconds: number;
         readonly findingCount: 0;
         readonly findings: readonly [];
         readonly externalLinksSkipped: readonly SkippedExternalLink[];
@@ -44,6 +48,7 @@ export type NotesCheckOutcome =
         | "DOMAIN_NOTES_LINTER_MISSING"
         | "DOMAIN_NOTES_LINTER_VERSION_MISMATCH"
         | "DOMAIN_NOTES_LINTER_FAILED"
+        | "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED"
         | NotesFindingGroupCause;
       readonly message: string;
     };
@@ -52,6 +57,7 @@ export type NotesCheckContext = {
   readonly repoRoot: string;
   readonly wikiRoot: string;
   readonly rumdlOverride: string | undefined;
+  readonly budgetMilliseconds: number;
   readonly programs: ProgramsCapability;
   readonly diagnostics: DiagnosticsCapability;
   readonly parsePath: (value: string) => ParsedPath;
@@ -205,27 +211,44 @@ function buildCheckOutcome(options: {
   const { inWikiFindings, skippedExternalLinks } =
     partitionExternalRelativeLinks(rawFindings, request.wikiRoot);
   const groups = groupFindings(inWikiFindings, request.wikiRoot);
+  const findingsByLabel = countFindingsByLabel(groups);
   const groupSummary: JsonValue = groups.map((group) => ({
     causeCode: group.causeCode,
     count: group.findings.length,
     rules: [...new Set(group.findings.map((item) => item.rule))],
   }));
-  const relativeConfig = relative(request.repoRoot, configPath) || "rumdl.toml";
+  const relativeConfig =
+    relative(request.repoRoot, configPath) || ".rumdl.toml";
+  const budgetExceeded = durationMilliseconds > request.budgetMilliseconds;
 
-  request.diagnostics.record("notes.check.completed", {
-    command: "rumdl check",
-    rumdlVersion,
-    configPath: relativeConfig,
-    targets: targets.map((target) => relative(request.wikiRoot, target)),
-    durationMilliseconds,
-    filesChecked,
-    findingCount: inWikiFindings.length,
-    externalLinksSkippedCount: skippedExternalLinks.length,
-    groups: groupSummary,
-  });
+  request.diagnostics.record(
+    "notes.check.completed",
+    {
+      command: "rumdl check",
+      rumdlVersion,
+      configPath: relativeConfig,
+      targets: targets.map((target) => relative(request.wikiRoot, target)),
+      durationMilliseconds,
+      budgetMilliseconds: request.budgetMilliseconds,
+      budgetExceeded,
+      filesChecked,
+      findingCount: inWikiFindings.length,
+      findingsByLabel,
+      externalLinksSkippedCount: skippedExternalLinks.length,
+      groups: groupSummary,
+    },
+    budgetExceeded ? "error" : "info",
+  );
 
   const primary = groups[0];
   if (primary === undefined) {
+    if (budgetExceeded) {
+      return {
+        kind: "refused",
+        causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
+        message: `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files or oversized generated assets under wiki/ or templates/, exclude non-wiki outputs via .gitignore, and run notes check again.`,
+      };
+    }
     return {
       kind: "passed",
       message: `0 Markdown findings in ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"} (rumdl ${rumdlVersion}, ${String(durationMilliseconds)} ms).`,
@@ -234,6 +257,7 @@ function buildCheckOutcome(options: {
         configPath: relativeConfig,
         filesChecked,
         durationMilliseconds,
+        budgetMilliseconds: request.budgetMilliseconds,
         findingCount: 0,
         findings: [],
         externalLinksSkipped: skippedExternalLinks,
@@ -259,7 +283,7 @@ export async function runNotesCheck(
         "That path is not a wiki root: it has no wiki/ folder inside it.",
     };
   }
-  const configPath = join(request.repoRoot, "rumdl.toml");
+  const configPath = join(request.repoRoot, ".rumdl.toml");
   if (!isFile(configPath)) {
     return {
       kind: "refused",
