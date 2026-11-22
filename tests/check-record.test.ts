@@ -11,6 +11,7 @@ test("checkRecord reports family, tag and evidence findings together for one rec
       'title: "Alex River"',
       "family: project",
       "tags: [home, rogue]",
+      'summary: "Invented neighbour for combined check."',
       "---",
       "",
       "# Alex River",
@@ -47,6 +48,8 @@ test("checkRecord reports family, tag and evidence findings together for one rec
     "relationship-claim-without-date",
     "relationship-claim-without-link",
     "relationship-claim-without-provenance-label",
+    "required-section-empty",
+    "required-section-empty",
     "unapproved-tag",
   ]);
 });
@@ -76,6 +79,7 @@ test("checkRecord leaves unfiled inbox notes untouched and passes a valid filed 
       'title: "Alex River"',
       "family: person",
       "tags: [vault-pilot]",
+      'summary: "Invented neighbour who shares the garden shed."',
       "---",
       "",
       "# Alex River",
@@ -111,6 +115,7 @@ test("checkRecord judges a record against the family table it receives", () => {
       'title: "Alex River"',
       "family: person",
       "tags: [custom-base, garden]",
+      'summary: "Invented neighbour for table check."',
       "---",
       "",
       "# Alex River",

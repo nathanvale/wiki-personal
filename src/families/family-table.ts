@@ -263,6 +263,9 @@ const assessmentWords: readonly string[] = [
   "attachment style",
 ];
 
+const summaryMaxLength = 200;
+const contactFamilies: readonly string[] = ["person", "me", "organization"];
+
 export type FamilyTable = {
   readonly families: readonly Family[];
   readonly reservedFamilies: Readonly<Record<string, string>>;
@@ -275,6 +278,8 @@ export type FamilyTable = {
   readonly provenanceLabels: readonly string[];
   readonly relationshipClaimLimit: number;
   readonly assessmentWords: readonly string[];
+  readonly summaryMaxLength: number;
+  readonly contactFamilies: readonly string[];
 };
 
 export const familyTable: FamilyTable = {
@@ -289,4 +294,6 @@ export const familyTable: FamilyTable = {
   provenanceLabels,
   relationshipClaimLimit,
   assessmentWords,
+  summaryMaxLength,
+  contactFamilies,
 };

@@ -1,6 +1,11 @@
-import type { FamilyTable } from "../families/family-table.ts";
+import type { Family, FamilyTable } from "../families/family-table.ts";
 import { isoDate } from "../wiki/ledgers.ts";
-import { folderOf, sectionsOf } from "../wiki/markdown-files.ts";
+import {
+  bodyOf,
+  folderOf,
+  rawSectionsOf,
+  sectionsOf,
+} from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
 
 type FamilyFindingKind =
@@ -22,7 +27,18 @@ type EvidenceFindingKind =
   | "assessment-wording"
   | "evidence-without-link";
 
-export type FindingKind = FamilyFindingKind | EvidenceFindingKind;
+type RecordRuleFindingKind =
+  | "summary-missing"
+  | "summary-too-long"
+  | "person-title-incomplete"
+  | "required-section-empty"
+  | "phone-in-body"
+  | "email-in-body";
+
+export type FindingKind =
+  | FamilyFindingKind
+  | EvidenceFindingKind
+  | RecordRuleFindingKind;
 
 export type Finding = {
   readonly path: string;
@@ -53,6 +69,48 @@ export const evidenceFindingKinds: ReadonlySet<FindingKind> = new Set([
 
 const link = /\]\([^)]+\)|\[\[[^\]]+\]\]/;
 const guarded = ["context", "facts", "current relationship context"];
+const nameWord = /^(?=.*\p{L})[\p{L}\p{M}'\u2019.-]+$/u;
+const emailPattern =
+  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.([A-Za-z]{2,})(?![A-Za-z0-9_-])/g;
+const nonEmailExtensions = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "pdf",
+  "md",
+  "txt",
+  "json",
+  "ts",
+  "js",
+  "css",
+  "html",
+]);
+const phonePatterns: readonly RegExp[] = [
+  /(?<![A-Za-z0-9+])\+[1-9](?:[ \t().-]*\d){7,14}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])00(?:11)?[ .-][1-9](?:[ .-]*\d){7,14}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])04\d{2}(?:[ .-]\d{3}[ .-]\d{3}|[ .-]\d{2}[ .-]\d{2}[ .-]\d{2}|\d{6})(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])(?:\(0[2378]\)[ .-]?|0[2378][ .-]?)\d{4}[ .-]?\d{4}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])1[38]00(?:[ .-]\d{3}[ .-]\d{3}|\d{6})(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])07\d{3}[ .-]?\d{6}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])\([2-9]\d{2}\)[ .-]?\d{3}[ .-]\d{4}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9.-])[2-9]\d{2}([-.])\d{3}\1\d{4}(?![A-Za-z0-9.-])/g,
+];
+
+function effectiveFamily(
+  note: Note,
+  folder: string | null,
+  table: FamilyTable,
+): Family | undefined {
+  return (
+    table.families.find((family) => family.family === note.family) ??
+    (folder === null
+      ? undefined
+      : table.families.find((family) => family.folder === folder))
+  );
+}
 
 function unknownFolder(
   note: Note,
@@ -228,9 +286,7 @@ function evidenceFindings(
   folder: string | null,
   table: FamilyTable,
 ): Finding[] {
-  const defined = table.families.some(
-    (family) => family.family === note.family || family.folder === folder,
-  );
+  const defined = effectiveFamily(note, folder, table) !== undefined;
   if ((!defined && evidence === undefined) || link.test(evidence ?? ""))
     return [];
   const detail =
@@ -267,11 +323,148 @@ function recordEvidenceFindings(
   ];
 }
 
+function summaryFindings(
+  note: Note,
+  folder: string | null,
+  table: FamilyTable,
+): Finding[] {
+  if (folder === null && note.family === null) return [];
+  if (note.summary === null)
+    return [
+      {
+        path: note.path,
+        kind: "summary-missing",
+        detail: `expected a summary of at most ${table.summaryMaxLength} characters`,
+      },
+    ];
+  const length = note.summary.trim().length;
+  return length > table.summaryMaxLength
+    ? [
+        {
+          path: note.path,
+          kind: "summary-too-long",
+          detail: `${length} characters, limit ${table.summaryMaxLength}`,
+        },
+      ]
+    : [];
+}
+
+function isFullPersonName(title: string | null): boolean {
+  if (title === null) return false;
+  const words = title.trim().split(/\s+/);
+  return words.length >= 2 && words.every((word) => nameWord.test(word));
+}
+
+function personTitleFindings(
+  note: Note,
+  family: Family | undefined,
+): Finding[] {
+  if (family?.family !== "person") return [];
+  if (isFullPersonName(note.title)) return [];
+  const detail =
+    note.title === null
+      ? "person title is missing; expected first and last name"
+      : `person title "${note.title}" needs first and last name`;
+  return [{ path: note.path, kind: "person-title-incomplete", detail }];
+}
+
+function requiredSectionFindings(
+  note: Note,
+  family: Family | undefined,
+): Finding[] {
+  if (family === undefined) return [];
+  const sections = rawSectionsOf(note);
+  return family.headings
+    .filter((heading) => !heading.optional)
+    .flatMap((heading): Finding[] => {
+      const content = sections.get(heading.name.toLowerCase());
+      const meaningful = (content ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
+      if (meaningful !== "") return [];
+      const detail =
+        content === undefined
+          ? `required section "${heading.name}" is missing`
+          : `required section "${heading.name}" holds nothing beyond its hint comment`;
+      return [{ path: note.path, kind: "required-section-empty", detail }];
+    });
+}
+
+type Span = {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+};
+
+function phoneMatches(body: string): string[] {
+  const withoutUrls = body.replace(/https?:\/\/[^\s)]+/g, (url) =>
+    " ".repeat(url.length),
+  );
+  const raw: Span[] = [];
+  for (const pattern of phonePatterns) {
+    for (const match of withoutUrls.matchAll(pattern)) {
+      const text = match[0];
+      const start = match.index;
+      if (
+        text.startsWith("+") &&
+        (/--|\.\./.test(text) ||
+          (/\(\d*\)/.test(text) === false && /[()]/.test(text)))
+      )
+        continue;
+      raw.push({ start, end: start + text.length, text });
+    }
+  }
+  raw.sort((left, right) => left.start - right.start || right.end - left.end);
+  const kept: Span[] = [];
+  for (const span of raw) {
+    const previous = kept.at(-1);
+    if (previous === undefined || span.start >= previous.end) kept.push(span);
+  }
+  return kept.map((span) => span.text);
+}
+
+function emailMatches(body: string): string[] {
+  const found: string[] = [];
+  for (const match of body.matchAll(emailPattern)) {
+    const tld = (match[1] ?? "").toLowerCase();
+    if (!nonEmailExtensions.has(tld)) found.push(match[0]);
+  }
+  return found;
+}
+
+function contactBodyFindings(
+  note: Note,
+  family: Family | undefined,
+  table: FamilyTable,
+): Finding[] {
+  if (family === undefined || !table.contactFamilies.includes(family.family))
+    return [];
+  const body = bodyOf(note);
+  const phones = phoneMatches(body).map(
+    (phone): Finding => ({
+      path: note.path,
+      kind: "phone-in-body",
+      detail: `phone number in body: ${phone}`,
+    }),
+  );
+  const emails = emailMatches(body).map(
+    (email): Finding => ({
+      path: note.path,
+      kind: "email-in-body",
+      detail: `email address in body: ${email}`,
+    }),
+  );
+  return [...phones, ...emails];
+}
+
 export function checkRecord(note: Note, table: FamilyTable): Finding[] {
   const folder = folderOf(note.path);
   if (folder === table.unfiledFolder) return [];
+  const family = effectiveFamily(note, folder, table);
   return [
     ...folderAndTagFindings(note, folder, table),
     ...recordEvidenceFindings(note, folder, table),
+    ...summaryFindings(note, folder, table),
+    ...personTitleFindings(note, family),
+    ...requiredSectionFindings(note, family),
+    ...contactBodyFindings(note, family, table),
   ];
 }

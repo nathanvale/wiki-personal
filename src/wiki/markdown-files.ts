@@ -19,6 +19,7 @@ export type MarkdownFile = {
   readonly family: string | null;
   readonly tags: readonly string[];
   readonly title: string | null;
+  readonly summary: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
   readonly contactSources: readonly string[];
@@ -92,6 +93,7 @@ export function parseNote(path: string, text: string): Note {
     family: nonBlank(properties["family"]),
     tags: texts(properties["tags"]),
     title: nonBlank(properties["title"]),
+    summary: nonBlank(properties["summary"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
     contactSources: texts(properties["contact_sources"]),
@@ -180,6 +182,40 @@ export function sectionBodies(text: string): Map<string, string> {
     const name = parts[index] ?? "";
     sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
   }
+  return sections;
+}
+
+export function bodyOf(note: Note): string {
+  return note.text.replace(headerPattern, "");
+}
+
+export function rawSectionsOf(note: Note): Map<string, string> {
+  const sections = new Map<string, string>();
+  let fence: string | null = null;
+  let current: string | null = null;
+  let buffer: string[] = [];
+  const flush = () => {
+    if (current === null) return;
+    const content = `${buffer.join("\n")}\n`;
+    sections.set(current, `${sections.get(current) ?? ""}${content}`);
+  };
+  for (const line of bodyOf(note).split("\n")) {
+    const fenceMatch = /^(```|~~~)/.exec(line);
+    if (fenceMatch !== null) {
+      const marker = fenceMatch[1] ?? "";
+      if (fence === null) fence = marker;
+      else if (fence === marker) fence = null;
+    }
+    const headingMatch = fence === null ? /^## (.+?)[ \t]*$/.exec(line) : null;
+    if (headingMatch !== null) {
+      flush();
+      current = (headingMatch[1] ?? "").toLowerCase();
+      buffer = [];
+    } else if (current !== null) {
+      buffer.push(line);
+    }
+  }
+  flush();
   return sections;
 }
 
