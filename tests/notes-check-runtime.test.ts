@@ -236,7 +236,7 @@ test("effective rumdl configuration from .rumdl.toml inherits the pinned agent-g
   expect(stdout).not.toContain('"MD072"');
 });
 
-test("always invokes rumdl with --output-format json and --no-cache, and never passes --fix or another output format", () => {
+test("always invokes rumdl with --output-format json, --no-cache, and --deny-config-warnings, and never passes --fix or another output format", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });
@@ -271,8 +271,36 @@ exit 0
     expect(passedArgs[formatIndex + 1]).toBe("json");
   }
   expect(passedArgs).toContain("--no-cache");
+  expect(passedArgs).toContain("--deny-config-warnings");
   expect(passedArgs).not.toContain("--fix");
   expect(passedArgs).not.toContain("--fix-only");
+});
+
+test("refuses when rumdl reports an unknown configured rule on stderr even if it exits 0 with empty JSON", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const unknownRuleRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+echo "[config warning] Unknown rule in global.enable: MD999 (did you mean: MD009?)" >&2
+printf '[]\\n'
+exit 0
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: unknownRuleRumdl,
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain("MD999");
+  expect(envelope.message).toMatch(/Repair:.*MD999/);
+  const failed = readDiagnosticsEvents(envelope).find(
+    (entry) => entry["event"] === "notes.check.failed",
+  );
+  expect(failed?.["facts"]).toMatchObject({ unknownRules: ["MD999"] });
 });
 
 test("refuses with DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED and a repair when rumdl exceeds the duration budget", () => {

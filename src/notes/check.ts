@@ -69,6 +69,37 @@ export type NotesCheckContext = {
 
 const rumdlOutputLimitBytes = 8_000_000;
 const rumdlShutdownMilliseconds = 2_000;
+const unknownRuleWarningPattern =
+  /^\[config warning\]\s+Unknown rule in .+?:[ \t]+([^\s(]+)/;
+
+function parseUnknownRuleWarnings(stderr: string): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const line of stderr.split(/\r?\n/)) {
+    const code = unknownRuleWarningPattern.exec(line.trim())?.[1];
+    if (code !== undefined && !seen.has(code)) {
+      seen.add(code);
+      codes.push(code);
+    }
+  }
+  return codes;
+}
+
+function unknownRuleRefusal(
+  unknownRules: readonly string[],
+  stderr: string,
+): { readonly ok: false; readonly outcome: NotesCheckOutcome } {
+  const codeList = unknownRules.join(", ");
+  const plural = unknownRules.length === 1 ? "" : "s";
+  return {
+    ok: false,
+    outcome: {
+      kind: "refused",
+      causeCode: "DOMAIN_NOTES_LINTER_FAILED",
+      message: `rumdl reported unknown configured rule${plural} (${codeList}): ${stderr.trim()}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run notes check again.`,
+    },
+  };
+}
 
 async function verifyRumdlVersion(
   request: NotesCheckContext,
@@ -177,6 +208,7 @@ async function executeRumdlCheck(
       "--config",
       configPath,
       "--no-cache",
+      "--deny-config-warnings",
       "--output-format",
       "json",
       ...targets,
@@ -187,12 +219,16 @@ async function executeRumdlCheck(
   });
   const durationMilliseconds = Math.round(performance.now() - started);
   const timedOut = programDetails(checkRun)?.timedOut === true;
+  const unknownRules = timedOut
+    ? []
+    : parseUnknownRuleWarnings(checkRun.stderr);
   const parsedFindings =
-    checkRun.outputTruncated || timedOut
+    checkRun.outputTruncated || timedOut || unknownRules.length > 0
       ? null
       : parseRumdlFindings(checkRun.stdout);
   const validRun =
     !timedOut &&
+    unknownRules.length === 0 &&
     parsedFindings !== null &&
     ((checkRun.exitCode === 0 && parsedFindings.length === 0) ||
       (checkRun.exitCode === 1 && parsedFindings.length > 0));
@@ -211,6 +247,7 @@ async function executeRumdlCheck(
       exitCode: checkRun.exitCode,
       outputTruncated: checkRun.outputTruncated,
       timedOut,
+      ...(unknownRules.length > 0 ? { unknownRules } : {}),
     },
     "error",
   );
@@ -223,6 +260,9 @@ async function executeRumdlCheck(
         message: `rumdl check timed out after ${String(timeoutMilliseconds)} ms (exit ${String(checkRun.exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run notes check again.`,
       },
     };
+  }
+  if (unknownRules.length > 0) {
+    return unknownRuleRefusal(unknownRules, checkRun.stderr);
   }
   const detail = unexpectedRunDetail(
     checkRun.stderr,

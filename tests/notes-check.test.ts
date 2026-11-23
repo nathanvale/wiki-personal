@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { groupFindings } from "../src/notes/rules.ts";
 import {
   cleanTargetNote,
   readDiagnosticsEvents,
@@ -346,4 +348,89 @@ test("the real wiki-personal repository passes notes check with zero findings", 
     findingCount: 0,
     findings: [],
   });
+});
+
+test("refuses through real rumdl when settings enable an unknown rule", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "unknown-rule.toml": '[global]\nenable = ["MD001", "MD999"]\n',
+  });
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_CONFIG_PATH: join(folder, "unknown-rule.toml"),
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain("MD999");
+  expect(envelope.message).toMatch(/Repair:.*MD999/);
+});
+
+test("every rule enabled in the effective rumdl configuration is known to rumdl and has a repair mapping in src/notes/rules.ts", () => {
+  const rumdl = join(root, "node_modules/.bin/rumdl");
+  const configRun = Bun.spawnSync(
+    [
+      rumdl,
+      "config",
+      "--config",
+      join(root, ".rumdl.toml"),
+      "--output",
+      "json",
+    ],
+    { cwd: root, stdout: "pipe", stderr: "pipe" },
+  );
+  expect(configRun.exitCode).toBe(0);
+  expect(configRun.stderr.toString().trim()).toBe("");
+  const effectiveConfig = JSON.parse(configRun.stdout.toString()) as {
+    readonly global?: {
+      readonly enable?: readonly string[];
+      readonly "extend-enable"?: readonly string[];
+    };
+  };
+  const enabledRules = [
+    ...new Set([
+      ...(effectiveConfig.global?.enable ?? []),
+      ...(effectiveConfig.global?.["extend-enable"] ?? []),
+    ]),
+  ];
+  expect(enabledRules.length).toBeGreaterThan(0);
+
+  const rulesRun = Bun.spawnSync([rumdl, "rule", "--output-format", "json"], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(rulesRun.exitCode).toBe(0);
+  expect(rulesRun.stderr.toString().trim()).toBe("");
+  const knownRules = new Set(
+    (
+      JSON.parse(rulesRun.stdout.toString()) as readonly {
+        readonly code: string;
+      }[]
+    ).map((entry) => entry.code),
+  );
+  const unknownEnabled = enabledRules.filter((code) => !knownRules.has(code));
+  expect(unknownEnabled).toEqual([]);
+
+  const grouped = groupFindings(
+    enabledRules.map((rule) => ({
+      file: "wiki/people/ada-lovelace.md",
+      line: 1,
+      column: 1,
+      rule,
+      message: "probe",
+      severity: "warning",
+      fixable: false,
+    })),
+    root,
+  );
+  const unmapped = grouped
+    .flatMap((group) => group.findings)
+    .filter(
+      (item) =>
+        !item.mapped ||
+        item.group === "DOMAIN_NOTES_UNMAPPED_RULE" ||
+        item.repair.trim() === "",
+    )
+    .map((item) => item.rule);
+  expect(unmapped).toEqual([]);
 });
