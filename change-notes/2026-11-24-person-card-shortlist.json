@@ -1,0 +1,7 @@
+{
+  "kind": "added",
+  "breaking": false,
+  "affects": ["cli"],
+  "summary": "Added an optional --person-cards view to inbox shortlist. It held inputs without a readable type: person header before matching names or record IDs.",
+  "action": null
+}

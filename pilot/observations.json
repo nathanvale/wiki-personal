@@ -1,0 +1,146 @@
+{
+  "baseline": "4dba467aae7a3d39a666a5e564d6c1a67fdd6c51",
+  "inputs": [
+    {
+      "copy": "wiki/inbox/holiday.md",
+      "sha256": "2f11860215308980131563120cd10377e9bf3d395a72e18bc04c99faf6eb8a0a",
+      "existingShortlist": {
+        "group": "readyForReview",
+        "reason": "“Melanie” matches the alias of Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "alias"
+          }
+        ]
+      },
+      "personCards": {
+        "group": "hold",
+        "reason": "The source needs a readable type: person header for this view. Review its family.",
+        "candidates": []
+      },
+      "filingPlan": {
+        "exit": 3,
+        "cause": "DOMAIN_PRECONDITION_UNMET",
+        "message": "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built."
+      }
+    },
+    {
+      "copy": "wiki/inbox/lamp.md",
+      "sha256": "e5a75c26d0acde47f601803e7ea9cfc6e297f9ebb17f4d078442542d926be2ed",
+      "existingShortlist": {
+        "group": "hold",
+        "reason": "No filed person's title or alias matched.",
+        "candidates": []
+      },
+      "personCards": {
+        "group": "hold",
+        "reason": "The source needs a readable type: person header for this view. Review its family.",
+        "candidates": []
+      },
+      "filingPlan": {
+        "exit": 3,
+        "cause": "DOMAIN_PRECONDITION_UNMET",
+        "message": "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built."
+      }
+    },
+    {
+      "copy": "wiki/inbox/person-new.md",
+      "sha256": "a8b03fe0ba3643f39d77c1ddf635da29db2c72f2972ee5ce20d15aedeb80f943",
+      "existingShortlist": {
+        "group": "readyForReview",
+        "reason": "“person_melanie” matches the record ID of Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "record-id"
+          }
+        ]
+      },
+      "personCards": {
+        "group": "readyForReview",
+        "reason": "“person_melanie” matches the record ID of Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "record-id"
+          }
+        ]
+      },
+      "filingPlan": {
+        "exit": 0,
+        "cause": "SUCCESS_UNCHANGED",
+        "message": "Planned wiki/people/melanie.md (1 findings, 0 unmapped headings, 1 borrowed dates). Joins 3 duplicate groups.",
+        "target": "wiki/people/melanie.md",
+        "targetExists": false,
+        "duplicateKinds": ["record-id", "alias", "alias"],
+        "findingKinds": ["person-title-incomplete"],
+        "borrowedDateCount": 1
+      }
+    },
+    {
+      "copy": "wiki/inbox/person-old.md",
+      "sha256": "f3bc13ed2e22b673ddd2f5937ebbde5e50654b3c809c499192a76c9ede19a4a1",
+      "existingShortlist": {
+        "group": "hold",
+        "reason": "“Melanie” is followed by “Joy”, so the note may name someone other than Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "record-id"
+          }
+        ]
+      },
+      "personCards": {
+        "group": "hold",
+        "reason": "“Melanie” is followed by “Joy”, so the note may name someone other than Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "record-id"
+          }
+        ]
+      },
+      "filingPlan": {
+        "exit": 3,
+        "cause": "DOMAIN_PRECONDITION_UNMET",
+        "message": "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built."
+      }
+    },
+    {
+      "copy": "wiki/inbox/sydney.md",
+      "sha256": "8645e3346f53ebbd43f02dd184efe8d39b8e2ebfee2255a24532319037c7ebfe",
+      "existingShortlist": {
+        "group": "readyForReview",
+        "reason": "“Melanie” matches the alias of Melanie Strang.",
+        "candidates": [
+          {
+            "path": "wiki/people/melanie-strang.md",
+            "matchedOn": "alias"
+          }
+        ]
+      },
+      "personCards": {
+        "group": "hold",
+        "reason": "The source needs a readable type: person header for this view. Review its family.",
+        "candidates": []
+      },
+      "filingPlan": {
+        "exit": 3,
+        "cause": "DOMAIN_PRECONDITION_UNMET",
+        "message": "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built."
+      }
+    }
+  ],
+  "evidenceSha256": {
+    "my-second-brain/context/products/INDEX.md": "b64f79294f2e1223c7aae119503ba36fef07fe31f2bcfdf656e100b59556fe57",
+    "my-second-brain/context/products/dell-u4025qw.md": "4ba4a3394215599446c24191aa1f5b2e913a8831bfa4d3e543b638a96b6f39f3",
+    "my-second-brain-playground/projects/christmas-return-holiday-2026/planning.md": "0ebcf944a84431cd18db62d4d6b8f6ffa4cb042dc646d9653b4b6116bc0d3dc7",
+    "my-second-brain-playground/projects/christmas-return-holiday-2026/sydney-plan-recovered.md": "b36a4eaccf8174efd4c4401d1c9f8260492f5237dbea01a9e9fee19ff7e6fac4"
+  },
+  "filedSha256": {
+    "wiki/products/benq-screenbar-pro.md": "a14e7d2d87e55045d2681ca12a82172126a34d55b3dd3a0216ead374e1369234",
+    "wiki/projects/christmas-return-holiday-2026.md": "57fd4cab9533ae2b66a934ed77dbc7c35507077d681651aba6343f4b5625afe6",
+    "wiki/people/melanie-strang.md": "0457a811d83cb9662e1aa1813716015ab07dc2c41670934eec70896ec1822659"
+  }
+}
