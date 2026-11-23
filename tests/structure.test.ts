@@ -45,6 +45,11 @@ test.each([
   'const fs = process["getBuiltinModule"]("fs");',
   "const { getBuiltinModule } = process;",
   'const load = require; load("fs");',
+  'const read = self["fetch"];',
+  'const bun = self["Bun"];',
+  'const sneaky = self["f" + "etch"];',
+  'const fn = new Function("return Bun.file");',
+  'const fs = await import("node:fs?cache=1");',
 ])("the file access check sees %s", (line) => {
   expect(readsFiles(line)).toBe(true);
 });

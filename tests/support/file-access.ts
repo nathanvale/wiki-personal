@@ -6,14 +6,22 @@ const allowedMembers: Readonly<Record<string, readonly string[]>> = {
 };
 
 const moduleLoaders = ["require", "getBuiltinModule"];
-const refusedNames = ["fetch", "globalThis", "eval"];
+const refusedNames = [
+  "fetch",
+  "globalThis",
+  "eval",
+  "self",
+  "window",
+  "Function",
+];
 const guardedNames = [
   ...Object.keys(allowedMembers),
   ...moduleLoaders,
   ...refusedNames,
 ];
 
-const fileModule = /^(?:node:)?(?:fs(?:\/promises)?|module)$|^bun(?::.*)?$/;
+const fileModule =
+  /^(?:node:)?(?:fs(?:\/|$|\?)|module(?:\/|$|\?))|^bun(?::|$|\?)|^file:/i;
 
 function moduleNameFault(specifier: ts.Node | undefined): string | null {
   if (specifier === undefined || !ts.isStringLiteralLike(specifier))
