@@ -1,14 +1,13 @@
-import { texts } from "./markdown-files.ts";
-import { fieldsOf } from "./values.ts";
+import { fieldsOf, texts } from "./values.ts";
 
 function uniqueStrings(items: readonly string[]): string[] {
   return [...new Set(items)];
 }
 
 export function googleContactSources(value: unknown): string[] {
-  return texts(value).map((item) =>
-    item.includes(":") ? item : `google:${item}`,
-  );
+  return texts(value)
+    .map((item) => item.trim())
+    .map((item) => (item.includes(":") ? item : `google:${item}`));
 }
 
 export function collectContactHandles(properties: Record<string, unknown>): {

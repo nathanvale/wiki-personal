@@ -68,7 +68,20 @@ function googleHandle(person: string): string {
   return `source_handles:\n  google_contacts:\n    - ${person}`;
 }
 
-test.each([
+function filedWithHandleOnly(title: string, id: string, handle: string) {
+  return `---\ntitle: "${title}"\nfamily: person\nrecord_id: ${id}\n${googleHandle(handle)}\ntags: [vault-pilot]\n---\n\n# ${title}\n`;
+}
+
+type ContactRow = {
+  readonly row: string;
+  readonly header: string;
+  readonly group: string;
+  readonly candidates: readonly Record<string, string>[];
+  readonly reason: string;
+  readonly filed?: Record<string, string>;
+};
+
+const contactRows: ContactRow[] = [
   {
     row: "a contact source that agrees with the ID",
     header: `person_id: P-ORIN\ncontact_sources: ["${orinPointer}"]`,
@@ -156,17 +169,55 @@ test.each([
     candidates: [{ path: lyra, matchedOn: "contact-source" }],
     reason: `“${lyraPointer}” matches the contact source of Lyra Quill.`,
   },
-])("$row puts the card in $group", ({ header, group, candidates, reason }) => {
-  for (const flags of [[], ["--person-cards"]]) {
-    const result = shortlist(
-      { [card]: personCard(header, plainBody) },
-      ...flags,
-    );
-    const other = group === "hold" ? "readyForReview" : "hold";
-    expect(result[other]).toEqual([]);
-    expect(result[group]).toMatchObject([{ path: card, candidates, reason }]);
-  }
-});
+  {
+    row: "a contact source of another filed person who keeps it only as a Google contact handle",
+    filed: {
+      [lyra]: filedWithHandleOnly("Lyra Quill", "P-LYRA", "people/lyra-new"),
+    },
+    header: `person_id: P-ORIN\ncontact_sources: ["${lyraPointer}"]`,
+    group: "hold",
+    candidates: [
+      { path: orin, matchedOn: "record-id" },
+      { path: lyra, matchedOn: "contact-source", mention: lyraPointer },
+    ],
+    reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+  },
+  {
+    row: "a contact source that agrees with the ID of a filed person who keeps it only as a Google contact handle",
+    filed: {
+      [orin]: filedWithHandleOnly("Orin Shade", "P-ORIN", "people/orin"),
+    },
+    header: `person_id: P-ORIN\ncontact_sources: ["${orinPointer}"]`,
+    group: "readyForReview",
+    candidates: [{ path: orin, matchedOn: "record-id" }],
+    reason: "“P-ORIN” matches the record ID of Orin Shade.",
+  },
+  {
+    row: "a bare Google contact handle padded with spaces of another filed person than the ID",
+    header: `person_id: P-ORIN\n${googleHandle('" people/lyra-new "')}`,
+    group: "hold",
+    candidates: [
+      { path: orin, matchedOn: "record-id" },
+      { path: lyra, matchedOn: "contact-source", mention: lyraPointer },
+    ],
+    reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+  },
+];
+
+test.each(contactRows)(
+  "$row puts the card in $group",
+  ({ header, group, candidates, reason, filed }) => {
+    for (const flags of [[], ["--person-cards"]]) {
+      const result = shortlist(
+        { ...filed, [card]: personCard(header, plainBody) },
+        ...flags,
+      );
+      const other = group === "hold" ? "readyForReview" : "hold";
+      expect(result[other]).toEqual([]);
+      expect(result[group]).toMatchObject([{ path: card, candidates, reason }]);
+    }
+  },
+);
 
 test.each([[[]], [["--person-cards"]]])(
   "a filed contact source padded with spaces still holds a card that names it under another ID, with flags %p",
