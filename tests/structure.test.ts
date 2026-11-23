@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileAccessIn } from "./support/file-access.ts";
 import { root } from "./support/wiki.ts";
 
 function sourceFiles(folder: string): string[] {
@@ -12,10 +13,7 @@ function sourceFiles(folder: string): string[] {
   );
 }
 
-const fsModule = String.raw`["'\`](?:node:)?fs(?:/promises)?["'\`]`;
-const fileAccess = new RegExp(
-  String.raw`\bfrom\s*${fsModule}|\b(?:require|import)\s*\(\s*${fsModule}|\bBun\s*\.\s*(?:file|write|Glob)\b`,
-);
+const readsFiles = (source: string) => fileAccessIn(source).length > 0;
 
 test.each([
   'import { existsSync } from "fs";',
@@ -27,18 +25,46 @@ test.each([
   "const size = Bun.file(path).size;",
   "void Bun.write(path, text);",
   'const glob = new Bun.Glob("**");',
-])("the file access pattern sees %s", (line) => {
-  expect(fileAccess.test(line)).toBe(true);
+  'import { file } from "bun";',
+  'import { $ } from "bun";',
+  'import { Database } from "bun:sqlite";',
+  String.raw`import { readFileSync } from "node:\x66s";`,
+  'export { readFileSync } from "node:fs";',
+  'import fs = require("fs");',
+  "const fs = await import(`node:${'fs'}`);",
+  'const fs = import.meta.require("fs");',
+  "const { file } = Bun;",
+  "const { write } = Bun;",
+  "const bun = Bun;",
+  'void Bun["file"](path).size;',
+  "const bun = globalThis.Bun;",
+  "const size = Bun.resolveSync(path, root);",
+  'const text = await fetch("file:///etc/hosts");',
+  "const read = globalThis.fetch;",
+  'const fs = process.getBuiltinModule("fs");',
+  'const fs = process["getBuiltinModule"]("fs");',
+  "const { getBuiltinModule } = process;",
+  'const load = require; load("fs");',
+])("the file access check sees %s", (line) => {
+  expect(readsFiles(line)).toBe(true);
 });
 
-test("the file access pattern leaves the path module and Bun.TOML alone", () => {
-  expect(fileAccess.test('import { join } from "node:path";')).toBe(false);
-  expect(fileAccess.test("const profile = Bun.TOML.parse(text);")).toBe(false);
+test.each([
+  'import { join } from "node:path";',
+  'import { command } from "agent-cli-kernel";',
+  "const profile = Bun.TOML.parse(text);",
+  "const fields = Bun.YAML.parse(block);",
+  "const html = Bun.markdown.html(text, {});",
+  'const git = Bun.which("git");',
+  "const home = process.env.HOME ?? process.argv[0];",
+  "const target = `${process.platform}-${process.arch}`;",
+])("the file access check leaves %s alone", (line) => {
+  expect(readsFiles(line)).toBe(false);
 });
 
 test("only four reader files read from disk, so every rule can be judged on data alone", () => {
   const readers = sourceFiles("src").filter((path) =>
-    fileAccess.test(readFileSync(join(root, path), "utf8")),
+    readsFiles(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
     "src/families/gate-policy.ts",
