@@ -1,264 +1,250 @@
-import { join, relative, resolve } from "node:path";
-import type {
-  commonCauses,
-  DiagnosticsCapability,
-  JsonValue,
-  ParsedPath,
-  ProgramsCapability,
-} from "agent-cli-kernel";
-import {
-  hasLinkedTemplatesFolder,
-  isFile,
-  isWikiRoot,
-  ownedMarkdownFiles,
-  resolvePinnedRumdl,
-} from "../shared/markdown-files.ts";
-import type { NotesFindingGroupCause } from "./rules.ts";
-import {
-  countFindingsByLabel,
-  formatGroupedRefusal,
-  groupFindings,
-  partitionExternalRelativeLinks,
-  pinnedRumdlVersion,
-} from "./rules.ts";
-import type { RawRumdlFinding, SkippedExternalLink } from "./rules.ts";
-import { runRumdlCheck, verifyRumdlVersion } from "./rumdl-runs.ts";
+import { resolve } from "node:path";
+import type { commonCauses } from "agent-cli-kernel";
+import { command, station } from "agent-cli-kernel";
+import { wikiCauses } from "../shared/causes.ts";
+import { defaultNotesBudgetMilliseconds, runNotesCheck } from "./check-run.ts";
+import { notesCheckOverrides } from "./check-environment.ts";
+import { pinnedRumdlVersion } from "./rules.ts";
+import { canonicalWikiRoot } from "../shared/markdown-files.ts";
+import { programPath } from "../shared/program-path.ts";
+import { refused, report, wikiInput } from "../shared/wiki-command.ts";
 
-export const defaultNotesBudgetMilliseconds = 10_000;
-export const defaultNotesTimeoutMilliseconds = 30_000;
+const notesCheckIdentity = "wiki-personal.notes.check";
+const defaultRepoRoot = resolve(import.meta.dirname, "../..");
 
-export type NotesCheckOutcome =
-  | {
-      readonly kind: "passed";
-      readonly message: string;
-      readonly data: {
-        readonly rumdlVersion: string;
-        readonly configPath: string;
-        readonly filesChecked: number;
-        readonly durationMilliseconds: number;
-        readonly budgetMilliseconds: number;
-        readonly findingCount: 0;
-        readonly findings: readonly [];
-        readonly externalLinksSkipped: readonly SkippedExternalLink[];
-      };
-    }
-  | {
-      readonly kind: "refused";
-      readonly causeCode:
-        | "DOMAIN_PRECONDITION_UNMET"
-        | "DOMAIN_NOTES_LINTER_MISSING"
-        | "DOMAIN_NOTES_LINTER_VERSION_MISMATCH"
-        | "DOMAIN_NOTES_LINTER_FAILED"
-        | "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED"
-        | NotesFindingGroupCause;
-      readonly message: string;
-    };
+const stationWords = {
+  retryDelayPolicy: { kind: "none" },
+  reachability: "required",
+  unreachableRationale: null,
+} as const;
 
-export type NotesCheckContext = {
-  readonly repoRoot: string;
-  readonly wikiRoot: string;
-  readonly rumdlOverride: string | undefined;
-  readonly configOverride?: string | undefined;
-  readonly budgetMilliseconds: number;
-  readonly timeoutMilliseconds?: number;
-  readonly programs: ProgramsCapability;
-  readonly diagnostics: DiagnosticsCapability;
-  readonly parsePath: (value: string) => ParsedPath;
-};
-
-function buildCheckOutcome(options: {
-  readonly request: NotesCheckContext;
-  readonly rawFindings: readonly RawRumdlFinding[];
-  readonly configPath: string;
-  readonly filesChecked: number;
-  readonly rumdlRuns: number;
-  readonly rumdlVersion: string;
-  readonly durationMilliseconds: number;
-}): NotesCheckOutcome {
-  const {
-    request,
-    rawFindings,
-    configPath,
-    filesChecked,
-    rumdlRuns,
-    rumdlVersion,
-    durationMilliseconds,
-  } = options;
-  const { inWikiFindings, skippedExternalLinks } =
-    partitionExternalRelativeLinks(rawFindings, request.wikiRoot);
-  const groups = groupFindings(inWikiFindings, request.wikiRoot);
-  const findingsByLabel = countFindingsByLabel(groups);
-  const groupSummary: JsonValue = groups.map((group) => ({
-    causeCode: group.causeCode,
-    count: group.findings.length,
-    rules: [...new Set(group.findings.map((item) => item.rule))],
-  }));
-  const relativeConfig =
-    relative(request.repoRoot, configPath) || ".rumdl.toml";
-  const budgetExceeded = durationMilliseconds > request.budgetMilliseconds;
-
-  request.diagnostics.record(
-    "notes.check.completed",
-    {
-      command: "rumdl check",
-      rumdlVersion,
-      configPath: relativeConfig,
-      rumdlRuns,
-      durationMilliseconds,
-      budgetMilliseconds: request.budgetMilliseconds,
-      budgetExceeded,
-      filesChecked,
-      findingCount: inWikiFindings.length,
-      findingsByLabel,
-      externalLinksSkippedCount: skippedExternalLinks.length,
-      groups: groupSummary,
-    },
-    budgetExceeded ? "error" : "info",
-  );
-
-  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.`;
-  const primary = groups[0];
-  if (primary === undefined) {
-    if (budgetExceeded) {
-      return {
-        kind: "refused",
-        causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
-        message: budgetMessage,
-      };
-    }
-    return {
-      kind: "passed",
-      message: `0 Markdown findings in ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"} (rumdl ${rumdlVersion}, ${String(durationMilliseconds)} ms).`,
-      data: {
-        rumdlVersion,
-        configPath: relativeConfig,
-        filesChecked,
-        durationMilliseconds,
-        budgetMilliseconds: request.budgetMilliseconds,
-        findingCount: 0,
-        findings: [],
-        externalLinksSkipped: skippedExternalLinks,
+export const notesCheck = command({
+  identity: notesCheckIdentity,
+  route: ["notes", "check"],
+  summary:
+    "Check Markdown in the wiki folder and family templates with pinned rumdl, reporting findings with repairs. It writes nothing.",
+  input: wikiInput,
+  capabilities: { programs: true, diagnostics: true },
+  stations: [
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses,
+      trigger: "Every note and family template passed the Markdown check.",
+      repairAction: null,
+      guidance: { next: { kind: "done" } },
+      independentObservable: `${notesCheckIdentity}:clean`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode:
+        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+      trigger:
+        "The wiki root, a symlink under wiki/ or templates/, the rumdl settings file or a notes check environment override cannot be used as given.",
+      repairAction:
+        "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again.",
+        },
       },
-    };
-  }
-  const findingsMessage = formatGroupedRefusal(
-    groups,
-    filesChecked,
-    inWikiFindings.length,
-  );
-  return {
-    kind: "refused",
-    causeCode: primary.causeCode,
-    message: budgetExceeded
-      ? `${findingsMessage}\n[DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED] ${budgetMessage}`
-      : findingsMessage,
-  };
-}
-
-export async function runNotesCheck(
-  request: NotesCheckContext,
-): Promise<NotesCheckOutcome> {
-  if (!isWikiRoot(request.wikiRoot)) {
-    return {
-      kind: "refused",
-      causeCode:
-        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message:
-        "That path is not a wiki root: it has no wiki/ folder inside it.",
-    };
-  }
-  if (hasLinkedTemplatesFolder(request.wikiRoot)) {
-    return {
-      kind: "refused",
-      causeCode:
-        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message:
-        "The templates/ folder in that wiki root is a symlink, and notes check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run notes check again.",
-    };
-  }
-  const configPath =
-    request.configOverride === undefined
-      ? join(request.repoRoot, ".rumdl.toml")
-      : resolve(request.configOverride);
-  if (!isFile(configPath)) {
-    return {
-      kind: "refused",
-      causeCode:
-        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `Missing rumdl settings file at ${configPath}.`,
-    };
-  }
-  const rumdlBinary = resolvePinnedRumdl(
-    request.repoRoot,
-    request.rumdlOverride,
-  );
-  if (rumdlBinary === null) {
-    request.diagnostics.record(
-      "notes.check.linter-missing",
-      {
-        expectedVersion: pinnedRumdlVersion,
-        overrideSet: request.rumdlOverride !== undefined,
-      },
-      "error",
-    );
-    return {
-      kind: "refused",
+      independentObservable: `${notesCheckIdentity}:precondition`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
       causeCode: "DOMAIN_NOTES_LINTER_MISSING",
-      message: `Pinned rumdl ${pinnedRumdlVersion} is missing or not executable. Repair: Run bun install --frozen-lockfile in the repository root to install pinned rumdl ${pinnedRumdlVersion}.`,
-    };
-  }
-
-  const executable = request.parsePath(rumdlBinary);
-  const versionCheck = await verifyRumdlVersion({
-    programs: request.programs,
-    diagnostics: request.diagnostics,
-    executable,
-  });
-  if (!versionCheck.ok) return versionCheck.outcome;
-
-  const owned = ownedMarkdownFiles(request.wikiRoot, configPath);
-  if (owned.kind === "unreadable-settings") {
-    request.diagnostics.record(
-      "notes.check.config-failed",
-      {
-        configPath,
-        reason: owned.reason,
+      trigger: `Pinned rumdl ${pinnedRumdlVersion} is missing or not executable.`,
+      repairAction: `Run bun install --frozen-lockfile in the repository root to install pinned rumdl ${pinnedRumdlVersion}.`,
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: `Run bun install --frozen-lockfile to install pinned rumdl ${pinnedRumdlVersion}, then run notes check again.`,
+        },
       },
-      "error",
-    );
-    return {
-      kind: "refused",
+      independentObservable: `${notesCheckIdentity}:linter-missing`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_LINTER_VERSION_MISMATCH",
+      trigger: `The installed rumdl binary does not match pinned version ${pinnedRumdlVersion}.`,
+      repairAction: `Run bun install --frozen-lockfile so the installed rumdl matches pinned version ${pinnedRumdlVersion}.`,
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: `Reinstall dependencies with bun install --frozen-lockfile to restore rumdl ${pinnedRumdlVersion}, then run notes check again.`,
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:version-mismatch`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
-    };
-  }
-  if (owned.kind === "linked") {
-    return {
-      kind: "refused",
-      causeCode:
-        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `${owned.linkedPath} is a symlink inside the wiki root, and notes check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run notes check again.`,
-    };
-  }
-  const executed = await runRumdlCheck({
-    programs: request.programs,
-    diagnostics: request.diagnostics,
-    executable,
-    configPath,
-    files: owned.files,
-    rumdlVersion: versionCheck.version,
-    timeoutMilliseconds:
-      request.timeoutMilliseconds ?? defaultNotesTimeoutMilliseconds,
-  });
-  if (!executed.ok) return executed.outcome;
-
-  return buildCheckOutcome({
-    request,
-    rawFindings: executed.findings,
-    configPath,
-    filesChecked: owned.files.length,
-    rumdlRuns: executed.rumdlRuns,
-    rumdlVersion: versionCheck.version,
-    durationMilliseconds: executed.durationMilliseconds,
-  });
-}
+      trigger:
+        "rumdl timed out, exited with an unexpected status, reported an unknown configured rule, produced unreadable JSON output, or .rumdl.toml could not be read or parsed.",
+      repairAction:
+        "Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Inspect the rumdl failure details and .rumdl.toml, fix the setup, and run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:linter-failed`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
+      trigger: `rumdl check took longer than the ${String(defaultNotesBudgetMilliseconds)} ms duration budget.`,
+      repairAction:
+        "Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Inspect the diagnostics log for the cause of the slowdown, remove oversized non-wiki files or move them out of wiki/ and templates/, and run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:budget-exceeded`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_BROKEN_LINKS",
+      trigger: "One or more notes contain broken or malformed links.",
+      repairAction:
+        "Point each broken link at an existing record using find record, fix malformed link syntax, or remove the link, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Apply each link Repair named in the message (use find record to locate an existing record), then run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:broken-links`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_HEADING_STRUCTURE",
+      trigger:
+        "One or more notes break heading level, spacing, or properties-block structure rules.",
+      repairAction:
+        "Apply each heading Repair named in the message so headings increment cleanly without skipping levels, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Fix each heading finding named in the message, then run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:heading-structure`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
+      trigger:
+        "One or more notes use inconsistent list markers, list spacing, blockquote spacing, or table columns.",
+      repairAction:
+        "Apply each list or table Repair named in the message (use '-' bullets consistently), then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Fix each list or table finding named in the message, then run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:list-and-table`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX",
+      trigger:
+        "One or more notes contain malformed code fences, emphasis markers, or inline HTML.",
+      repairAction:
+        "Apply each code-fence or inline Markdown Repair named in the message, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Fix each code or inline syntax finding named in the message, then run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:code-and-inline`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
+      trigger:
+        "One or more notes contain trailing whitespace, tabs, encoding findings, or merge conflict markers.",
+      repairAction:
+        "Apply each whitespace or encoding Repair named in the message, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Fix each whitespace or encoding finding named in the message, then run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:whitespace-and-encoding`,
+    }),
+    station(wikiCauses, {
+      ...stationWords,
+      commandIdentity: notesCheckIdentity,
+      causeCode: "DOMAIN_NOTES_UNMAPPED_RULE",
+      trigger:
+        "rumdl reported a rule that does not yet have a wiki repair mapping.",
+      repairAction:
+        "Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run notes check again.",
+      guidance: {
+        next: {
+          kind: "instruction",
+          text: "Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run notes check again.",
+        },
+      },
+      independentObservable: `${notesCheckIdentity}:unmapped-rule`,
+    }),
+  ],
+  run: async (input, context) => {
+    const overrides = notesCheckOverrides();
+    if (overrides.problems.length > 0) {
+      return context.result(
+        {
+          commandIdentity: notesCheckIdentity,
+          causeCode:
+            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+        },
+        refused(overrides.problems.join("\n")),
+      );
+    }
+    const outcome = await runNotesCheck({
+      repoRoot: defaultRepoRoot,
+      wikiRoot: canonicalWikiRoot(input["--wiki"]),
+      rumdlOverride: overrides.rumdlPath,
+      configOverride: overrides.configPath,
+      budgetMilliseconds: overrides.budgetMilliseconds,
+      timeoutMilliseconds: overrides.timeoutMilliseconds,
+      programs: context.programs,
+      diagnostics: context.diagnostics,
+      parsePath: programPath,
+    });
+    if (outcome.kind === "passed") {
+      return context.result(
+        {
+          commandIdentity: notesCheckIdentity,
+          causeCode: "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses,
+        },
+        report(outcome.message, outcome.data),
+      );
+    }
+    return context.result(
+      {
+        commandIdentity: notesCheckIdentity,
+        causeCode: outcome.causeCode,
+      },
+      refused(outcome.message),
+    );
+  },
+});
