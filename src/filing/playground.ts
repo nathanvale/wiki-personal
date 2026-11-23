@@ -19,6 +19,11 @@ export type BorrowedDate = {
   readonly detail: string;
 };
 
+type UnmappedText = {
+  readonly section: string;
+  readonly text: string;
+};
+
 export type FilingPlan = {
   readonly source: string;
   readonly targetPath: string;
@@ -26,6 +31,7 @@ export type FilingPlan = {
   readonly sourceFormat: "playground";
   readonly record: string;
   readonly unmappedHeadings: readonly string[];
+  readonly unmappedText: readonly UnmappedText[];
   readonly droppedHandles: readonly string[];
   readonly borrowedDates: readonly BorrowedDate[];
   readonly findings: readonly Finding[];
@@ -153,18 +159,45 @@ function collectTags(
   return [table.baseTag, ...approved];
 }
 
-function bulletItems(body: string): string[] {
-  const items: string[] = [];
-  for (const line of body.split("\n")) {
-    const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
-    if (bullet !== null) {
-      items.push((bullet[1] ?? "").trim());
-    } else if (items.length > 0 && /^\s+\S/.test(line)) {
-      const last = items.pop() ?? "";
-      items.push(`${last} ${line.trim()}`);
-    }
+type ClaimBlock = {
+  readonly kind: "bullet" | "prose";
+  text: string;
+};
+
+function appendClaimLine(
+  line: string,
+  open: ClaimBlock | null,
+  blocks: ClaimBlock[],
+): ClaimBlock | null {
+  if (line.trim() === "") return null;
+  const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
+  if (bullet !== null) {
+    const next: ClaimBlock = { kind: "bullet", text: bullet[1] ?? "" };
+    blocks.push(next);
+    return next;
   }
-  return items.filter((item) => item !== "");
+  const canContinue =
+    open !== null && (open.kind === "prose" || /^\s+\S/.test(line));
+  if (canContinue) {
+    open.text = `${open.text}\n${line}`;
+    return open;
+  }
+  const prose: ClaimBlock = { kind: "prose", text: line };
+  blocks.push(prose);
+  return prose;
+}
+
+function claimBlocks(body: string): ClaimBlock[] {
+  const blocks: ClaimBlock[] = [];
+  let open: ClaimBlock | null = null;
+  for (const line of body.split("\n"))
+    open = appendClaimLine(line, open, blocks);
+  return blocks.filter((block) => block.text.trim() !== "");
+}
+
+function unmappedPreamble(preamble: string): UnmappedText[] {
+  const rest = preamble.replace(/^#[ \t]+.*$/m, "").trim();
+  return rest === "" ? [] : [{ section: "(preamble)", text: rest }];
 }
 
 function mapRelationshipProfile(
@@ -183,35 +216,61 @@ function mapRelationshipProfile(
   return parts.length > 0 ? parts.join("\n\n") : null;
 }
 
+function formatClaimBullet(
+  raw: string,
+  sourceUpdated: string | null,
+  playgroundLink: string,
+  borrowedDates: BorrowedDate[],
+): string {
+  const own = /^as of (\d{4}-\d{2}-\d{2})[,.:;\s]+([\s\S]*)$/i.exec(raw);
+  const ownDate = own === null ? null : isoDate(own[1]);
+  const bodyText = ownDate === null ? raw : (own?.[2] ?? "").trimStart();
+  const cleaned = bodyText.replace(/^nathan['\u2019]s report:\s*/i, "");
+  const linkSuffix = `([playground note](${playgroundLink}))`;
+  if (ownDate !== null)
+    return `- As of ${ownDate}, Nathan's report: ${cleaned} ${linkSuffix}`;
+  if (sourceUpdated !== null) {
+    borrowedDates.push({
+      section: "Current relationship context",
+      date: sourceUpdated,
+      from: "source front matter updated",
+      detail: cleaned,
+    });
+    return `- As of ${sourceUpdated}, Nathan's report: ${cleaned} ${linkSuffix}`;
+  }
+  return `- Nathan's report: ${cleaned} ${linkSuffix}`;
+}
+
 function mapNathanToldUs(
   body: string,
   sourceUpdated: string | null,
   playgroundLink: string,
   borrowedDates: BorrowedDate[],
 ): string | null {
-  const claims = bulletItems(body);
-  if (claims.length === 0) return null;
-  return claims
-    .map((raw) => {
-      const own = /^as of (\d{4}-\d{2}-\d{2})[,.:;\s]+(.*)$/i.exec(raw);
-      const ownDate = own === null ? null : isoDate(own[1]);
-      const bodyText = ownDate === null ? raw : (own?.[2] ?? "").trim();
-      const cleaned = bodyText.replace(/^nathan['\u2019]s report:\s*/i, "");
-      const linkSuffix = `([playground note](${playgroundLink}))`;
-      if (ownDate !== null)
-        return `- As of ${ownDate}, Nathan's report: ${cleaned} ${linkSuffix}`;
-      if (sourceUpdated !== null) {
-        borrowedDates.push({
-          section: "Current relationship context",
-          date: sourceUpdated,
-          from: "source front matter updated",
-          detail: cleaned,
-        });
-        return `- As of ${sourceUpdated}, Nathan's report: ${cleaned} ${linkSuffix}`;
-      }
-      return `- Nathan's report: ${cleaned} ${linkSuffix}`;
-    })
-    .join("\n");
+  const blocks = claimBlocks(body);
+  if (blocks.length === 0) return null;
+  let output = "";
+  let previousKind: ClaimBlock["kind"] | null = null;
+  for (const block of blocks) {
+    const rendered =
+      block.kind === "bullet"
+        ? formatClaimBullet(
+            block.text,
+            sourceUpdated,
+            playgroundLink,
+            borrowedDates,
+          )
+        : block.text;
+    const separator =
+      previousKind === null
+        ? ""
+        : previousKind === "bullet" && block.kind === "bullet"
+          ? "\n"
+          : "\n\n";
+    output = `${output}${separator}${rendered}`;
+    previousKind = block.kind;
+  }
+  return output;
 }
 
 function mapProvenance(
@@ -373,8 +432,9 @@ export function planPlaygroundFiling(
     borrowedDates: [],
     provenanceBody: null,
   };
-  for (const section of splitMarkdownSections(body, 2).sections)
-    mapSourceSection(section, state);
+  const split = splitMarkdownSections(body, 2);
+  for (const section of split.sections) mapSourceSection(section, state);
+  const unmappedText = unmappedPreamble(split.preamble);
   if (state.familyHeadingKeys.has("evidence"))
     state.mapped.set(
       "evidence",
@@ -401,6 +461,7 @@ export function planPlaygroundFiling(
     sourceFormat: "playground",
     record,
     unmappedHeadings: state.unmappedHeadings,
+    unmappedText,
     droppedHandles,
     borrowedDates: state.borrowedDates,
     findings: checkRecord(parseNote(targetPath, record), table),

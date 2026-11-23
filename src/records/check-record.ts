@@ -207,9 +207,16 @@ function folderAndTagFindings(
 }
 
 function bullets(section: string | undefined): string[] {
-  return (section ?? "")
-    .split("\n")
-    .filter((line) => /^\s*[-*+]\s+/.test(line));
+  const items: string[] = [];
+  for (const line of (section ?? "").split("\n")) {
+    if (/^\s*[-*+]\s+/.test(line)) {
+      items.push(line);
+    } else if (items.length > 0 && /^\s+\S/.test(line)) {
+      const last = items.pop() ?? "";
+      items.push(`${last}\n${line}`);
+    }
+  }
+  return items;
 }
 
 function dated(claim: string): boolean {
