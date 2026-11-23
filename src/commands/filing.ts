@@ -11,9 +11,9 @@ import {
   folderOf,
   isWikiRoot,
   parseNote,
-  readNoteText,
   readRecords,
 } from "../wiki/markdown-files.ts";
+import { readContainedNote } from "../wiki/contained-note.ts";
 import { melbourneDay } from "../wiki/values.ts";
 import {
   noInput,
@@ -104,9 +104,18 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         return refuse(
           `The --record path must be an unfiled note inside ${familyTable.unfiledFolder}.`,
         );
-      const sourceText = readNoteText(wikiRoot, sourcePath);
-      if (sourceText === null)
+      const note = readContainedNote(
+        wikiRoot,
+        sourcePath,
+        familyTable.unfiledFolder,
+      );
+      if (note.kind === "linked")
+        return refuse(
+          `${note.linkedPath} is a symlink inside the wiki root, and filing plan reads only a real file inside ${familyTable.unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${familyTable.unfiledFolder}, then run filing plan again.`,
+        );
+      if (note.kind === "missing")
         return refuse("No note at the --record path inside the wiki root.");
+      const sourceText = note.text;
       if (!isPlaygroundNote(sourceText))
         return refuse(
           "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.",

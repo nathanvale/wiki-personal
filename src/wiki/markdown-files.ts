@@ -110,11 +110,6 @@ export function isFile(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-export function readNoteText(wikiRoot: string, path: string): string | null {
-  const full = join(wikiRoot, path);
-  return isFile(full) ? readFileSync(full, "utf8") : null;
-}
-
 export function hasLinkedTemplatesFolder(wikiRoot: string): boolean {
   return (
     lstatSync(join(wikiRoot, "templates"), {

@@ -17,6 +17,7 @@ test("only src/wiki reads files, so every rule can be judged on data alone", () 
     /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
+    "src/wiki/contained-note.ts",
     "src/wiki/gate-policy.ts",
     "src/wiki/ledgers.ts",
     "src/wiki/markdown-files.ts",

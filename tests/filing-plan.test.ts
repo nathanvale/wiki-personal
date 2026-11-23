@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { fingerprint, wiki, wikiFixture } from "./support/wiki.ts";
+import { mkdirSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { fingerprint, root, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -340,4 +342,104 @@ test("filing plan maps organization notes and reports sections that the chosen f
   expect(data["targetPath"]).toBe("wiki/organizations/harbour-press.md");
   expect(data["unmappedHeadings"]).toEqual(["Nathan told us"]);
   expect(data["findings"]).toEqual([]);
+});
+
+const outsideSentinel = "Sentinel sentence from a note outside the wiki root.";
+
+function outsideNoteFolder(): string {
+  const outside = wikiFixture({
+    "outside/note.md": [
+      "---",
+      'title: "Outside"',
+      "sources:",
+      "  - qmd://vault/context/people/outside.md",
+      "---",
+      "",
+      "# Outside",
+      "",
+      "## Open Questions",
+      "",
+      `- ${outsideSentinel}`,
+      "",
+    ].join("\n"),
+  });
+  return join(outside, "outside");
+}
+
+const inboxLinkPlacements: readonly {
+  readonly name: string;
+  readonly record: string;
+  readonly plant: (folder: string) => void;
+}[] = [
+  {
+    name: "a symlinked note file",
+    record: "wiki/inbox/note.md",
+    plant: (folder) => {
+      mkdirSync(join(folder, "wiki/inbox"), { recursive: true });
+      symlinkSync(
+        join(outsideNoteFolder(), "note.md"),
+        join(folder, "wiki/inbox/note.md"),
+      );
+    },
+  },
+  {
+    name: "a symlinked inbox folder",
+    record: "wiki/inbox/note.md",
+    plant: (folder) => {
+      symlinkSync(outsideNoteFolder(), join(folder, "wiki/inbox"));
+    },
+  },
+  {
+    name: "a symlinked folder inside the inbox",
+    record: "wiki/inbox/linked/note.md",
+    plant: (folder) => {
+      mkdirSync(join(folder, "wiki/inbox"), { recursive: true });
+      symlinkSync(outsideNoteFolder(), join(folder, "wiki/inbox/linked"));
+    },
+  },
+];
+
+test("filing plan refuses a note reached through a symlink in the inbox path and shows none of its text", () => {
+  expect(inboxLinkPlacements).toHaveLength(3);
+  const outcomes = inboxLinkPlacements.map((placement) => {
+    const folder = wikiFixture({ "wiki/people/.keep": "" });
+    placement.plant(folder);
+    const run = Bun.spawnSync(
+      [
+        "bun",
+        "src/cli.ts",
+        "filing",
+        "plan",
+        "--wiki",
+        folder,
+        "--record",
+        placement.record,
+        "--family",
+        "person",
+        "--json",
+      ],
+      { cwd: root },
+    );
+    const output = run.stdout.toString() + run.stderr.toString();
+    return {
+      name: placement.name,
+      exitCode: run.exitCode,
+      causeCode: (
+        JSON.parse(run.stdout.toString()) as {
+          result: { causeCode?: string };
+        }
+      ).result.causeCode,
+      namesRepair: output.includes("Repair:"),
+      showsSentinel: output.includes(outsideSentinel),
+    };
+  });
+  expect(outcomes).toEqual(
+    inboxLinkPlacements.map((placement) => ({
+      name: placement.name,
+      exitCode: 3,
+      causeCode: "DOMAIN_PRECONDITION_UNMET",
+      namesRepair: true,
+      showsSentinel: false,
+    })),
+  );
 });
