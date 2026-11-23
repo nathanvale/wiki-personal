@@ -9,10 +9,10 @@ import { familiesRender } from "./families/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { findRecord } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
-import { historyCommands } from "./commands/history.ts";
 import { inboxShortlistCommand } from "./commands/inbox.ts";
 import { notesCommands } from "./commands/notes.ts";
 import { renamesPlan } from "./renames/plan.ts";
+import { sectionsHistory } from "./sections/history.ts";
 
 const noInput = {
   arguments: [],
@@ -64,7 +64,7 @@ export const commands = [
   freshnessReport,
   duplicatesCheck,
   findRecord,
-  ...historyCommands,
+  sectionsHistory,
   inboxShortlistCommand,
   ...notesCommands,
 ] as const;

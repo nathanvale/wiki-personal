@@ -1,8 +1,8 @@
 import { join, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import type { ProgramResult } from "agent-cli-kernel";
-import { sectionHistory } from "../records/section-history.ts";
-import type { RecordVersion } from "../records/section-history.ts";
+import { sectionHistory } from "./section-history.ts";
+import type { RecordVersion } from "./section-history.ts";
 import { isFile, isWikiRoot, sectionBodies } from "../shared/markdown-files.ts";
 import { programPath } from "../shared/program-path.ts";
 import {
@@ -50,7 +50,7 @@ function commitsOf(log: string): Commit[] {
 const usable = (run: ProgramResult) =>
   run.exitCode === 0 && !run.outputTruncated;
 
-const history = command({
+export const sectionsHistory = command({
   identity: historyIdentity,
   route: ["sections", "history"],
   summary:
@@ -113,5 +113,3 @@ const history = command({
     );
   },
 });
-
-export const historyCommands = [history] as const;
