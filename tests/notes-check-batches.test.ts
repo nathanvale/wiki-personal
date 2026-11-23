@@ -66,7 +66,8 @@ test("refuses when rumdl output across several runs passes the output limit, eve
   const people = join(folder, "wiki/people");
   mkdirSync(people, { recursive: true });
   const longName = "n".repeat(200);
-  for (let index = 1; index <= 1_000; index += 1) {
+  const filesOverOneRunWhateverTheTempPath = 1_500;
+  for (let index = 1; index <= filesOverOneRunWhateverTheTempPath; index += 1) {
     writeFileSync(
       join(people, `${longName}-${String(index)}.md`),
       "# Clean\n\nNothing to fix here.\n",
