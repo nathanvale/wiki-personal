@@ -1,7 +1,10 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import { familyTable } from "../families/family-table.ts";
-import { planPlaygroundFiling } from "../filing/playground.ts";
+import {
+  isPlaygroundNote,
+  planPlaygroundFiling,
+} from "../filing/playground.ts";
 import { folderOf, isWikiRoot, readNoteText } from "../wiki/markdown-files.ts";
 import { melbourneDay } from "../wiki/values.ts";
 import {
@@ -75,6 +78,10 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
       const sourceText = readNoteText(wikiRoot, sourcePath);
       if (sourceText === null)
         return refuse("No note at the --record path inside the wiki root.");
+      if (!isPlaygroundNote(sourceText))
+        return refuse(
+          "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.",
+        );
       const planned = planPlaygroundFiling(
         {
           sourcePath,

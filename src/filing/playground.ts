@@ -286,6 +286,14 @@ function renderSectionBlocks(
   });
 }
 
+export function isPlaygroundNote(sourceText: string): boolean {
+  return (
+    playgroundSourceLink(
+      texts(parseHeader(sourceText).properties["sources"]),
+    ) !== null
+  );
+}
+
 export function planPlaygroundFiling(
   input: FilingPlanInput,
   table: FamilyTable,
@@ -300,11 +308,11 @@ export function planPlaygroundFiling(
   );
   const { contactSources, droppedHandles } = collectContactHandles(properties);
   const summary = nonBlank(properties["summary"]);
-  const playgroundLink = playgroundSourceLink(
-    input.sourcePath,
-    input.family,
-    texts(properties["sources"]),
-  );
+  const playgroundLink = playgroundSourceLink(texts(properties["sources"]));
+  if (playgroundLink === null)
+    throw new Error(
+      "Source note has no qmd://vault/context/ playground source.",
+    );
   const state: SectionMappingState = {
     familyHeadingKeys: new Set(
       input.family.headings.map((heading) => heading.name.toLowerCase()),

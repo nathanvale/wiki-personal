@@ -305,6 +305,8 @@ test("filing plan maps organization notes and reports sections that the chosen f
       "updated: 2026-08-06",
       'summary: "Invented neighborhood print shop."',
       "person_id: org_harbour_press",
+      "sources:",
+      "  - qmd://vault/context/organizations/harbour-press.md",
       "---",
       "",
       "# Harbour Press",

@@ -67,3 +67,41 @@ test("F1: filing plan rebases relative Markdown links in carried sections while 
   );
   expect(recordText).not.toContain("](../../my-second-brain-vault-spike/");
 });
+
+test("F2: filing plan refuses a note that is not in playground source format instead of inventing a link", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/legacy-friend.md": [
+      "---",
+      'title: "Jordan Legacy"',
+      "type: person",
+      "status: active",
+      "updated: 2026-03-21",
+      'summary: "Invented legacy profile with no playground source."',
+      "person_id: person_jordan",
+      "---",
+      "",
+      "# Jordan Legacy",
+      "",
+      "## Relationship Profile",
+      "",
+      "Old friend from university.",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/legacy-friend.md",
+    "--family",
+    "person",
+  );
+
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.message).toContain("playground source format");
+  expect(envelope.message).toContain("qmd://vault/context/");
+});

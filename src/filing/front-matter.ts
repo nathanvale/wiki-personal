@@ -34,18 +34,14 @@ export function rebasedLinks(
 }
 
 export function playgroundSourceLink(
-  sourcePath: string,
-  family: Family,
   sources: readonly string[],
-): string {
+): string | null {
   const qmd = sources.find((item) => item.startsWith("qmd://vault/context/"));
-  if (qmd !== undefined) {
-    const relative = qmd.slice("qmd://vault/context/".length);
-    return `../../../my-second-brain-playground/${relative}`;
-  }
-  const folder = family.folder.replace(/^wiki\//, "");
-  const file = sourcePath.split("/").at(-1) ?? "note.md";
-  return `../../../my-second-brain-playground/${folder}${file}`;
+  if (qmd === undefined) return null;
+  const relative = qmd.slice("qmd://vault/context/".length);
+  return relative === ""
+    ? null
+    : `../../../my-second-brain-playground/${relative}`;
 }
 
 function uniqueStrings(items: readonly string[]): string[] {
