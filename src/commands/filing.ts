@@ -5,7 +5,15 @@ import {
   isPlaygroundNote,
   planPlaygroundFiling,
 } from "../filing/playground.ts";
-import { folderOf, isWikiRoot, readNoteText } from "../wiki/markdown-files.ts";
+import type { FilingPlan } from "../filing/playground.ts";
+import { findDuplicates } from "../records/duplicate-groups.ts";
+import {
+  folderOf,
+  isWikiRoot,
+  parseNote,
+  readNoteText,
+  readRecords,
+} from "../wiki/markdown-files.ts";
 import { melbourneDay } from "../wiki/values.ts";
 import {
   noInput,
@@ -40,6 +48,22 @@ const titleOption = stringOption(
   false,
   256,
 );
+
+function planMessage(
+  planned: FilingPlan,
+  targetExists: boolean,
+  duplicateCount: number,
+): string {
+  const base = `Planned ${planned.targetPath} (${planned.findings.length} findings, ${planned.unmappedHeadings.length} unmapped headings, ${planned.borrowedDates.length} borrowed dates).`;
+  const existsNote = targetExists ? " The target already exists." : "";
+  const dupNote =
+    duplicateCount === 0
+      ? ""
+      : duplicateCount === 1
+        ? " Joins 1 duplicate group."
+        : ` Joins ${duplicateCount} duplicate groups.`;
+  return `${base}${existsNote}${dupNote}`;
+}
 
 export function filingCommandsFor(now: () => Date = () => new Date()) {
   const plan = command({
@@ -97,8 +121,23 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         },
         familyTable,
       );
-      const message = `Planned ${planned.targetPath} (${planned.findings.length} findings, ${planned.unmappedHeadings.length} unmapped headings, ${planned.borrowedDates.length} borrowed dates).`;
-      return context.result(succeeded(planIdentity), report(message, planned));
+      const existing = readRecords(wikiRoot);
+      const targetExists = existing.some(
+        (note) => note.path === planned.targetPath,
+      );
+      const duplicates = findDuplicates([
+        ...existing.filter(
+          (note) =>
+            note.path !== planned.targetPath &&
+            folderOf(note.path) !== familyTable.unfiledFolder,
+        ),
+        parseNote(planned.targetPath, planned.record),
+      ]).duplicates.filter((group) => group.paths.includes(planned.targetPath));
+      const message = planMessage(planned, targetExists, duplicates.length);
+      return context.result(
+        succeeded(planIdentity),
+        report(message, { ...planned, targetExists, duplicates }),
+      );
     },
   });
   return [plan] as const;

@@ -352,3 +352,123 @@ test("F6: filing plan normalizes --record and refuses path traversal outside wik
   ]);
   expect(escaped.envelope.message).toContain("wiki/inbox/");
 });
+
+test("F7: filing plan reports targetExists and duplicate groups the planned record would join", () => {
+  const inboxNote = [
+    "---",
+    'title: "Morgan"',
+    "type: person",
+    "status: active",
+    "updated: 2026-08-06",
+    'summary: "Invented neighbour."',
+    "person_id: person_morgan",
+    "sources:",
+    "  - qmd://vault/context/people/morgan.md",
+    "---",
+    "",
+    "# Morgan",
+    "",
+    "## Relationship Profile",
+    "",
+    "Morgan is an invented neighbour.",
+    "",
+  ].join("\n");
+
+  const existingTargetFolder = wikiFixture({
+    "wiki/inbox/morgan.md": inboxNote,
+    "wiki/people/morgan-reid.md": [
+      "---",
+      'title: "Morgan Reid"',
+      "family: person",
+      "tags: [vault-pilot]",
+      "record_id: person_morgan",
+      'summary: "Already filed."',
+      "---",
+      "",
+      "# Morgan Reid",
+      "",
+      "## Context",
+      "",
+      "Already filed.",
+      "",
+      "## Evidence",
+      "",
+      "- [note](../../evidence/a.txt)",
+      "",
+    ].join("\n"),
+  });
+
+  const existingTarget = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    existingTargetFolder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+  expect(existingTarget.exitCode).toBe(0);
+  expect(existingTarget.envelope.result.data["targetExists"]).toBe(true);
+  expect(existingTarget.envelope.result.data["duplicates"]).toEqual([]);
+  expect(existingTarget.envelope.message).toContain(
+    "The target already exists.",
+  );
+
+  const duplicateFolder = wikiFixture({
+    "wiki/inbox/morgan.md": inboxNote,
+    "wiki/people/m-reid.md": [
+      "---",
+      'title: "M Reid"',
+      "family: person",
+      "tags: [vault-pilot]",
+      "record_id: person_morgan",
+      'aliases: ["Morgan"]',
+      'summary: "Existing record under another filename."',
+      "---",
+      "",
+      "# M Reid",
+      "",
+      "## Context",
+      "",
+      "Existing record.",
+      "",
+      "## Evidence",
+      "",
+      "- [note](../../evidence/a.txt)",
+      "",
+    ].join("\n"),
+  });
+
+  const duplicatePlan = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    duplicateFolder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+  expect(duplicatePlan.exitCode).toBe(0);
+  expect(duplicatePlan.envelope.result.data["targetExists"]).toBe(false);
+  expect(duplicatePlan.envelope.result.data["duplicates"]).toEqual([
+    {
+      kind: "record-id",
+      family: null,
+      value: "person_morgan",
+      paths: ["wiki/people/m-reid.md", "wiki/people/morgan-reid.md"],
+    },
+    {
+      kind: "alias",
+      family: "person",
+      value: "morgan",
+      paths: ["wiki/people/m-reid.md", "wiki/people/morgan-reid.md"],
+    },
+  ]);
+  expect(duplicatePlan.envelope.message).toContain("duplicate");
+});
