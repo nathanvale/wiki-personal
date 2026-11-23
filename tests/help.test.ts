@@ -40,7 +40,7 @@ test("help lists every command with its route and summary", () => {
   const commands = described();
   const help = wikiText("--help");
   expect(help.exitCode).toBe(0);
-  expect(commands.length).toBe(13);
+  expect(commands.length).toBe(14);
   for (const { command } of commands)
     expect(help.text).toContain(
       `${command.route.join(" ")} (${command.commandIdentity})  ${command.summary}`,

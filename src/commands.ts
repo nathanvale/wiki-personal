@@ -4,6 +4,7 @@ import { evidenceCommands } from "./commands/evidence.ts";
 import { familyCommands } from "./commands/families.ts";
 import { filingCommands } from "./commands/filing.ts";
 import { historyCommands } from "./commands/history.ts";
+import { inboxShortlistCommand } from "./commands/inbox.ts";
 import { notesCommands } from "./commands/notes.ts";
 import { recordCommands } from "./commands/records.ts";
 
@@ -52,5 +53,6 @@ export const commands = [
   ...evidenceCommands,
   ...recordCommands,
   ...historyCommands,
+  inboxShortlistCommand,
   ...notesCommands,
 ] as const;

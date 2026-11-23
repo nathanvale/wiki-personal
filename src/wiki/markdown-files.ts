@@ -320,6 +320,15 @@ function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
   return parseNote(path, readFileSync(join(wikiRoot, path), "utf8"));
 }
 
+export function readFolderNotes(wikiRoot: string, folder: string): Note[] {
+  const directory = resolve(wikiRoot, folder);
+  if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory())
+    return [];
+  return filesInWikiRoot(wikiRoot, folder)
+    .filter((path) => path.endsWith(".md"))
+    .map((path) => readMarkdownFile(wikiRoot, path));
+}
+
 export function folderOf(path: string): string | null {
   const parts = path.split("/");
   return parts.length > 2 ? `${parts.slice(0, 2).join("/")}/` : null;
