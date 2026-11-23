@@ -16,6 +16,22 @@ export function unixLineEndings(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }
 
+const melbourneDateParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Australia/Melbourne",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function melbourneDay(date: Date): string {
+  const parts = Object.fromEntries(
+    melbourneDateParts
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts["year"] ?? ""}-${parts["month"] ?? ""}-${parts["day"] ?? ""}`;
+}
+
 export function utcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

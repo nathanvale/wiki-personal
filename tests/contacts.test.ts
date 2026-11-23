@@ -37,6 +37,7 @@ function record(
   title: string,
   extra: string[],
   tags = "[vault-pilot]",
+  body = "",
 ): string {
   const familyLine = family === null ? [] : [`family: ${family}`];
   return [
@@ -49,6 +50,7 @@ function record(
     "",
     `# ${title}`,
     "",
+    body,
   ].join("\n");
 }
 
@@ -115,12 +117,34 @@ test("two notes with one contact source ID are reported as duplicates", () => {
 });
 
 test("pet, place, inbox and archive notes pass the family check", () => {
+  const contextBody =
+    "## Context\n\nInvented context.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n";
+  const projectBody =
+    "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n";
   const folder = wikiFixture({
-    "wiki/pets/pip.md": record("pet", "Pip Invented", []),
-    "wiki/places/harbour.md": record("place", "Harbour Invented", []),
+    "wiki/pets/pip.md": record(
+      "pet",
+      "Pip Invented",
+      ['summary: "Invented pet."'],
+      "[vault-pilot]",
+      contextBody,
+    ),
+    "wiki/places/harbour.md": record(
+      "place",
+      "Harbour Invented",
+      ['summary: "Invented place."'],
+      "[vault-pilot]",
+      contextBody,
+    ),
     "wiki/inbox/copied.md": record(null, "Copied Invented", [], "[]"),
     "wiki/inbox/person.md": record("person", "Inbox Person Invented", [], "[]"),
-    "wiki/archive/old-trip.md": record("project", "Old Trip Invented", []),
+    "wiki/archive/old-trip.md": record(
+      "project",
+      "Old Trip Invented",
+      ['summary: "Invented archive project."'],
+      "[vault-pilot]",
+      projectBody,
+    ),
   });
   const data = wiki("families", "check", "--wiki", folder).envelope.result.data;
   expect(data["findings"]).toEqual([]);
@@ -131,8 +155,9 @@ test("an archive note still needs the base tag, because only the inbox is unfile
     "wiki/archive/old-trip.md": record(
       "project",
       "Old Trip Invented",
-      [],
+      ['summary: "Invented archive project."'],
       "[]",
+      "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n",
     ),
   });
   const findings = wiki("families", "check", "--wiki", folder).envelope.result

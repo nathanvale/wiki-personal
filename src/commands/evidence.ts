@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import { callerProgramDisclosure } from "agent-cli-kernel/addons/programs";
-import { checkEvidence } from "../evidence/record-evidence.ts";
 import {
   addDays,
   datesToAsk,
@@ -9,18 +8,19 @@ import {
   forecast,
 } from "../evidence/first-failing-day.ts";
 import type { EngineRun } from "../evidence/first-failing-day.ts";
+import { evidenceFindingKinds } from "../records/check-record.ts";
 import { isoDate, readLedgers } from "../wiki/ledgers.ts";
-import { isFile, readRecords, isWikiRoot } from "../wiki/markdown-files.ts";
+import { isFile, isWikiRoot } from "../wiki/markdown-files.ts";
 import { programPath } from "./program-path.ts";
 import {
   noInput,
   noWikiRoot,
   preconditionUnmet,
+  recordCheckCommand,
   refused,
   report,
   stringOption,
   succeeded,
-  wikiInput,
   wikiOption,
   wikiStations,
 } from "./shared.ts";
@@ -153,27 +153,11 @@ const freshness = command({
   },
 });
 
-const check = command({
-  identity: checkIdentity,
-  route: ["evidence", "check"],
-  summary:
-    "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
-  input: wikiInput,
-  capabilities: {},
-  stations: wikiStations(checkIdentity),
-  run: (input, context) => {
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(checkIdentity), noWikiRoot);
-    const found = checkEvidence(readRecords(wikiRoot));
-    return context.result(
-      succeeded(checkIdentity),
-      report(
-        `${found.findings.length} findings in ${found.notes} notes.`,
-        found,
-      ),
-    );
-  },
-});
+const check = recordCheckCommand(
+  checkIdentity,
+  ["evidence", "check"],
+  "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
+  (kind) => evidenceFindingKinds.has(kind),
+);
 
 export const evidenceCommands = [check, freshness] as const;

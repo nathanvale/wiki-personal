@@ -136,36 +136,49 @@ test("list reports the families, the tag rules and a table whose rows cannot col
 });
 
 test("check reports each folder, family and tag defect and nothing else", () => {
+  const filed = (
+    family: string | null,
+    tags: string,
+    body: string,
+    title = "Alex River",
+  ) => {
+    const familyLine = family === null ? "" : `family: ${family}\n`;
+    return `---\ntype: entity\ntitle: "${title}"\nstatus: active\ncreated: 2026-11-19\nupdated: 2026-11-19\ntags: [${tags}]\nrecord_id: r\n${familyLine}summary: "Invented fixture summary."\n---\n\n# ${title}\n\n${body}`;
+  };
+  const projectBody =
+    "## Purpose\n\nStop.\n\n## Plan\n\nBooked.\n\n## Evidence\n\n- [a](b)\n";
+  const productBody = "## Item\n\nLamp.\n\n## Evidence\n\n- [a](b)\n";
+  const personBody = "## Context\n\nNeighbour.\n\n## Evidence\n\n- [a](b)\n";
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
-    "wiki/projects/good.md": note(
+    "wiki/projects/good.md": filed(
       "project",
       "vault-pilot, travel",
-      "## Purpose\n",
+      projectBody,
     ),
     "wiki/projects/crlf.md":
-      '\uFEFF---\r\ntype: entity\r\nfamily: project # carried over\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# T\r\n',
-    "wiki/products/wrong-family.md": note("system", "vault-pilot", "## Item\n"),
-    "wiki/products/no-family.md": note(null, "vault-pilot", "## Item\n"),
-    "wiki/entities/old-folder.md": note(
-      "person",
-      "vault-pilot",
-      "## Context\n",
-    ),
-    "wiki/systems/not-defined.md": note(
+      '\uFEFF---\r\ntype: entity\r\ntitle: "CRLF Trip"\r\nfamily: project # carried over\r\nsummary: "Invented CRLF note."\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
+    "wiki/products/wrong-family.md": filed(
       "system",
       "vault-pilot",
-      "## Purpose\n",
+      productBody,
     ),
-    "wiki/people/tags.md": note(
+    "wiki/products/no-family.md": filed(null, "vault-pilot", productBody),
+    "wiki/entities/old-folder.md": filed("person", "vault-pilot", personBody),
+    "wiki/systems/not-defined.md": filed(
+      "system",
+      "vault-pilot",
+      "## Purpose\n\nRun.\n",
+    ),
+    "wiki/people/tags.md": filed(
       "person",
       "vault-pilot, home, travel, misc-stuff",
-      "## Context\n",
+      personBody,
     ),
-    "wiki/people/no-base.md": note("person", '"home"', "## Context\n"),
+    "wiki/people/no-base.md": filed("person", '"home"', personBody),
     "wiki/people/block.md":
-      "---\nfamily: person\ntags:\n- vault-pilot\n- junk\n---\n\n# T\n",
-    "wiki/stray.md": note("person", "vault-pilot", "## Context\n"),
+      '---\ntitle: "Block Person"\nfamily: person\nsummary: "Invented block tags note."\ntags:\n- vault-pilot\n- junk\n---\n\n# Block Person\n\n## Context\n\nNeighbour.\n\n## Evidence\n\n- [a](b)\n',
+    "wiki/stray.md": filed("person", "vault-pilot", personBody),
   });
   const before = fingerprint(folder);
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);

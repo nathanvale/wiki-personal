@@ -1,6 +1,5 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { checkFamilies } from "../families/check.ts";
 import { familiesDrift } from "../families/drift.ts";
 import { planRenames } from "../families/accepted-renames.ts";
 import {
@@ -16,8 +15,8 @@ import {
   renames,
   reservedFamilies,
 } from "../families/family-table.ts";
+import { evidenceFindingKinds } from "../records/check-record.ts";
 import {
-  readRecords,
   readRenameInputs,
   readFamilyTemplates,
   isWikiRoot,
@@ -27,6 +26,7 @@ import {
   noInput,
   noWikiRoot,
   preconditionUnmet,
+  recordCheckCommand,
   report,
   stringOption,
   succeeded,
@@ -86,28 +86,12 @@ const render = command({
     ),
 });
 
-const check = command({
-  identity: checkIdentity,
-  route: ["families", "check"],
-  summary:
-    "Report notes whose folder, family or tags disagree with the family table.",
-  input: wikiInput,
-  capabilities: {},
-  stations: wikiStations(checkIdentity),
-  run: (input, context) => {
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(checkIdentity), noWikiRoot);
-    const found = checkFamilies(readRecords(wikiRoot));
-    return context.result(
-      succeeded(checkIdentity),
-      report(
-        `${found.findings.length} findings in ${found.notes} notes.`,
-        found,
-      ),
-    );
-  },
-});
+const check = recordCheckCommand(
+  checkIdentity,
+  ["families", "check"],
+  "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table.",
+  (kind) => !evidenceFindingKinds.has(kind),
+);
 
 const drift = command({
   identity: driftIdentity,

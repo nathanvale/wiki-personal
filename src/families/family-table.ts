@@ -218,7 +218,7 @@ export const reservedFamilies: Readonly<Record<string, string>> = {
   "wiki/source-artifacts/": "source-artifact",
 };
 
-export const unfiledFolder = "wiki/inbox/";
+const unfiledFolder = "wiki/inbox/";
 
 export const familyFreeFolders: readonly string[] = [
   "wiki/inbox/",
@@ -242,13 +242,13 @@ export const renames: readonly Rename[] = [
   { kind: "heading", from: "Operating status", to: "Current state" },
 ];
 
-export const provenanceLabels: readonly string[] = [
+const provenanceLabels: readonly string[] = [
   "Confirmed fact",
   "Nathan's report",
   "Approved interpretation",
 ];
-export const relationshipClaimLimit = 3;
-export const assessmentWords: readonly string[] = [
+const relationshipClaimLimit = 3;
+const assessmentWords: readonly string[] = [
   "big five",
   "openness",
   "conscientiousness",
@@ -262,3 +262,38 @@ export const assessmentWords: readonly string[] = [
   "enneagram",
   "attachment style",
 ];
+
+const summaryMaxLength = 200;
+const contactFamilies: readonly string[] = ["person", "me", "organization"];
+
+export type FamilyTable = {
+  readonly families: readonly Family[];
+  readonly reservedFamilies: Readonly<Record<string, string>>;
+  readonly unfiledFolder: string;
+  readonly familyFreeFolders: readonly string[];
+  readonly baseTag: string;
+  readonly discoveryTags: readonly string[];
+  readonly discoveryTagLimit: number;
+  readonly renames: readonly Rename[];
+  readonly provenanceLabels: readonly string[];
+  readonly relationshipClaimLimit: number;
+  readonly assessmentWords: readonly string[];
+  readonly summaryMaxLength: number;
+  readonly contactFamilies: readonly string[];
+};
+
+export const familyTable: FamilyTable = {
+  families,
+  reservedFamilies,
+  unfiledFolder,
+  familyFreeFolders,
+  baseTag,
+  discoveryTags,
+  discoveryTagLimit,
+  renames,
+  provenanceLabels,
+  relationshipClaimLimit,
+  assessmentWords,
+  summaryMaxLength,
+  contactFamilies,
+};

@@ -41,6 +41,7 @@ bun run start find record --wiki <wiki root> --query <name, ID or source>
 bun run start evidence check --wiki <wiki root>
 bun run start freshness report --wiki <wiki root> --engine <engine script> [--as-of <date>] [--within <days>]
 bun run start sections history --wiki <wiki root> --record <record path>
+bun run start filing plan --wiki <wiki root> --record <inbox note> --family <family> [--title "First Last"]
 ```
 
 `freshness report` runs the engine with `python3` from the path. `sections history` reads git history: for each section of one record, when it was added, when it last changed and how many times; it needs at least 3 commits over 30 days before it calls a section untouched. `GLOSSARY.md` owns this CLI's words.
