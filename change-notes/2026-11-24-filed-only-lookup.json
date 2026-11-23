@@ -1,0 +1,7 @@
+{
+  "kind": "added",
+  "breaking": false,
+  "affects": ["cli", "find-record"],
+  "summary": "Added `find record --filed-only` to exclude `wiki/inbox/` and its descendants before exact or partial matching, while keeping archive and other record folders eligible and preserving default lookup.",
+  "action": null
+}
