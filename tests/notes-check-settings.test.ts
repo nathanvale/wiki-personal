@@ -6,7 +6,7 @@ import {
   makeFakeRumdl,
   runNotesCheck,
 } from "./support/notes-check.ts";
-import { wikiFixture } from "./support/wiki.ts";
+import { root, wikiFixture } from "./support/wiki.ts";
 
 test("refuses malformed or unreadable rumdl settings files through notes check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
   const folder = wikiFixture({
@@ -61,4 +61,19 @@ exit 0
   } finally {
     chmodSync(unreadablePath, 0o644);
   }
+});
+
+test("refuses through real rumdl when the settings file misspells a key, because rumdl runs with --deny-config-warnings", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "misspelt.toml": `extends = ${JSON.stringify(join(root, "node_modules/agent-gates/config/rumdl-notes.toml"))}\n\n[global]\nflavour = "obsidian"\n`,
+  });
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_CONFIG_PATH: join(folder, "misspelt.toml"),
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain("flavour");
+  expect(envelope.message).toContain("Repair:");
 });
