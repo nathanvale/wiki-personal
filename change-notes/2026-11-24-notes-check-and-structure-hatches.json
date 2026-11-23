@@ -1,0 +1,7 @@
+{
+  "kind": "changed",
+  "breaking": false,
+  "affects": ["check", "notes-check"],
+  "summary": "Notes check now refuses a checked file that holds an inline rumdl or markdownlint control comment, and a rumdl settings file (the default or the one WIKI_RUMDL_CONFIG_PATH names) that holds anything beyond the pinned profile, the repository's include list and an exclude of the inbox folder. The structure tests now see every form of file access, check every routed command leaves the wiki unchanged, and find avoided words in camelCase, plural and config, template and change-note names.",
+  "action": null
+}

@@ -217,8 +217,16 @@ The check that runs the pinned rumdl Markdown linter over a wiki root's notes
 and family templates and fails on any Markdown finding. It names each file to
 rumdl, so an ignore file such as `.gitignore` cannot hide one. It leaves out
 the inbox folder and refuses a symlink inside the wiki folder or the
-`templates/` folder.
+`templates/` folder. It refuses an inline control comment in a checked file,
+and a rumdl settings file that holds anything beyond the pinned profile, the
+repository's include list and an exclude of the inbox folder.
 _Avoid_: lint (the engine owns Lint), markdown lint
+
+**Inline control comment**:
+An HTML comment in a Markdown file that tells rumdl or markdownlint to turn
+rules off, such as `<!-- rumdl-disable -->` or
+`<!-- markdownlint-disable-file -->`. The notes check refuses a checked file
+that holds one, because it would hide Markdown findings.
 
 **Checked file**:
 One Markdown file that the notes check gave rumdl by name. A file counts when
