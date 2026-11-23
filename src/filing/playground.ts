@@ -83,7 +83,7 @@ function appendClaimLine(
   blocks: ClaimBlock[],
 ): ClaimBlock | null {
   if (line.trim() === "") return null;
-  const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
+  const bullet = /^[-*+]\s+(.*)$/.exec(line);
   if (bullet !== null) {
     const next: ClaimBlock = { kind: "bullet", text: bullet[1] ?? "" };
     blocks.push(next);

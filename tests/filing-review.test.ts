@@ -256,3 +256,67 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
     { key: "relationship_type", value: "colleague" },
   ]);
 });
+
+test("F5: filing plan keeps indented sub-bullets with their parent claim instead of turning them into separate claims", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour."',
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "Morgan is an invented neighbour.",
+      "",
+      "## Nathan told us",
+      "",
+      "- Enjoys weekend rowing:",
+      "  - Prefers early starts.",
+      "  - Brings a thermos of tea.",
+      "- Helps look after the garden:",
+      "  - Waters the herbs.",
+      "  - Collects parcels.",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+
+  expect(exitCode).toBe(0);
+  const data = envelope.result.data;
+  const recordText = String(data["record"]);
+  expect(recordText).toContain(
+    [
+      "## Current relationship context",
+      "",
+      "- As of 2026-08-06, Nathan's report: Enjoys weekend rowing:",
+      "  - Prefers early starts.",
+      "  - Brings a thermos of tea. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
+      "- As of 2026-08-06, Nathan's report: Helps look after the garden:",
+      "  - Waters the herbs.",
+      "  - Collects parcels. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
+    ].join("\n"),
+  );
+  expect((data["borrowedDates"] as unknown[]).length).toBe(2);
+  expect(data["findings"]).toEqual([]);
+});

@@ -195,10 +195,13 @@ function folderAndTagFindings(
       ];
 }
 
-function bullets(section: string | undefined): string[] {
+function bullets(
+  section: string | undefined,
+  marker: RegExp = /^\s*[-*+]\s+/,
+): string[] {
   const items: string[] = [];
   for (const line of (section ?? "").split("\n")) {
-    if (/^\s*[-*+]\s+/.test(line)) {
+    if (marker.test(line)) {
       items.push(line);
     } else if (items.length > 0 && /^\s+\S/.test(line)) {
       const last = items.pop() ?? "";
@@ -311,7 +314,7 @@ function recordEvidenceFindings(
     ...factLines,
     ...relationshipClaimFindings(
       note,
-      bullets(sections.get("current relationship context")),
+      bullets(sections.get("current relationship context"), /^[-*+]\s+/),
       table,
     ),
     ...wordingFindings(note, sections, table),
