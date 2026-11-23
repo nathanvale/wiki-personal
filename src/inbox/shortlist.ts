@@ -75,6 +75,7 @@ function holdReason(
 export function inboxShortlist(
   inbox: readonly Note[],
   filedPeople: readonly Note[],
+  personCardsOnly: boolean,
 ) {
   const people = indexPeople(filedPeople);
   const readyForReview = [];
@@ -82,6 +83,16 @@ export function inboxShortlist(
   for (const note of inbox) {
     const { block, body } = parseHeader(note.text);
     const fields = headerFields(block);
+    if (personCardsOnly && fields?.["type"] !== "person") {
+      hold.push({
+        path: note.path,
+        title: note.title,
+        candidates: [],
+        reason:
+          "The source needs a readable type: person header for this view. Review its family.",
+      });
+      continue;
+    }
     const text = mentionText(note.title, body);
     const ids = [
       ...new Set([...headerIds(fields ?? {}), ...recordIdsIn(people, text)]),

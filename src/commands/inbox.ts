@@ -19,7 +19,21 @@ export const inboxShortlistCommand = command({
   route: ["inbox", "shortlist"],
   summary:
     "Group inbox notes for review using filed people's names, aliases and record IDs. It writes nothing.",
-  input: wikiInput,
+  input: {
+    ...wikiInput,
+    options: [
+      ...wikiInput.options,
+      {
+        name: "--person-cards",
+        aliases: [],
+        summary:
+          "Match only source notes with type: person. Hold all other notes for family review.",
+        required: false,
+        repeatable: false,
+        value: null,
+      },
+    ],
+  },
   capabilities: {},
   stations: wikiStations(identity),
   run: (input, context) => {
@@ -29,6 +43,7 @@ export const inboxShortlistCommand = command({
     const shortlist = inboxShortlist(
       readFolderNotes(root, familyTable.unfiledFolder),
       readFolderNotes(root, "wiki/people"),
+      input["--person-cards"] === true,
     );
     return context.result(
       succeeded(identity),
