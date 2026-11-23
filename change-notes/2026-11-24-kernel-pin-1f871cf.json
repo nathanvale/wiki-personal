@@ -1,0 +1,7 @@
+{
+  "kind": "changed",
+  "breaking": false,
+  "affects": ["cli", "diagnostics", "skills"],
+  "summary": "Moved the agent-cli-kernel pin from 426e5dbd to 1f871cfd, so the CLI diagnostics log now lands in `<state>/my-agent-dojo/wiki-personal/diagnostics` instead of `<state>/wiki-personal/diagnostics`; the old folder is left in place, and no command's help, discovery, result data or cause codes changed.",
+  "action": null
+}
