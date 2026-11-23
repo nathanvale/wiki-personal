@@ -105,3 +105,66 @@ test("F2: filing plan refuses a note that is not in playground source format ins
   expect(envelope.message).toContain("playground source format");
   expect(envelope.message).toContain("qmd://vault/context/");
 });
+
+test("F3: filing plan lists bodies of unmapped sections and subsections in unmappedText", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour."',
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "### Relationship",
+      "",
+      "Morgan is an invented neighbour.",
+      "",
+      "### History",
+      "",
+      "Moved into the street in 2021.",
+      "",
+      "## Hobbies",
+      "",
+      "- Builds wooden kayaks.",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+
+  expect(exitCode).toBe(0);
+  expect(envelope.result.data["unmappedHeadings"]).toEqual([
+    "Relationship Profile > History",
+    "Hobbies",
+  ]);
+  expect(envelope.result.data["unmappedText"]).toEqual([
+    {
+      section: "Relationship Profile > History",
+      text: "Moved into the street in 2021.",
+    },
+    {
+      section: "Hobbies",
+      text: "- Builds wooden kayaks.",
+    },
+  ]);
+});

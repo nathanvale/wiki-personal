@@ -64,6 +64,7 @@ type SectionMappingState = {
   readonly recordFolder: string;
   readonly mapped: Map<string, string>;
   readonly unmappedHeadings: string[];
+  readonly unmappedText: UnmappedText[];
   readonly borrowedDates: BorrowedDate[];
   readonly provenanceParts: string[];
 };
@@ -111,7 +112,8 @@ function unmappedPreamble(preamble: string): UnmappedText[] {
 
 function mapRelationshipProfile(
   body: string,
-  unmapped: string[],
+  unmappedHeadings: string[],
+  unmappedText: UnmappedText[],
 ): string | null {
   const { preamble, sections } = splitMarkdownSections(body, 3);
   const parts = preamble === "" ? [] : [preamble];
@@ -119,7 +121,10 @@ function mapRelationshipProfile(
     if (sub.key === "relationship") {
       if (sub.body !== "") parts.push(sub.body);
     } else {
-      unmapped.push(`Relationship Profile > ${sub.name}`);
+      const heading = `Relationship Profile > ${sub.name}`;
+      unmappedHeadings.push(heading);
+      if (sub.body !== "")
+        unmappedText.push({ section: heading, text: sub.body });
     }
   }
   return parts.length > 0 ? parts.join("\n\n") : null;
@@ -219,7 +224,11 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   },
   "relationship profile": (section, state) => {
     if (!state.familyHeadingKeys.has("context")) return false;
-    const mapped = mapRelationshipProfile(section.body, state.unmappedHeadings);
+    const mapped = mapRelationshipProfile(
+      section.body,
+      state.unmappedHeadings,
+      state.unmappedText,
+    );
     appendIfPresent(
       state.mapped,
       "context",
@@ -269,8 +278,11 @@ function mapSourceSection(
   state: SectionMappingState,
 ): void {
   const mapper = sectionMappers[section.key];
-  if (mapper === undefined || !mapper(section, state))
+  if (mapper === undefined || !mapper(section, state)) {
     state.unmappedHeadings.push(section.name);
+    if (section.body !== "")
+      state.unmappedText.push({ section: section.name, text: section.body });
+  }
 }
 
 function renderSectionBlocks(
@@ -326,12 +338,16 @@ export function planPlaygroundFiling(
     recordFolder: input.family.folder,
     mapped: new Map<string, string>(),
     unmappedHeadings: [],
+    unmappedText: [],
     borrowedDates: [],
     provenanceParts: [],
   };
   const split = splitMarkdownSections(body, 2);
   for (const section of split.sections) mapSourceSection(section, state);
-  const unmappedText = unmappedPreamble(split.preamble);
+  const unmappedText = [
+    ...unmappedPreamble(split.preamble),
+    ...state.unmappedText,
+  ];
   if (state.familyHeadingKeys.has("evidence"))
     appendIfPresent(
       state.mapped,
