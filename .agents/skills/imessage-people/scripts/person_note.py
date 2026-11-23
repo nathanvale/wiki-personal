@@ -126,7 +126,7 @@ def validate(spec):
     single_line(spec.get("path"), "path")
     for source in spec["source_ids"]:
         single_line(source, "verified contact-source pointer")
-        if not re.fullmatch(r"[\w.-]+:[\w./-]+", source):
+        if source.partition(":")[0].lower() in {"tel", "sms", "imessage", "mailto"} or not re.fullmatch(r"[\w.-]+:[\w./-]+", source):
             raise ValueError("Supply a verified source pointer without raw contact details.")
     for field in ("context", "summary"):
         if field in spec:
@@ -145,6 +145,12 @@ def validate(spec):
             raise ValueError("Give each proposed item an As of YYYY-MM-DD date.")
         datetime.date.fromisoformat(date[1])
         item["evidence"] = evidence_refs(item.get("evidence"))
+        revisions = item.get("revisions", {})
+        if not isinstance(revisions, dict) or any(
+            ref not in item["evidence"] or not isinstance(value, str) or not re.fullmatch("[0-9a-f]{24}", value)
+            for ref, value in revisions.items()
+        ):
+            raise ValueError("Use the 24-character source revision for each versioned evidence reference.")
         if "replace" in item:
             single_line(item["replace"], "exact claim line to replace")
             single_line(item.get("reason"), "reason for the revision")
@@ -192,51 +198,89 @@ def resolve_person(root, spec):
     return path, before
 
 
-def section_headings(text):
+def markdown_view(text):
     fence = None
-    for line in re.finditer(r"(?m)^[^\r\n]+", text):
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line[0])
-        if marker:
-            run = marker[1]
-            if fence is None:
-                fence = run
-            elif run.startswith(fence) and not line[0][marker.end():].strip():
+    comment = False
+    out = []
+    safe_end = 0
+    for line in re.finditer(r"[^\r\n]+|\r\n|[\r\n]", text):
+        raw = line[0]
+        if raw in ("\r", "\n", "\r\n"):
+            out.append(raw)
+            if not fence and not comment:
+                safe_end = line.end()
+            continue
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", raw)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
                 fence = None
-        if fence is None and line[0].startswith("## "):
-            yield line
+            out.append(" " * len(raw))
+        elif marker and not comment and not (marker[1][0] == "`" and "`" in marker[2]):
+            fence = marker[1]
+            out.append(" " * len(raw))
+        else:
+            pos = 0
+            while pos < len(raw):
+                if comment:
+                    close = raw.find("-->", pos)
+                    end = len(raw) if close < 0 else close + 3
+                    out.append(" " * (end - pos))
+                    comment = close < 0
+                else:
+                    opening = raw.find("<!--", pos)
+                    end = len(raw) if opening < 0 else opening
+                    out.append(raw[pos:end])
+                    comment = opening >= 0
+                pos = end
+        if not fence and not comment:
+            safe_end = line.end()
+    return "".join(out), safe_end
 
 
-def section_span(text, name):
-    headings = list(section_headings(text))
-    matches = [(index, match) for index, match in enumerate(headings) if match[0][3:].strip() == name]
+def section_headings(visible):
+    return list(re.finditer(r"(?m)^## [^\r\n]+", visible))
+
+
+def section_span(visible, name):
+    headings = section_headings(visible)
+    matches = [(index, row) for index, row in enumerate(headings) if row[0][3:].strip() == name]
     if len(matches) > 1:
         raise Hold(f"Choose which of the duplicate {name} sections to update.")
     if not matches:
         return None
-    index, match = matches[0]
-    end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
-    return match.end(), end
+    index, row = matches[0]
+    end = headings[index + 1].start() if index + 1 < len(headings) else len(visible)
+    return row.end(), end
 
 
-def section_text(text, name):
-    span = section_span(text, name)
-    return text[slice(*span)] if span else ""
+def section_lines(text, name):
+    visible, _ = markdown_view(text)
+    span = section_span(visible, name)
+    if span is None:
+        return []
+    return list(re.compile(r"(?m)^[^\r\n]*[^ \t\r\n]").finditer(visible, *span))
+
+
+def replace_visible(text, span, line):
+    if text[span.start():span.end()] != span[0]:
+        raise Hold("This claim contains inline hidden Markdown. Choose a separate visible line to revise.")
+    return text[:span.start()] + line + text[span.end():]
 
 
 def append_line(text, name, line, newline):
-    span = section_span(text, name)
+    visible, safe_end = markdown_view(text)
+    span = section_span(visible, name)
     if span is None:
         later = ("Facts", "Current relationship context", "Open questions", "Evidence")
-        index = later.index(name)
-        next_headings = [match.start() for match in section_headings(text)
-                         if match[0][3:].strip() in later[index + 1:]]
-        offset = min(next_headings, default=len(text))
+        next_headings = [match.start() for match in section_headings(visible)
+                         if match[0][3:].strip() in later[later.index(name) + 1:]]
+        offset = min(next_headings, default=safe_end)
         spacer = "" if text[:offset].endswith(newline * 2) else newline
         if offset and not text[:offset].endswith(newline):
             spacer += newline
         return text[:offset] + spacer + "## " + name + newline * 2 + line + newline * 2 + text[offset:]
     start, end = span
-    insert = start + len(text[start:end].rstrip("\r\n"))
+    insert = start + len(text[start:min(end, safe_end)].rstrip("\r\n"))
     spacer = newline * 2 if insert == start else newline
     return text[:insert] + spacer + line + text[insert:]
 
@@ -281,35 +325,40 @@ def render(root, before, spec, items):
         links = ["[iMessage](" + ref + ")" for ref in refs]
         line = item["text"] + " " + " ".join(links)
         old = item.get("replace")
-        existing = section_text(text, section)
-        if line not in existing.splitlines():
+        existing = section_lines(text, section)
+        if not any(row[0] == line for row in existing):
             if old:
-                if existing.splitlines().count(old) != 1:
-                    raise Hold("The claim to revise changed. Select its current exact line and refresh the proposal.")
-                start, end = section_span(text, section)
-                revised = re.sub(r"(?m)^" + re.escape(old) + r"(?=\r?$)", lambda _: line, existing, count=1)
-                text = text[:start] + revised + text[end:]
+                matches = [row for row in existing if row[0] == old]
+                if len(matches) != 1:
+                    raise Hold("The claim to revise changed. Select its current exact visible line and refresh the proposal.")
+                text = replace_visible(text, matches[0], line)
             else:
-                matches = [entry for entry in existing.splitlines() if entry == item["text"] or
-                           entry.startswith(item["text"] + " [iMessage](")]
+                matches = [row for row in existing if row[0] == item["text"] or
+                           row[0].startswith(item["text"] + " [iMessage](")]
                 if len(matches) > 1:
                     raise Hold("More than one existing line matches the observation. Select the line to revise.")
                 if matches:
-                    old_line = matches[0]
-                    additions = [link for link in links if link not in old_line]
+                    previous = matches[0]
+                    additions = [link for link in links if link not in previous[0]]
                     if additions:
-                        start, end = section_span(text, section)
-                        revised = re.sub(r"(?m)^" + re.escape(old_line) + r"(?=\r?$)",
-                                         lambda _: old_line + " " + " ".join(additions), existing, count=1)
-                        text = text[:start] + revised + text[end:]
+                        text = replace_visible(text, previous, previous[0] + " " + " ".join(additions))
                 else:
                     text = append_line(text, section, line, newline)
         historical = re.findall(r"\[[^\]\n]*\]\([^)\n]+\)", old or "")
         for link in dict.fromkeys(historical + links):
             target = link[link.index("]("):]
-            if target not in section_text(text, "Evidence"):
+            if not any(target in row[0] for row in section_lines(text, "Evidence")):
                 text = append_line(text, "Evidence", "- " + link, newline)
-    if len(re.findall(r"(?m)^\s*[-*+]\s+\S", section_text(text, "Current relationship context"))) > 3:
+        shared = [ref for ref in item.get("revisions", {}) if old and "](" + ref + ")" in old]
+        if shared:
+            earlier = re.sub(r"\[[^\]]*\]\([^)]+\)", "", old).lstrip("-+* ").strip()
+            history = "  Earlier wiki observation (the link opens the current message): " + earlier
+            evidence = section_lines(text, "Evidence")
+            if not any(row[0] == history for row in evidence):
+                cited = next(row for row in evidence if "](" + shared[0] + ")" in row[0])
+                text = replace_visible(text, cited, cited[0] + newline + history)
+    claims = section_lines(text, "Current relationship context")
+    if sum(bool(re.match(r"^ {0,3}[-*+]\s+\S", row[0])) for row in claims) > 3:
         raise Hold("Which of the three current claims should this detail revise or retire, and why?")
     return text.encode()
 

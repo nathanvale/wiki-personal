@@ -27,13 +27,16 @@ Pass one JSON object to `proposals queue` on standard input. The following ficti
       "key": "garden-working-bee",
       "section": "Current relationship context",
       "text": "- As of 2026-03-08 (Confirmed fact), Fern lent Nathan a second pair of gloves at the garden working bee.",
-      "evidence": ["imsg://chat/aaaaaaaaaaaaaaaaaaaaaaaa/2026-03-08/bbbbbbbbbbbbbbbbbbbbbbbb"]
+      "evidence": ["imsg://chat/aaaaaaaaaaaaaaaaaaaaaaaa/2026-03-08/bbbbbbbbbbbbbbbbbbbbbbbb"],
+      "revisions": {
+        "imsg://chat/aaaaaaaaaaaaaaaaaaaaaaaa/2026-03-08/bbbbbbbbbbbbbbbbbbbbbbbb": "cccccccccccccccccccccccc"
+      }
     }
   ]
 }
 ```
 
-Supply `summary` and `context` for Create. The helper reads the person template and appends the evidence links. Set `section` to the relevant template section. For an explicitly confirmed reading, add `"interpretation_confirmed": true` to that item alongside its Approved interpretation label. To revise or retire an old claim, add `replace` with the exact existing Markdown line, including its links, and `reason` with the reason for the revision. Put what was true then and what changed now into the proposed wording when both matter. Read back the earlier references in the resulting diff.
+Supply `summary` and `context` for Create. For each reference, copy its observed `revision` into the item’s `revisions` map. An in-place edit can keep the same source identifier. Cite the stable reference and compare its revision with the earlier decision. If the reader now exposes only the edited text, retain the earlier dated understanding in the proposed correction and identify it as coming from the previous note. The helper reads the person template and appends the evidence links. Set `section` to the relevant template section. For an explicitly confirmed reading, add `"interpretation_confirmed": true` to that item alongside its Approved interpretation label. To revise or retire an old claim, add `replace` with the exact existing Markdown line, including its links, and `reason` with the reason for the revision. Put what was true then and what changed now into the proposed wording when both matter. Read back the earlier references in the resulting diff.
 
 For Hold, provide the specific question in `hold`, a top-level `evidence` array of reopenable references, and an empty `items` array. Choose a reference that will let a later reviewer identify the exchange after the source cursor advances. Use an empty `source_ids` array for an unverified identity. Use a thread-scoped provisional key until the record ID is verified. A proposed path or provisional key in a hold cannot authorize filing. If two records share an alias, first ask Nathan to identify the person. Once the source pointer and record ID both match, submit the resolved proposal with `confirmed_path` set to that exact verified path. For a no-change review, acknowledge the source after recording any outstanding hold or proposal.
 

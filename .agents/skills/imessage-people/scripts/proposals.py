@@ -73,10 +73,20 @@ def journal(root, state):
             db.close()
 
 
-def evidence_keys(spec, item):
+def evidence_token(ref, revision=None):
+    return digest(encoded([ref, revision] if revision else ref))
+
+
+def evidence_keys(spec, item, include_unversioned=False):
     person = digest(encoded(spec["record_id"]))
     key = digest(encoded(item["key"]))
-    return [(person, key, digest(encoded(ref))) for ref in item["evidence"]]
+    keys = set()
+    for ref in item["evidence"]:
+        revision = item.get("revisions", {}).get(ref)
+        keys.add((person, key, evidence_token(ref, revision)))
+        if include_unversioned:
+            keys.add((person, key, evidence_token(ref)))
+    return keys
 
 
 def unreviewed(db, spec, item):
@@ -107,7 +117,7 @@ def receipt(row):
         out["name"] = spec["name"]
         if spec.get("hold"):
             out["evidence"] = spec.get("evidence", [])
-        out["items"] = [{k: item[k] for k in ("key", "evidence", "reason") if k in item}
+        out["items"] = [{k: item[k] for k in ("key", "evidence", "revisions", "reason") if k in item}
                         for item in spec["items"]]
     if row["reason"]:
         out["reason"] = row["reason"]
@@ -188,15 +198,15 @@ def verify_position(root, row):
 
 def record_decision(db, row, status):
     spec = json.loads(row["spec"])
+    person = digest(encoded(spec["record_id"]))
+    references = {evidence_token(ref) for ref in spec.get("evidence", [])}
     for item in spec["items"]:
-        db.executemany("INSERT OR IGNORE INTO decisions VALUES (?,?,?)", evidence_keys(spec, item))
+        keys = evidence_keys(spec, item, include_unversioned=True)
+        db.executemany("INSERT OR IGNORE INTO decisions VALUES (?,?,?)", keys)
+        references.update(reference for _, _, reference in keys)
     if status == "declined":
-        references = set(spec.get("evidence", []))
-        for item in spec["items"]:
-            references.update(item["evidence"])
-        person = digest(encoded(spec["record_id"]))
         db.executemany("INSERT OR IGNORE INTO declined_evidence VALUES (?,?)",
-                       [(person, digest(encoded(ref))) for ref in references])
+                       [(person, reference) for reference in references])
     out = receipt(row)
     retire(db, row["version"], status)
     out.update(status=status)

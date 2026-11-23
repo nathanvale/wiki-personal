@@ -11,6 +11,8 @@ Read these expectations before the first drive. Inspect the per-stage inventory,
 | 5. [Ambiguity](first-review.md) | An unverified handle uses the shared alias Robin. The CLI finds two records. Hold persists across restart. Neither record changes. |
 | 6. [Recovery](filing.md) | Stop after the approved write and before its checkpoint. Resume in a new process. The approved change and evidence occur exactly once, and the file hash matches the interrupted write. |
 | 7. [Concurrent edit](filing.md) | Hand-edit after preview. Approval of the old version leaves that edit intact. Display the fresh diff, approve its version, and retain both edits. |
+| 8. [Edited messages](later-review.md) | Two messages change in place after one proposal was filed and the other declined. Reopening the original references returns revised text. Both revisions can be reviewed; the correction preserves the first dated understanding. Replay changes zero bytes. |
+| 9. [Fenced Markdown](filing.md) | A handwritten fenced example contains the same Facts bullet as an approved proposal. Its bytes survive intact. A separate real Facts bullet and its citation appear exactly once outside the fence. |
 
 The fictional operator confirms chat 11 belongs to River Valeport, record `person_river_valeport`, contact pointer `google:people/c701`. Chat 12's sender has supplied an alias only. The open-ended exercise provides its own identity confirmations.
 

@@ -130,18 +130,27 @@ def display(key, row, cutoff):
     if row.get("is_reaction"):
         message["reaction"] = row.get("reaction_type")
         message["is_reaction_add"] = row.get("is_reaction_add")
+        if row.get("reaction_emoji"):
+            message["emoji"] = row["reaction_emoji"]
     reactions = []
     for r in row.get("reactions", []):
         date = instant(r["created_at"])
         if date < cutoff:
-            reactions.append(dict(ref=ref_for(key, when, *identity, "reaction", r["id"]),
-                                  created_at=stamp(date), is_from_me=r["is_from_me"], type=r.get("type")))
+            reaction = dict(ref=ref_for(key, when, *identity, "reaction", r["id"]),
+                            created_at=stamp(date), is_from_me=r["is_from_me"], type=r.get("type"))
+            if r.get("emoji"):
+                reaction["emoji"] = r["emoji"]
+            reactions.append(reaction)
     message["reactions"] = sorted(reactions, key=lambda r: (r["created_at"], r["ref"]))
     return message
 
 
-def fingerprint(message):
-    return digest(message)
+def versioned(item):
+    fields = {key: value for key, value in item.items() if key != "reactions"}
+    fields["revision"] = digest(fields)
+    if "reactions" in item:
+        fields["reactions"] = [versioned(reaction) for reaction in item["reactions"]]
+    return fields
 
 
 def next_batch(thread, cutoff):
@@ -154,7 +163,7 @@ def next_batch(thread, cutoff):
     earliest = thread.get("earliest")
     for row in chronological(chat["id"], begin, cutoff):
         msg = display(thread["key"], row, cutoff)
-        pair = [msg["created_at"], fingerprint(msg)]
+        pair = [msg["created_at"], digest(msg)]
         ref = msg["ref"]
         earliest = min(earliest or pair[0], pair[0])
         if ref in processed and processed[ref] != pair:
@@ -179,11 +188,11 @@ def next_batch(thread, cutoff):
     if following:
         floor = min(floor, instant(messages[-1]["created_at"]).replace(microsecond=0))
     tail = {ref: pair for ref, pair in combined.items() if instant(pair[0]) >= floor}
-    token = digest(thread["key"], stamp(cutoff), [(m["ref"], fingerprint(m)) for m in messages], tail)
+    token = digest(thread["key"], stamp(cutoff), [(m["ref"], digest(m)) for m in messages], tail)
     result = dict(kind="batch", chat_id=chat["id"], thread=thread["key"], token=token,
                   contact_name=chat.get("contact_name") or chat.get("name"),
-                  identifier=chat["identifier"], context=context[-OVERLAP:],
-                  messages=messages, following=following)
+                  identifier=chat["identifier"], context=[versioned(m) for m in context[-OVERLAP:]],
+                  messages=[versioned(m) for m in messages], following=[versioned(m) for m in following])
     ack = dict(key=thread["key"], token=token, earliest=earliest, tail=tail, count=len(messages))
     return result, ack
 
@@ -204,10 +213,10 @@ def evidence(ref, cutoff, threads):
     for row in chronological(chat["id"], begin - timedelta(seconds=1), end):
         msg = display(key, row, cutoff)
         if msg["ref"] == ref:
-            return chat, msg, msg
+            return chat, msg, versioned(msg)
         for reaction in msg["reactions"]:
             if reaction["ref"] == ref:
-                return chat, msg, dict(parent=msg["ref"], **reaction)
+                return chat, msg, dict(parent=msg["ref"], **versioned(reaction))
     raise SourceError("The referenced item is unavailable in the local reader.")
 
 
@@ -232,5 +241,5 @@ def surrounding(ref, cutoff, threads, before, after):
             following.append(display(key, row, cutoff))
             if len(following) == after:
                 break
-    return dict(anchor=anchor["ref"], before=prior[-before:] if before else [],
-                message=anchor, after=following[:after])
+    return dict(anchor=anchor["ref"], before=[versioned(m) for m in prior[-before:]] if before else [],
+                message=versioned(anchor), after=[versioned(m) for m in following[:after]])

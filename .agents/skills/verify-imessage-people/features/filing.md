@@ -15,3 +15,5 @@ Check the inventory immediately after writing, again after resume, and after rep
 ## Gotchas
 
 The fixture git checkout and state directories belong to this run. A changed path or changed content requires another preview.
+
+Inspect the fenced-example trial before and after approval. The exact handwritten Markdown example stays inside its fence. A distinct, cited Facts bullet appears outside it. Check the Markdown bytes independently of the patch and examine the parsed wiki findings.

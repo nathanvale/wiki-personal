@@ -38,7 +38,10 @@ SCRIPTED = [
     (13, "01T11:11:00", False, "Sketch circle group reminder."),
     (14, "01T11:12:00", False, "Automated shipment status. Reply STOP to unsubscribe."),
     (15, "01T11:13:00", False, "Automated service notice: verification code expired."),
-] + [(11, "15T12:00:00", i % 2 == 0, f"Fictional page marker {i}.") for i in range(70)]
+] + [(11, "15T12:00:00", i % 2 == 0, f"Fictional page marker {i}.") for i in range(70)] + [
+    (11, "17T12:00:00", False, "I will bring your signed program on Thursday."),
+    (11, "17T12:01:00", False, "I can give you a lift to the hall."),
+]
 OPEN_NAMES = {21: "Olive Reedford", 22: "Ellis Ternwood"}
 OPEN = [
     (21, "01T09:00:00", True, "You left an envelope in my bag after rehearsal?"),

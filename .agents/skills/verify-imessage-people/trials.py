@@ -1,6 +1,7 @@
 from fiction import CHAT_NAMES, HAND, POINTER, RIVER
 from proof import snapshot
 from layouts import compare
+from revisions import revision_trials
 
 RECORD = "person_river_valeport"
 NAME = CHAT_NAMES[11]
@@ -73,7 +74,8 @@ def trial_run(p):
     queued = []
     def queue(rows, key, text, indices, **extra):
         refs = [rows[i]["ref"] for i in indices]
-        payload = proposal(key, text, refs, **extra)
+        revisions = {rows[i]["ref"]: rows[i]["revision"] for i in indices}
+        payload = proposal(key, text, refs, revisions=revisions, **extra)
         preview = p.filing("queue", payload=payload)
         queued.append((preview, refs, payload))
         return preview
@@ -162,7 +164,8 @@ def trial_run(p):
     refreshed = p.filing("approve", stale["version"])
     assert refreshed["status"] == "pending" and refreshed["version"] != stale["version"], refreshed
     p.stage("07-stale-approval", user_edit, refreshed["diff"])
-    edited_input = proposal("map-cover", COVER.replace("the map.", "my map."), original["items"][0]["evidence"], section="Facts")
+    edited_input = proposal("map-cover", COVER.replace("the map.", "my map."), original["items"][0]["evidence"],
+                            section="Facts", revisions=original["items"][0]["revisions"])
     edited = p.filing("edit", refreshed["version"], payload=edited_input)
     assert edited["status"] == "pending" and edited["version"] != refreshed["version"]
     assert edited["diff"] != refreshed["diff"] and "my map." in edited["diff"]
@@ -179,7 +182,7 @@ def trial_run(p):
     again = p.filing("queue", payload=sleeve_input)
     assert again["status"] in ["declined", "no-change"] and not again.get("diff"), again
     paraphrase = proposal("waterproofing", SLEEVE.replace("put the map in a waterproof sleeve", "waterproofed the map with a sleeve"),
-                          sleeve_input["items"][0]["evidence"], section="Facts")
+                          sleeve_input["items"][0]["evidence"], section="Facts", revisions=sleeve_input["items"][0]["revisions"])
     again = p.filing("queue", payload=paraphrase)
     assert again["status"] in ["declined", "no-change"] and not again.get("diff"), again
     p.stage("08-decisions", before)
@@ -211,4 +214,6 @@ def trial_run(p):
     assert len(refs) == 70 and pages > 1
     assert p.source("coverage")["finished"]
     p.stage("09-overlapping-pages", before)
-    return dict(trials=7, tied_message_count=len(refs), source_pages=pages, decisions="skip, decline, suppressed replay and materially new evidence", commands=p.steps)
+    assert p.filing("decline", new_sleeve["version"])["status"] == "declined"
+    revision_trials(p, RECORD, RIVER, proposal)
+    return dict(trials=9, tied_message_count=len(refs), source_pages=pages, decisions="skip, decline, suppressed replay and materially new evidence", commands=p.steps)

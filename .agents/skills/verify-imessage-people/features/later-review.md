@@ -15,3 +15,5 @@ Inspect distinct message identifiers at the same timestamp, before and after Mar
 ## Gotchas
 
 Retain the original dated evidence when the meaning changes. Count occurrences before and after replay because one citation can legitimately appear both in a claim and its evidence entry.
+
+For the edited-message trial, compare the original and revised message receipts. The message identifiers, references and timestamps stay the same. The text and 24-hex revisions change. Expect an actionable proposal for the previously declined observation and a correction that retains the initial dated arrangement. Re-submit both decided versions and repeat the source cutoff. Expect empty diffs and identical file hashes.
