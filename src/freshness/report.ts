@@ -6,11 +6,10 @@ import {
   datesToAsk,
   engineFailures,
   forecast,
-} from "../evidence/first-failing-day.ts";
-import type { EngineRun } from "../evidence/first-failing-day.ts";
+} from "./first-failing-day.ts";
+import type { EngineRun } from "./first-failing-day.ts";
 import { isoDate, readLedgers } from "../shared/ledgers.ts";
 import { isFile, isWikiRoot } from "../shared/markdown-files.ts";
-import { evidenceCheck } from "../evidence/check.ts";
 import { programPath } from "../shared/program-path.ts";
 import {
   noInput,
@@ -59,7 +58,7 @@ const withinOption = {
   value: { kind: "integer", minimum: 0, maximum: 3650 },
 } as const;
 
-const freshness = command({
+export const freshnessReport = command({
   identity: reportIdentity,
   route: ["freshness", "report"],
   summary: `Ask the engine which accepted ledger claims fail on each coming date, and report the first failing day. It writes nothing. ${callerProgramDisclosure}`,
@@ -150,5 +149,3 @@ const freshness = command({
     );
   },
 });
-
-export const evidenceCommands = [evidenceCheck, freshness] as const;
