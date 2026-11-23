@@ -387,7 +387,7 @@ test("contact body rule catches emails, avoids common false positives and skips 
     "ABN 51 824 753 556, ACN 123 456 789, BSB 062-000, ISSN 1234-5678 and ISBN 978-0-14-312774-1.",
     "Time 10:30-11:45 and ref 1234 5678.",
     "Server 192.168.1.100 running bun@1.4.4 with photo@2x.png and @samhandle.",
-    "Commit 426e5dbdb09fada8950f3aaea3b5204f1da40907 and google:people/c1000000001.",
+    "Commit 426e5dbdb09fada8950f3aaea3b5204f1da40907, google:people/c1000000001, google:0412345678 and google:0398765432.",
     "Reference https://example.com/posts/0491570156 for background.",
   ].join("\n");
   const cleanPerson = filedPerson({

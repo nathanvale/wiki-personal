@@ -393,13 +393,21 @@ type Span = {
   readonly text: string;
 };
 
+const contactSourceToken =
+  /\b(?:google|apple|icloud|outlook|carddav):[^\s)\]]+/gi;
+
+function blankTokens(text: string, pattern: RegExp): string {
+  return text.replace(pattern, (token) => " ".repeat(token.length));
+}
+
 function phoneMatches(body: string): string[] {
-  const withoutUrls = body.replace(/https?:\/\/[^\s)]+/g, (url) =>
-    " ".repeat(url.length),
+  const cleaned = blankTokens(
+    blankTokens(body, /https?:\/\/[^\s)]+/g),
+    contactSourceToken,
   );
   const raw: Span[] = [];
   for (const pattern of phonePatterns) {
-    for (const match of withoutUrls.matchAll(pattern)) {
+    for (const match of cleaned.matchAll(pattern)) {
       const text = match[0];
       const start = match.index;
       if (
@@ -421,8 +429,9 @@ function phoneMatches(body: string): string[] {
 }
 
 function emailMatches(body: string): string[] {
+  const cleaned = blankTokens(body, contactSourceToken);
   const found: string[] = [];
-  for (const match of body.matchAll(emailPattern)) {
+  for (const match of cleaned.matchAll(emailPattern)) {
     const tld = (match[1] ?? "").toLowerCase();
     if (!nonEmailExtensions.has(tld)) found.push(match[0]);
   }
