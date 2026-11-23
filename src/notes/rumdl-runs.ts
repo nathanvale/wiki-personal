@@ -165,6 +165,31 @@ function unexpectedRunDetail(
   return stdout.trim() || `exit ${String(exitCode)}`;
 }
 
+const unknownRuleWarningPattern =
+  /^\[config warning\]\s+Unknown rule in .+?:[ \t]+([^\s(]+)/;
+
+function parseUnknownRuleWarnings(stderr: string): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const line of stderr.split(/\r?\n/)) {
+    const code = unknownRuleWarningPattern.exec(line.trim())?.[1];
+    if (code !== undefined && !seen.has(code)) {
+      seen.add(code);
+      codes.push(code);
+    }
+  }
+  return codes;
+}
+
+function unknownRuleMessage(
+  unknownRules: readonly string[],
+  stderr: string,
+): string {
+  const codeList = unknownRules.join(", ");
+  const plural = unknownRules.length === 1 ? "" : "s";
+  return `rumdl reported unknown configured rule${plural} (${codeList}): ${boundedDetail(stderr.trim())}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run notes check again.`;
+}
+
 type RunState = {
   readonly request: RumdlCheckRequest;
   readonly started: number;
@@ -184,6 +209,7 @@ function refuseRun(
     readonly exitCode: number | null;
     readonly outputTruncated: boolean;
     readonly timedOut: boolean;
+    readonly unknownRules?: readonly string[];
   },
   message: string,
 ): { readonly ok: false; readonly outcome: LinterRefusal } {
@@ -225,6 +251,14 @@ function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
   };
   if (timedOut) {
     return refuseRun(state, facts, timedOutMessage(state, checkRun.exitCode));
+  }
+  const unknownRules = parseUnknownRuleWarnings(checkRun.stderr);
+  if (unknownRules.length > 0) {
+    return refuseRun(
+      state,
+      { ...facts, unknownRules },
+      unknownRuleMessage(unknownRules, checkRun.stderr),
+    );
   }
   if (checkRun.outputTruncated) {
     return refuseRun(
@@ -287,6 +321,7 @@ async function runOneBatch(
       "--config",
       request.configPath,
       "--no-cache",
+      "--deny-config-warnings",
       "--show-full-path",
       "--no-exclude",
       "--output-format",

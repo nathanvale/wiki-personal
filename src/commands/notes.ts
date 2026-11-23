@@ -175,7 +175,7 @@ const notesCheck = command({
       commandIdentity: notesCheckIdentity,
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
       trigger:
-        "rumdl timed out, exited with an unexpected status, produced unreadable JSON output, or .rumdl.toml could not be read or parsed.",
+        "rumdl timed out, exited with an unexpected status, reported an unknown configured rule, produced unreadable JSON output, or .rumdl.toml could not be read or parsed.",
       repairAction:
         "Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run notes check again.",
       guidance: {

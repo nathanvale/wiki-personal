@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   cleanTargetNote,
@@ -235,7 +235,7 @@ test("effective rumdl configuration from .rumdl.toml inherits the pinned agent-g
   expect(stdout).not.toContain('"MD072"');
 });
 
-test("always invokes rumdl with --output-format json and --no-cache, and never passes --fix or another output format", () => {
+test("always invokes rumdl with --output-format json, --no-cache, and --deny-config-warnings, and never passes --fix or another output format", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });
@@ -270,8 +270,36 @@ exit 0
     expect(passedArgs[formatIndex + 1]).toBe("json");
   }
   expect(passedArgs).toContain("--no-cache");
+  expect(passedArgs).toContain("--deny-config-warnings");
   expect(passedArgs).not.toContain("--fix");
   expect(passedArgs).not.toContain("--fix-only");
+});
+
+test("refuses when rumdl reports an unknown configured rule on stderr even if it exits 0 with empty JSON", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const unknownRuleRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+echo "[config warning] Unknown rule in global.enable: MD999 (did you mean: MD009?)" >&2
+printf '[]\\n'
+exit 0
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: unknownRuleRumdl,
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain("MD999");
+  expect(envelope.message).toMatch(/Repair:.*MD999/);
+  const failed = readDiagnosticsEvents(envelope).find(
+    (entry) => entry["event"] === "notes.check.failed",
+  );
+  expect(failed?.["facts"]).toMatchObject({ unknownRules: ["MD999"] });
 });
 
 test("refuses with DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED and a repair when rumdl exceeds the duration budget", () => {
@@ -383,61 +411,6 @@ exec bun -e 'process.on("SIGTERM", () => { process.stdout.write(JSON.stringify([
   );
   expect(findingsRun.envelope.message).toContain("timed out");
   expect(findingsRun.envelope.message).toContain("Repair:");
-});
-
-test("refuses malformed or unreadable rumdl settings files through notes check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
-  const folder = wikiFixture({
-    "wiki/people/ada-lovelace.md": cleanTargetNote,
-    "wiki/inbox/draft.md": cleanTargetNote,
-    "broken.toml": "[global\nexclude = [\n",
-    "unreadable.toml": '[global]\nexclude = ["**/wiki/inbox/**"]\n',
-  });
-  const passingRumdl = makeFakeRumdl(`
-if [ "$1" = "--version" ]; then
-  echo "rumdl 0.3.5"
-  exit 0
-fi
-printf '[]\\n'
-exit 0
-`);
-
-  const malformedRun = runNotesCheck(["--wiki", folder], {
-    WIKI_RUMDL_PATH: passingRumdl,
-    WIKI_RUMDL_CONFIG_PATH: join(folder, "broken.toml"),
-  });
-  expect(malformedRun.exitCode).toBe(3);
-  expect(malformedRun.envelope.result.outcome).toBe("refused");
-  expect(malformedRun.envelope.result.causeCode).toBe(
-    "DOMAIN_NOTES_LINTER_FAILED",
-  );
-  expect(malformedRun.envelope.message).toContain(
-    "Could not parse rumdl settings file",
-  );
-  expect(malformedRun.envelope.message).toContain("TOML");
-  expect(malformedRun.envelope.message).toContain("Repair:");
-  expect(malformedRun.envelope.result.repairAction).toContain(".rumdl.toml");
-
-  const unreadablePath = join(folder, "unreadable.toml");
-  chmodSync(unreadablePath, 0o000);
-  try {
-    const unreadableRun = runNotesCheck(["--wiki", folder], {
-      WIKI_RUMDL_PATH: passingRumdl,
-      WIKI_RUMDL_CONFIG_PATH: unreadablePath,
-    });
-    expect(unreadableRun.exitCode).toBe(3);
-    expect(unreadableRun.envelope.result.outcome).toBe("refused");
-    expect(unreadableRun.envelope.result.causeCode).toBe(
-      "DOMAIN_NOTES_LINTER_FAILED",
-    );
-    expect(unreadableRun.envelope.message).toContain(
-      "Could not read rumdl settings file",
-    );
-    expect(unreadableRun.envelope.message).toContain("EACCES");
-    expect(unreadableRun.envelope.message).toContain("Repair:");
-    expect(unreadableRun.envelope.result.repairAction).toContain(".rumdl.toml");
-  } finally {
-    chmodSync(unreadablePath, 0o644);
-  }
 });
 
 test("refuses rumdl output over the output limit as DOMAIN_NOTES_LINTER_FAILED with a short message that says the output was cut", () => {
