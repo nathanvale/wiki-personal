@@ -108,6 +108,26 @@ The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
 
+**Shortlist**:
+What the `inbox shortlist` command reports: the unfiled notes in the inbox
+folder, grouped into Ready for review and Hold by the filed people each note
+names. It matches a filed person's title and aliases in the note's visible
+text, and their record ID in the note's `person_id` or `record_id` front
+matter or its visible text. It writes nothing; Nathan still files each note
+himself.
+
+**Ready for review**:
+Said of an unfiled note on the shortlist that matches exactly one filed
+person, with no conflicting identity evidence.
+
+**Hold**:
+Said of an unfiled note on the shortlist that matches no filed person or more
+than one, that has an uncertain name, or whose identity evidence conflicts,
+such as two record IDs, a record ID that no filed person has, or front
+matter that cannot be read. A one-word name is uncertain when a capitalised
+word follows it, as in "May Pike" or "May I", unless the two words are a
+filed person's full name.
+
 **Source format**:
 The way one old vault writes a note, such as the playground's short person
 notes or the legacy vault's long profiles. Filing keeps what fits the chosen
