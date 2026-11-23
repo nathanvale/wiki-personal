@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { markdownTargets } from "../src/wiki/markdown-files.ts";
 import {
   cleanTargetNote,
   makeFakeRumdl,
@@ -332,4 +333,130 @@ exit 1
   expect(envelope.message).toContain("MD009");
   expect(envelope.message).toContain("DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED");
   expect(envelope.message).toContain("exceeding the 1 ms budget");
+});
+
+test("refuses a timed-out rumdl run as DOMAIN_NOTES_LINTER_FAILED even when it traps SIGTERM and exits 0 with [] under a raised budget", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const trappingZeroRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+exec bun -e 'process.on("SIGTERM", () => { process.stdout.write("[]\\n"); process.exit(0); }); setInterval(() => {}, 1000);'
+`);
+  const zeroRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: trappingZeroRumdl,
+    WIKI_NOTES_CHECK_BUDGET_MS: "60000",
+    WIKI_NOTES_CHECK_TIMEOUT_MS: "100",
+  });
+  expect(zeroRun.exitCode).toBe(3);
+  expect(zeroRun.envelope.result.outcome).toBe("refused");
+  expect(zeroRun.envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(zeroRun.envelope.message).toContain("timed out");
+  expect(zeroRun.envelope.message).toContain("Repair:");
+  expect(zeroRun.envelope.result.repairAction).toContain(".rumdl.toml");
+
+  const zeroEvents = readDiagnosticsEvents(zeroRun.envelope);
+  const failed = zeroEvents.find(
+    (entry) => entry["event"] === "notes.check.failed",
+  );
+  expect(failed?.["facts"]).toMatchObject({ timedOut: true });
+
+  const notePath = join(folder, "wiki/people/ada-lovelace.md");
+  const trappingFindingsRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+exec bun -e 'process.on("SIGTERM", () => { process.stdout.write(JSON.stringify([{file:${JSON.stringify(notePath)},line:1,column:1,rule:"MD009",message:"Trailing spaces",severity:"warning",fixable:true}]) + "\\n"); process.exit(1); }); setInterval(() => {}, 1000);'
+`);
+  const findingsRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: trappingFindingsRumdl,
+    WIKI_NOTES_CHECK_BUDGET_MS: "60000",
+    WIKI_NOTES_CHECK_TIMEOUT_MS: "100",
+  });
+  expect(findingsRun.exitCode).toBe(3);
+  expect(findingsRun.envelope.result.outcome).toBe("refused");
+  expect(findingsRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LINTER_FAILED",
+  );
+  expect(findingsRun.envelope.message).toContain("timed out");
+  expect(findingsRun.envelope.message).toContain("Repair:");
+});
+
+test("refuses malformed or unreadable rumdl settings files through notes check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "wiki/inbox/draft.md": cleanTargetNote,
+    "broken.toml": "[global\nexclude = [\n",
+    "unreadable.toml": '[global]\nexclude = ["**/wiki/inbox/**"]\n',
+  });
+  const passingRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+printf '[]\\n'
+exit 0
+`);
+
+  const malformedRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: passingRumdl,
+    WIKI_RUMDL_CONFIG_PATH: join(folder, "broken.toml"),
+  });
+  expect(malformedRun.exitCode).toBe(3);
+  expect(malformedRun.envelope.result.outcome).toBe("refused");
+  expect(malformedRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LINTER_FAILED",
+  );
+  expect(malformedRun.envelope.message).toContain(
+    "Could not parse rumdl settings file",
+  );
+  expect(malformedRun.envelope.message).toContain("TOML");
+  expect(malformedRun.envelope.message).toContain("Repair:");
+  expect(malformedRun.envelope.result.repairAction).toContain(".rumdl.toml");
+
+  const unreadablePath = join(folder, "unreadable.toml");
+  chmodSync(unreadablePath, 0o000);
+  try {
+    const unreadableRun = runNotesCheck(["--wiki", folder], {
+      WIKI_RUMDL_PATH: passingRumdl,
+      WIKI_RUMDL_CONFIG_PATH: unreadablePath,
+    });
+    expect(unreadableRun.exitCode).toBe(3);
+    expect(unreadableRun.envelope.result.outcome).toBe("refused");
+    expect(unreadableRun.envelope.result.causeCode).toBe(
+      "DOMAIN_NOTES_LINTER_FAILED",
+    );
+    expect(unreadableRun.envelope.message).toContain(
+      "Could not read rumdl settings file",
+    );
+    expect(unreadableRun.envelope.message).toContain("EACCES");
+    expect(unreadableRun.envelope.message).toContain("Repair:");
+    expect(unreadableRun.envelope.result.repairAction).toContain(".rumdl.toml");
+  } finally {
+    chmodSync(unreadablePath, 0o644);
+  }
+});
+
+test("treats a missing optional settings file as no exclusions while reporting read and parse errors with their reason", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "wiki/inbox/draft.md": cleanTargetNote,
+    "broken.toml": "[global\nexclude = [\n",
+  });
+  const omitted = markdownTargets(folder);
+  expect(omitted).toMatchObject({ ok: true, filesChecked: 2 });
+
+  const missing = markdownTargets(folder, join(folder, "does-not-exist.toml"));
+  expect(missing).toMatchObject({ ok: true, filesChecked: 2 });
+
+  const malformed = markdownTargets(folder, join(folder, "broken.toml"));
+  expect(malformed).toMatchObject({ ok: false });
+  if (!malformed.ok) {
+    expect(malformed.reason).toContain("Could not parse rumdl settings file");
+    expect(malformed.reason).toContain("TOML");
+  }
 });

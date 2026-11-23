@@ -4,6 +4,7 @@ import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../notes/causes.ts";
 import {
   defaultNotesBudgetMilliseconds,
+  defaultNotesTimeoutMilliseconds,
   runNotesCheck,
 } from "../notes/check.ts";
 import { pinnedRumdlVersion } from "../notes/rules.ts";
@@ -14,22 +15,39 @@ const notesCheckIdentity = "wiki-personal.notes.check";
 const defaultRepoRoot = resolve(import.meta.dirname, "../..");
 
 let rumdlOverride: string | undefined;
+let configOverride: string | undefined;
 let budgetOverride = defaultNotesBudgetMilliseconds;
+let timeoutOverride = defaultNotesTimeoutMilliseconds;
+
+function parsePositiveMilliseconds(
+  value: string | undefined,
+  fallback: number,
+): number {
+  if (value === undefined) return fallback;
+  const parsed = Number.parseInt(value.trim(), 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
 export function useRumdlOverride(value: string | undefined): void {
   rumdlOverride = value;
 }
 
+export function useRumdlConfigOverride(value: string | undefined): void {
+  configOverride = value;
+}
+
 export function useNotesBudgetOverride(value: string | undefined): void {
-  if (value === undefined) {
-    budgetOverride = defaultNotesBudgetMilliseconds;
-    return;
-  }
-  const parsed = Number.parseInt(value.trim(), 10);
-  budgetOverride =
-    Number.isFinite(parsed) && parsed > 0
-      ? parsed
-      : defaultNotesBudgetMilliseconds;
+  budgetOverride = parsePositiveMilliseconds(
+    value,
+    defaultNotesBudgetMilliseconds,
+  );
+}
+
+export function useNotesTimeoutOverride(value: string | undefined): void {
+  timeoutOverride = parsePositiveMilliseconds(
+    value,
+    defaultNotesTimeoutMilliseconds,
+  );
 }
 
 const stationWords = {
@@ -104,7 +122,7 @@ const notesCheck = command({
       commandIdentity: notesCheckIdentity,
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
       trigger:
-        "rumdl exited with an unexpected status or produced unreadable JSON output.",
+        "rumdl timed out, exited with an unexpected status, produced unreadable JSON output, or .rumdl.toml could not be read or parsed.",
       repairAction:
         "Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run notes check again.",
       guidance: {
@@ -231,7 +249,9 @@ const notesCheck = command({
       repoRoot: defaultRepoRoot,
       wikiRoot: resolve(input["--wiki"]),
       rumdlOverride,
+      configOverride,
       budgetMilliseconds: budgetOverride,
+      timeoutMilliseconds: timeoutOverride,
       programs: context.programs,
       diagnostics: context.diagnostics,
       parsePath: programPath,

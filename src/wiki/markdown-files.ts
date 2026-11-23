@@ -99,43 +99,84 @@ function isExecutableFile(path: string): boolean {
   }
 }
 
-function excludeGlobsFromConfig(configPath: string | undefined): Bun.Glob[] {
-  if (configPath === undefined || !isFile(configPath)) return [];
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if (!Object.hasOwn(error, "code")) return undefined;
+  const code: unknown = Reflect.get(error, "code");
+  return typeof code === "string" ? code : undefined;
+}
+
+function errorReason(error: unknown): string {
+  if (error instanceof Error && error.message.trim() !== "") {
+    return error.message.trim();
+  }
+  return String(error);
+}
+
+type ExcludeGlobsResult =
+  | { readonly ok: true; readonly globs: readonly Bun.Glob[] }
+  | { readonly ok: false; readonly reason: string };
+
+function excludeGlobsFromConfig(
+  configPath: string | undefined,
+): ExcludeGlobsResult {
+  if (configPath === undefined) return { ok: true, globs: [] };
+  let raw: string;
   try {
-    const parsedConfig = fieldsOf(
-      Bun.TOML.parse(readFileSync(configPath, "utf8")),
-    );
+    raw = readFileSync(configPath, "utf8");
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return { ok: true, globs: [] };
+    return {
+      ok: false,
+      reason: `Could not read rumdl settings file at ${configPath}: ${errorReason(error)}`,
+    };
+  }
+  try {
+    const parsedConfig = fieldsOf(Bun.TOML.parse(raw));
     const globalSection = fieldsOf(parsedConfig?.["global"]);
-    return texts(globalSection?.["exclude"]).map(
-      (pattern) => new Bun.Glob(pattern),
-    );
-  } catch {
-    return [];
+    return {
+      ok: true,
+      globs: texts(globalSection?.["exclude"]).map(
+        (pattern) => new Bun.Glob(pattern),
+      ),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `Could not parse rumdl settings file at ${configPath}: ${errorReason(error)}`,
+    };
   }
 }
 
 export function markdownTargets(
   wikiRoot: string,
   configPath?: string,
-): {
-  readonly targets: readonly string[];
-  readonly filesChecked: number;
-} {
+):
+  | {
+      readonly ok: true;
+      readonly targets: readonly string[];
+      readonly filesChecked: number;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+    } {
+  const excluded = excludeGlobsFromConfig(configPath);
+  if (!excluded.ok) return excluded;
   const targets = [join(wikiRoot, "wiki")];
   const templatesFolder = join(wikiRoot, "templates");
   if (isDirectory(templatesFolder)) targets.push(templatesFolder);
-  const excludeGlobs = excludeGlobsFromConfig(configPath);
   const filesChecked = targets.reduce(
     (count, folder) =>
       count +
       filesUnder(folder).filter((filePath) => {
         if (!filePath.endsWith(".md")) return false;
         const rel = relative(wikiRoot, filePath).replaceAll("\\", "/");
-        return !excludeGlobs.some((glob) => glob.match(rel));
+        return !excluded.globs.some((glob) => glob.match(rel));
       }).length,
     0,
   );
-  return { targets, filesChecked };
+  return { ok: true, targets, filesChecked };
 }
 
 const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {

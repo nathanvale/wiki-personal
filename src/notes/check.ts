@@ -1,4 +1,4 @@
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import type {
   commonCauses,
   DiagnosticsCapability,
@@ -6,6 +6,7 @@ import type {
   ParsedPath,
   ProgramsCapability,
 } from "agent-cli-kernel";
+import { programDetails } from "agent-cli-kernel/addons/programs";
 import {
   isFile,
   isWikiRoot,
@@ -25,6 +26,7 @@ import {
 import type { RawRumdlFinding, SkippedExternalLink } from "./rules.ts";
 
 export const defaultNotesBudgetMilliseconds = 10_000;
+export const defaultNotesTimeoutMilliseconds = 30_000;
 
 export type NotesCheckOutcome =
   | {
@@ -57,13 +59,14 @@ export type NotesCheckContext = {
   readonly repoRoot: string;
   readonly wikiRoot: string;
   readonly rumdlOverride: string | undefined;
+  readonly configOverride?: string | undefined;
   readonly budgetMilliseconds: number;
+  readonly timeoutMilliseconds?: number;
   readonly programs: ProgramsCapability;
   readonly diagnostics: DiagnosticsCapability;
   readonly parsePath: (value: string) => ParsedPath;
 };
 
-const rumdlTimeoutMilliseconds = 30_000;
 const rumdlOutputLimitBytes = 8_000_000;
 const rumdlShutdownMilliseconds = 2_000;
 
@@ -81,25 +84,31 @@ async function verifyRumdlVersion(
     outputLimitBytes: 65_536,
     shutdownMilliseconds: rumdlShutdownMilliseconds,
   });
+  const timedOut = programDetails(versionRun)?.timedOut === true;
   const observed =
-    versionRun.exitCode === 0 && !versionRun.outputTruncated
+    !timedOut && versionRun.exitCode === 0 && !versionRun.outputTruncated
       ? parseRumdlVersion(versionRun.stdout)
       : null;
 
   if (observed === null) {
     request.diagnostics.record(
       "notes.check.version-failed",
-      { expectedVersion: pinnedRumdlVersion, exitCode: versionRun.exitCode },
+      {
+        expectedVersion: pinnedRumdlVersion,
+        exitCode: versionRun.exitCode,
+        timedOut,
+      },
       "error",
     );
-    const detail =
-      versionRun.stderr.trim() || versionRun.stdout.trim() || "no output";
+    const detail = timedOut
+      ? "timed out"
+      : versionRun.stderr.trim() || versionRun.stdout.trim() || "no output";
     return {
       ok: false,
       outcome: {
         kind: "refused",
         causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-        message: `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}.`,
+        message: `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}. Repair: Inspect the rumdl installation and run bun install --frozen-lockfile, then run notes check again.`,
       },
     };
   }
@@ -122,6 +131,27 @@ async function verifyRumdlVersion(
   return { ok: true, version: observed };
 }
 
+function unexpectedRunDetail(
+  stderr: string,
+  stdout: string,
+  exitCode: number | null,
+  parsedFindings: readonly RawRumdlFinding[] | null,
+): string {
+  const trimmedStderr = stderr.trim();
+  if (trimmedStderr !== "") return trimmedStderr;
+  if (
+    exitCode === 1 &&
+    parsedFindings !== null &&
+    parsedFindings.length === 0
+  ) {
+    return "exited 1 with no JSON findings";
+  }
+  if (exitCode === 0 && parsedFindings !== null && parsedFindings.length > 0) {
+    return "exited 0 despite reporting JSON findings";
+  }
+  return stdout.trim() || `exit ${String(exitCode)}`;
+}
+
 async function executeRumdlCheck(
   request: NotesCheckContext,
   executable: ParsedPath,
@@ -137,6 +167,8 @@ async function executeRumdlCheck(
     }
   | { readonly ok: false; readonly outcome: NotesCheckOutcome }
 > {
+  const timeoutMilliseconds =
+    request.timeoutMilliseconds ?? defaultNotesTimeoutMilliseconds;
   const started = performance.now();
   const checkRun = await request.programs.inspect({
     executable,
@@ -149,15 +181,18 @@ async function executeRumdlCheck(
       "json",
       ...targets,
     ],
-    timeoutMilliseconds: rumdlTimeoutMilliseconds,
+    timeoutMilliseconds,
     outputLimitBytes: rumdlOutputLimitBytes,
     shutdownMilliseconds: rumdlShutdownMilliseconds,
   });
   const durationMilliseconds = Math.round(performance.now() - started);
-  const parsedFindings = checkRun.outputTruncated
-    ? null
-    : parseRumdlFindings(checkRun.stdout);
+  const timedOut = programDetails(checkRun)?.timedOut === true;
+  const parsedFindings =
+    checkRun.outputTruncated || timedOut
+      ? null
+      : parseRumdlFindings(checkRun.stdout);
   const validRun =
+    !timedOut &&
     parsedFindings !== null &&
     ((checkRun.exitCode === 0 && parsedFindings.length === 0) ||
       (checkRun.exitCode === 1 && parsedFindings.length > 0));
@@ -175,20 +210,26 @@ async function executeRumdlCheck(
       filesChecked,
       exitCode: checkRun.exitCode,
       outputTruncated: checkRun.outputTruncated,
+      timedOut,
     },
     "error",
   );
-  const detail =
-    checkRun.stderr.trim() ||
-    (checkRun.exitCode === 1 &&
-    parsedFindings !== null &&
-    parsedFindings.length === 0
-      ? "exited 1 with no JSON findings"
-      : checkRun.exitCode === 0 &&
-          parsedFindings !== null &&
-          parsedFindings.length > 0
-        ? "exited 0 despite reporting JSON findings"
-        : checkRun.stdout.trim() || `exit ${String(checkRun.exitCode)}`);
+  if (timedOut) {
+    return {
+      ok: false,
+      outcome: {
+        kind: "refused",
+        causeCode: "DOMAIN_NOTES_LINTER_FAILED",
+        message: `rumdl check timed out after ${String(timeoutMilliseconds)} ms (exit ${String(checkRun.exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run notes check again.`,
+      },
+    };
+  }
+  const detail = unexpectedRunDetail(
+    checkRun.stderr,
+    checkRun.stdout,
+    checkRun.exitCode,
+    parsedFindings,
+  );
   return {
     ok: false,
     outcome: {
@@ -300,7 +341,10 @@ export async function runNotesCheck(
         "That path is not a wiki root: it has no wiki/ folder inside it.",
     };
   }
-  const configPath = join(request.repoRoot, ".rumdl.toml");
+  const configPath =
+    request.configOverride !== undefined && request.configOverride.trim() !== ""
+      ? resolve(request.configOverride)
+      : join(request.repoRoot, ".rumdl.toml");
   if (!isFile(configPath)) {
     return {
       kind: "refused",
@@ -333,10 +377,23 @@ export async function runNotesCheck(
   const versionCheck = await verifyRumdlVersion(request, executable);
   if (!versionCheck.ok) return versionCheck.outcome;
 
-  const { targets, filesChecked } = markdownTargets(
-    request.wikiRoot,
-    configPath,
-  );
+  const targetResult = markdownTargets(request.wikiRoot, configPath);
+  if (!targetResult.ok) {
+    request.diagnostics.record(
+      "notes.check.config-failed",
+      {
+        configPath,
+        reason: targetResult.reason,
+      },
+      "error",
+    );
+    return {
+      kind: "refused",
+      causeCode: "DOMAIN_NOTES_LINTER_FAILED",
+      message: `${targetResult.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
+    };
+  }
+  const { targets, filesChecked } = targetResult;
   const executed = await executeRumdlCheck(
     request,
     executable,
