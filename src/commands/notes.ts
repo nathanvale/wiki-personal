@@ -131,13 +131,13 @@ const notesCheck = command({
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       trigger:
-        "The wiki root, the rumdl settings file or a notes check environment override cannot be used as given.",
+        "The wiki root, a symlink under wiki/ or templates/, the rumdl settings file or a notes check environment override cannot be used as given.",
       repairAction:
-        "Check that the --wiki path contains a wiki/ folder and no symlinked templates/ folder, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+        "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Correct the wiki root path, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again.",
+          text: "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:precondition`,
@@ -192,11 +192,11 @@ const notesCheck = command({
       causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
       trigger: `rumdl check took longer than the ${String(defaultNotesBudgetMilliseconds)} ms duration budget.`,
       repairAction:
-        "Inspect the diagnostics log for slow files or oversized generated assets under wiki/ or templates/, exclude non-wiki outputs via .gitignore, and run notes check again.",
+        "Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Inspect the diagnostics log for the cause of the slowdown, remove or ignore oversized non-wiki files, and run notes check again.",
+          text: "Inspect the diagnostics log for the cause of the slowdown, remove oversized non-wiki files or move them out of wiki/ and templates/, and run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:budget-exceeded`,

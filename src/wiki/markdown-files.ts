@@ -8,7 +8,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { extname, join, relative, resolve } from "node:path";
 import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
 
 export type FamilyTemplateFile = {
@@ -94,10 +94,6 @@ export function isFile(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-function isDirectory(path: string): boolean {
-  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
-}
-
 export function hasLinkedTemplatesFolder(wikiRoot: string): boolean {
   return (
     lstatSync(join(wikiRoot, "templates"), {
@@ -117,6 +113,29 @@ function isExecutableFile(path: string): boolean {
   }
 }
 
+const rumdlFolderScanExtensions: ReadonlySet<string> = new Set([
+  ".md",
+  ".markdown",
+  ".mdx",
+  ".mkd",
+  ".mkdn",
+  ".mdown",
+  ".mdwn",
+  ".qmd",
+  ".rmd",
+]);
+
+const ownedFolders = ["wiki", "templates"] as const;
+
+export type OwnedFiles =
+  | { readonly kind: "listed"; readonly files: readonly string[] }
+  | { readonly kind: "unreadable-settings"; readonly reason: string }
+  | { readonly kind: "linked"; readonly linkedPath: string };
+
+type ExcludeGlobsResult =
+  | { readonly ok: true; readonly globs: readonly Bun.Glob[] }
+  | { readonly ok: false; readonly reason: string };
+
 function errorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   if (!Object.hasOwn(error, "code")) return undefined;
@@ -130,10 +149,6 @@ function errorReason(error: unknown): string {
   }
   return String(error);
 }
-
-type ExcludeGlobsResult =
-  | { readonly ok: true; readonly globs: readonly Bun.Glob[] }
-  | { readonly ok: false; readonly reason: string };
 
 function excludeGlobsFromConfig(
   configPath: string | undefined,
@@ -166,38 +181,67 @@ function excludeGlobsFromConfig(
   }
 }
 
-export function markdownTargets(
+function isRumdlMarkdownName(name: string): boolean {
+  return rumdlFolderScanExtensions.has(extname(name).toLowerCase());
+}
+
+type Walk = {
+  readonly wikiRoot: string;
+  readonly isExcluded: (wikiRelativePath: string) => boolean;
+  readonly files: string[];
+};
+
+function walkFolder(walk: Walk, folder: string): string | null {
+  const entries = readdirSync(folder, { withFileTypes: true }).sort(
+    (left, right) =>
+      left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    const path = join(folder, entry.name);
+    const wikiRelativePath = relative(walk.wikiRoot, path).replaceAll(
+      "\\",
+      "/",
+    );
+    if (entry.isSymbolicLink()) return wikiRelativePath;
+    if (entry.isDirectory()) {
+      const linked = walkFolder(walk, path);
+      if (linked !== null) return linked;
+    } else if (
+      entry.isFile() &&
+      isRumdlMarkdownName(entry.name) &&
+      !walk.isExcluded(wikiRelativePath)
+    ) {
+      walk.files.push(path);
+    }
+  }
+  return null;
+}
+
+function isRealFolder(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+export function ownedMarkdownFiles(
   wikiRoot: string,
   configPath?: string,
-):
-  | {
-      readonly ok: true;
-      readonly targets: readonly string[];
-      readonly filesChecked: number;
-      readonly isExcluded: (wikiRelativePath: string) => boolean;
-    }
-  | {
-      readonly ok: false;
-      readonly reason: string;
-    } {
+): OwnedFiles {
   const excluded = excludeGlobsFromConfig(configPath);
-  if (!excluded.ok) return excluded;
-  const isExcluded = (wikiRelativePath: string): boolean =>
-    excluded.globs.some((glob) => glob.match(wikiRelativePath));
-  const targets = [join(wikiRoot, "wiki")];
-  const templatesFolder = join(wikiRoot, "templates");
-  if (isDirectory(templatesFolder)) targets.push(templatesFolder);
-  const filesChecked = targets.reduce(
-    (count, folder) =>
-      count +
-      filesUnder(folder).filter(
-        (filePath) =>
-          filePath.endsWith(".md") &&
-          !isExcluded(relative(wikiRoot, filePath).replaceAll("\\", "/")),
-      ).length,
-    0,
-  );
-  return { ok: true, targets, filesChecked, isExcluded };
+  if (!excluded.ok) {
+    return { kind: "unreadable-settings", reason: excluded.reason };
+  }
+  const walk: Walk = {
+    wikiRoot,
+    isExcluded: (wikiRelativePath) =>
+      excluded.globs.some((glob) => glob.match(wikiRelativePath)),
+    files: [],
+  };
+  for (const folder of ownedFolders) {
+    const path = join(wikiRoot, folder);
+    if (!isRealFolder(path)) continue;
+    const linked = walkFolder(walk, path);
+    if (linked !== null) return { kind: "linked", linkedPath: linked };
+  }
+  return { kind: "listed", files: walk.files };
 }
 
 const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {
