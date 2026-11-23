@@ -168,3 +168,91 @@ test("F3: filing plan lists bodies of unmapped sections and subsections in unmap
     },
   ]);
 });
+
+test("F4: filing plan reports unmapped front matter properties, dropped tags and unborrowed updated dates", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour."',
+      "person_id: person_morgan",
+      "relationship_type: neighbour",
+      "last_verified: 2026-03-26",
+      "tags: [home, misc]",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "Morgan is an invented neighbour.",
+      "",
+    ].join("\n"),
+    "wiki/inbox/borrowed.md": [
+      "---",
+      'title: "Taylor"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented colleague."',
+      "person_id: person_taylor",
+      "relationship_type: colleague",
+      "sources:",
+      "  - qmd://vault/context/people/taylor.md",
+      "---",
+      "",
+      "# Taylor",
+      "",
+      "## Relationship Profile",
+      "",
+      "Taylor is an invented colleague.",
+      "",
+      "## Nathan told us",
+      "",
+      "- Works on the coastal survey.",
+      "",
+    ].join("\n"),
+  });
+
+  const noClaims = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+  expect(noClaims.exitCode).toBe(0);
+  expect(noClaims.envelope.result.data["unmappedProperties"]).toEqual([
+    { key: "relationship_type", value: "neighbour" },
+    { key: "last_verified", value: "2026-03-26" },
+    { key: "tags", value: "misc" },
+    { key: "updated", value: "2026-08-06" },
+  ]);
+
+  const withClaim = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/borrowed.md",
+    "--family",
+    "person",
+    "--title",
+    "Taylor Brooks",
+  );
+  expect(withClaim.exitCode).toBe(0);
+  expect(withClaim.envelope.result.data["unmappedProperties"]).toEqual([
+    { key: "relationship_type", value: "colleague" },
+  ]);
+});

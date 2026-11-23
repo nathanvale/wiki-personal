@@ -17,11 +17,13 @@ import {
   collectAliases,
   collectContactHandles,
   collectTags,
+  collectUnmappedProperties,
   dateValue,
   playgroundSourceLink,
   rebasedLinks,
   slugOf,
 } from "./front-matter.ts";
+import type { UnmappedProperty } from "./front-matter.ts";
 
 export type BorrowedDate = {
   readonly section: string;
@@ -43,6 +45,7 @@ export type FilingPlan = {
   readonly record: string;
   readonly unmappedHeadings: readonly string[];
   readonly unmappedText: readonly UnmappedText[];
+  readonly unmappedProperties: readonly UnmappedProperty[];
   readonly droppedHandles: readonly string[];
   readonly borrowedDates: readonly BorrowedDate[];
   readonly findings: readonly Finding[];
@@ -354,16 +357,24 @@ export function planPlaygroundFiling(
       "evidence",
       mapProvenance(state.provenanceParts, input.today, playgroundLink),
     );
+  const sourceTags = texts(properties["tags"]);
+  const keptTags = collectTags(sourceTags, table);
   const frontMatter = buildFrontMatter({
     title,
     status: nonBlank(properties["status"]) ?? "active",
     today: input.today,
-    tags: collectTags(texts(properties["tags"]), table),
+    tags: keptTags,
     recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
     family: input.family,
     aliases,
     contactSources,
     summary,
+  });
+  const unmappedProperties = collectUnmappedProperties({
+    properties,
+    sourceTags,
+    keptTags,
+    updatedBorrowed: state.borrowedDates.length > 0,
   });
   const sectionBlocks = renderSectionBlocks(input.family, state.mapped);
   const record = `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
@@ -376,6 +387,7 @@ export function planPlaygroundFiling(
     record,
     unmappedHeadings: state.unmappedHeadings,
     unmappedText,
+    unmappedProperties,
     droppedHandles,
     borrowedDates: state.borrowedDates,
     findings: checkRecord(parseNote(targetPath, record), table),

@@ -4,6 +4,59 @@ import { isoDate } from "../wiki/ledgers.ts";
 import { normalized, texts } from "../wiki/markdown-files.ts";
 import { fieldsOf, nonBlank } from "../wiki/values.ts";
 
+export type UnmappedProperty = {
+  readonly key: string;
+  readonly value: string;
+};
+
+const mappedFrontMatterKeys = new Set([
+  "title",
+  "type",
+  "status",
+  "summary",
+  "person_id",
+  "record_id",
+  "aliases",
+  "contact_sources",
+  "source_handles",
+  "sources",
+  "tags",
+  "updated",
+  "slug",
+]);
+
+function propertyText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return value.trim() === "" ? null : value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
+  return JSON.stringify(value);
+}
+
+export function collectUnmappedProperties(options: {
+  readonly properties: Record<string, unknown>;
+  readonly sourceTags: readonly string[];
+  readonly keptTags: readonly string[];
+  readonly updatedBorrowed: boolean;
+}): UnmappedProperty[] {
+  const result: UnmappedProperty[] = [];
+  for (const [key, raw] of Object.entries(options.properties)) {
+    if (mappedFrontMatterKeys.has(key)) continue;
+    const text = propertyText(raw);
+    if (text !== null) result.push({ key, value: text });
+  }
+  const kept = new Set(options.keptTags);
+  for (const tag of uniqueStrings(options.sourceTags)) {
+    if (!kept.has(tag)) result.push({ key: "tags", value: tag });
+  }
+  if (!options.updatedBorrowed) {
+    const updated = propertyText(options.properties["updated"]);
+    if (updated !== null) result.push({ key: "updated", value: updated });
+  }
+  return result;
+}
+
 export function dateValue(value: unknown): string | null {
   if (value instanceof Date) return isoDate(value.toISOString().slice(0, 10));
   return isoDate(nonBlank(value));
