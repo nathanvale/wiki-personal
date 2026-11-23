@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { commands } from "../src/commands.ts";
 import { cleanTargetNote } from "./support/notes-check.ts";
@@ -8,6 +8,7 @@ import {
   addedFamilyRules,
   approved,
   fingerprint,
+  root,
   wikiFixture,
   wikiIn,
   writeFiles,
@@ -147,6 +148,12 @@ let folder = "";
 beforeAll(() => {
   tree = applicationTree();
   folder = madeUpWiki(tree);
+});
+
+test("the disposable copy of the application sits outside the repository, holds its routed source and leaves out its wiki notes", () => {
+  expect(tree).not.toBe(root);
+  expect(existsSync(join(tree, "src/cli.ts"))).toBe(true);
+  expect(existsSync(join(tree, "wiki"))).toBe(false);
 });
 
 test.each(routes)(
