@@ -52,7 +52,7 @@ type SectionMappingState = {
   readonly mapped: Map<string, string>;
   readonly unmappedHeadings: string[];
   readonly borrowedDates: BorrowedDate[];
-  provenanceBody: string | null;
+  readonly provenanceParts: string[];
 };
 
 function stringList(value: unknown): string[] {
@@ -274,13 +274,15 @@ function mapNathanToldUs(
 }
 
 function mapProvenance(
-  provenanceBody: string | null,
+  provenanceParts: readonly string[],
   today: string,
   playgroundLink: string,
 ): string {
   const filingLine = `- Filed on ${today} from the [playground note](${playgroundLink}).`;
-  if (provenanceBody === null || provenanceBody === "") return filingLine;
-  return `${provenanceBody}\n\n${filingLine}`;
+  const retained = provenanceParts.filter((part) => part !== "");
+  return retained.length === 0
+    ? filingLine
+    : `${retained.join("\n\n")}\n\n${filingLine}`;
 }
 
 function formatRecordId(recordId: string | null): string {
@@ -326,12 +328,14 @@ function buildFrontMatter(options: {
   return lines.join("\n");
 }
 
-function setIfPresent(
+function appendIfPresent(
   mapped: Map<string, string>,
   key: string,
   value: string | null,
 ): void {
-  if (value !== null && value !== "") mapped.set(key, value);
+  if (value === null || value === "") return;
+  const existing = mapped.get(key);
+  mapped.set(key, existing === undefined ? value : `${existing}\n\n${value}`);
 }
 
 type SectionMapper = (
@@ -341,12 +345,12 @@ type SectionMapper = (
 
 const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   provenance: (section, state) => {
-    state.provenanceBody = section.body;
+    if (section.body !== "") state.provenanceParts.push(section.body);
     return true;
   },
   "relationship profile": (section, state) => {
     if (!state.familyHeadingKeys.has("context")) return false;
-    setIfPresent(
+    appendIfPresent(
       state.mapped,
       "context",
       mapRelationshipProfile(section.body, state.unmappedHeadings),
@@ -355,13 +359,13 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   },
   context: (section, state) => {
     if (!state.familyHeadingKeys.has("context")) return false;
-    setIfPresent(state.mapped, "context", section.body);
+    appendIfPresent(state.mapped, "context", section.body);
     return true;
   },
   "nathan told us": (section, state) => {
     if (!state.familyHeadingKeys.has("current relationship context"))
       return false;
-    setIfPresent(
+    appendIfPresent(
       state.mapped,
       "current relationship context",
       mapNathanToldUs(
@@ -375,7 +379,7 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   },
   "open questions": (section, state) => {
     if (!state.familyHeadingKeys.has("open questions")) return false;
-    setIfPresent(state.mapped, "open questions", section.body);
+    appendIfPresent(state.mapped, "open questions", section.body);
     return true;
   },
 };
@@ -430,15 +434,16 @@ export function planPlaygroundFiling(
     mapped: new Map<string, string>(),
     unmappedHeadings: [],
     borrowedDates: [],
-    provenanceBody: null,
+    provenanceParts: [],
   };
   const split = splitMarkdownSections(body, 2);
   for (const section of split.sections) mapSourceSection(section, state);
   const unmappedText = unmappedPreamble(split.preamble);
   if (state.familyHeadingKeys.has("evidence"))
-    state.mapped.set(
+    appendIfPresent(
+      state.mapped,
       "evidence",
-      mapProvenance(state.provenanceBody, input.today, playgroundLink),
+      mapProvenance(state.provenanceParts, input.today, playgroundLink),
     );
   const frontMatter = buildFrontMatter({
     title,

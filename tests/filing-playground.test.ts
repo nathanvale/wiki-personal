@@ -171,3 +171,75 @@ test("filing plan preserves bullet continuation lines and free prose verbatim an
   ]);
   expect(data["findings"]).toEqual([]);
 });
+
+test("filing plan appends mapped sections in source order instead of overwriting earlier content", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour next door."',
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "### Relationship",
+      "",
+      "First paragraph from Relationship Profile.",
+      "",
+      "## Context",
+      "",
+      "Second paragraph from Context.",
+      "",
+      "## Provenance",
+      "",
+      "First provenance note.",
+      "",
+      "## Provenance",
+      "",
+      "Second provenance note.",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  );
+
+  expect(exitCode).toBe(0);
+  const recordText = String(envelope.result.data["record"]);
+  expect(recordText).toContain(
+    [
+      "## Context",
+      "",
+      "First paragraph from Relationship Profile.",
+      "",
+      "Second paragraph from Context.",
+    ].join("\n"),
+  );
+  expect(recordText).toContain(
+    [
+      "## Evidence",
+      "",
+      "First provenance note.",
+      "",
+      "Second provenance note.",
+    ].join("\n"),
+  );
+});
