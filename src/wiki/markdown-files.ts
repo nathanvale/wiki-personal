@@ -5,6 +5,7 @@ import {
   lstatSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   statSync,
 } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -70,6 +71,15 @@ function asWritten(block: string, key: string): string | null {
 
 export function normalized(name: string): string {
   return name.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+export function canonicalWikiRoot(path: string): string {
+  const absolute = resolve(path);
+  try {
+    return realpathSync.native(absolute);
+  } catch {
+    return absolute;
+  }
 }
 
 export function isWikiRoot(wikiRoot: string): boolean {
@@ -202,7 +212,7 @@ export function resolvePinnedRumdl(
   repoRoot: string,
   overridePath: string | undefined,
 ): string | null {
-  if (overridePath !== undefined && overridePath.trim() !== "") {
+  if (overridePath !== undefined) {
     const resolved = resolve(overridePath);
     return isExecutableFile(resolved) ? resolved : null;
   }

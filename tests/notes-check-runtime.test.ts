@@ -460,3 +460,36 @@ test("treats a missing optional settings file as no exclusions while reporting r
     expect(malformed.reason).toContain("TOML");
   }
 });
+
+test("refuses rumdl output over the output limit as DOMAIN_NOTES_LINTER_FAILED with a short message that says the output was cut", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const floodingRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+head -c 9000000 /dev/zero | tr '\\0' 'x'
+exit 1
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: floodingRumdl,
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message.length).toBeLessThan(2_000);
+  expect(envelope.message).toContain(
+    "rumdl check output exceeded the 8000000-byte limit and was cut",
+  );
+  expect(envelope.message).toContain("Repair:");
+
+  const events = readDiagnosticsEvents(envelope);
+  const failed = events.find(
+    (entry) => entry["event"] === "notes.check.failed",
+  );
+  expect(failed?.["facts"]).toMatchObject({
+    exitCode: 1,
+    outputTruncated: true,
+  });
+});

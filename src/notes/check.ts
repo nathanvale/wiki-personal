@@ -69,6 +69,13 @@ export type NotesCheckContext = {
 
 const rumdlOutputLimitBytes = 8_000_000;
 const rumdlShutdownMilliseconds = 2_000;
+const messageDetailCharacters = 1_000;
+
+function boundedDetail(text: string): string {
+  if (text.length <= messageDetailCharacters) return text;
+  const cut = text.length - messageDetailCharacters;
+  return `${text.slice(0, messageDetailCharacters)}... [${String(cut)} more characters cut; the diagnostics log holds the run facts]`;
+}
 
 async function verifyRumdlVersion(
   request: NotesCheckContext,
@@ -224,11 +231,26 @@ async function executeRumdlCheck(
       },
     };
   }
-  const detail = unexpectedRunDetail(
-    checkRun.stderr,
-    checkRun.stdout,
-    checkRun.exitCode,
-    parsedFindings,
+  if (checkRun.outputTruncated) {
+    const start = boundedDetail(
+      checkRun.stderr.trim() || checkRun.stdout.trim(),
+    );
+    return {
+      ok: false,
+      outcome: {
+        kind: "refused",
+        causeCode: "DOMAIN_NOTES_LINTER_FAILED",
+        message: `rumdl check output exceeded the ${String(rumdlOutputLimitBytes)}-byte limit and was cut, so its findings could not be read (exit ${String(checkRun.exitCode)}). Start of the output: ${start}. Repair: Run rumdl check on the wiki/ and templates/ folders directly to see the full output, fix the notes that produce the most findings, then run notes check again.`,
+      },
+    };
+  }
+  const detail = boundedDetail(
+    unexpectedRunDetail(
+      checkRun.stderr,
+      checkRun.stdout,
+      checkRun.exitCode,
+      parsedFindings,
+    ),
   );
   return {
     ok: false,
@@ -342,9 +364,9 @@ export async function runNotesCheck(
     };
   }
   const configPath =
-    request.configOverride !== undefined && request.configOverride.trim() !== ""
-      ? resolve(request.configOverride)
-      : join(request.repoRoot, ".rumdl.toml");
+    request.configOverride === undefined
+      ? join(request.repoRoot, ".rumdl.toml")
+      : resolve(request.configOverride);
   if (!isFile(configPath)) {
     return {
       kind: "refused",
