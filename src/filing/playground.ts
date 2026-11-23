@@ -1,16 +1,27 @@
+import { posix } from "node:path";
 import type { Family, FamilyTable } from "../families/family-table.ts";
 import { checkRecord } from "../records/check-record.ts";
 import type { Finding } from "../records/check-record.ts";
 import { isoDate } from "../wiki/ledgers.ts";
 import {
   asWritten,
-  normalized,
   parseHeader,
   parseNote,
   splitMarkdownSections,
+  texts,
 } from "../wiki/markdown-files.ts";
 import type { MarkdownSection } from "../wiki/markdown-files.ts";
-import { fieldsOf, nonBlank } from "../wiki/values.ts";
+import { nonBlank } from "../wiki/values.ts";
+import {
+  buildFrontMatter,
+  collectAliases,
+  collectContactHandles,
+  collectTags,
+  dateValue,
+  playgroundSourceLink,
+  rebasedLinks,
+  slugOf,
+} from "./front-matter.ts";
 
 export type BorrowedDate = {
   readonly section: string;
@@ -49,115 +60,13 @@ type SectionMappingState = {
   readonly familyHeadingKeys: ReadonlySet<string>;
   readonly sourceUpdated: string | null;
   readonly playgroundLink: string;
+  readonly sourceFolder: string;
+  readonly recordFolder: string;
   readonly mapped: Map<string, string>;
   readonly unmappedHeadings: string[];
   readonly borrowedDates: BorrowedDate[];
   readonly provenanceParts: string[];
 };
-
-function stringList(value: unknown): string[] {
-  const items: unknown[] = Array.isArray(value) ? value : [value];
-  return items.map(nonBlank).filter((item): item is string => item !== null);
-}
-
-function dateValue(value: unknown): string | null {
-  if (value instanceof Date) return isoDate(value.toISOString().slice(0, 10));
-  return isoDate(nonBlank(value));
-}
-
-function slugOf(text: string, fallbackPath: string): string {
-  const slug = text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (slug !== "") return slug;
-  const base = fallbackPath.split("/").at(-1) ?? "record";
-  return base.replace(/\.md$/i, "");
-}
-
-function playgroundSourceLink(
-  sourcePath: string,
-  family: Family,
-  sources: readonly string[],
-): string {
-  const qmd = sources.find((item) => item.startsWith("qmd://vault/context/"));
-  if (qmd !== undefined) {
-    const relative = qmd.slice("qmd://vault/context/".length);
-    return `../../../my-second-brain-playground/${relative}`;
-  }
-  const folder = family.folder.replace(/^wiki\//, "");
-  const file = sourcePath.split("/").at(-1) ?? "note.md";
-  return `../../../my-second-brain-playground/${folder}${file}`;
-}
-
-function uniqueStrings(items: readonly string[]): string[] {
-  return [...new Set(items)];
-}
-
-function googleContactSources(value: unknown): string[] {
-  return stringList(value).map((item) =>
-    item.includes(":") ? item : `google:${item}`,
-  );
-}
-
-function collectContactHandles(properties: Record<string, unknown>): {
-  readonly contactSources: string[];
-  readonly droppedHandles: string[];
-} {
-  const existing = stringList(properties["contact_sources"]);
-  const handles = fieldsOf(properties["source_handles"]);
-  if (handles === null)
-    return { contactSources: uniqueStrings(existing), droppedHandles: [] };
-  const entries = Object.entries(handles).map(([key, value]) => ({
-    key: key.toLowerCase(),
-    value,
-  }));
-  const google = entries
-    .filter((entry) => entry.key === "google_contacts")
-    .flatMap((entry) => googleContactSources(entry.value));
-  const dropped = entries
-    .filter(
-      (entry) =>
-        entry.key !== "google_contacts" && stringList(entry.value).length > 0,
-    )
-    .map((entry) => entry.key);
-  return {
-    contactSources: uniqueStrings([...existing, ...google]),
-    droppedHandles: uniqueStrings(dropped),
-  };
-}
-
-function collectAliases(
-  sourceTitle: string | null,
-  finalTitle: string,
-  sourceAliases: readonly string[],
-): string[] {
-  const seen = new Set<string>([normalized(finalTitle)]);
-  const aliases: string[] = [];
-  const candidates = [
-    ...(sourceTitle === null ? [] : [sourceTitle]),
-    ...sourceAliases,
-  ];
-  for (const name of candidates) {
-    const key = normalized(name);
-    if (key === "" || seen.has(key)) continue;
-    seen.add(key);
-    aliases.push(name);
-  }
-  return aliases;
-}
-
-function collectTags(
-  sourceTags: readonly string[],
-  table: FamilyTable,
-): string[] {
-  const approved = uniqueStrings(
-    sourceTags.filter((tag) => table.discoveryTags.includes(tag)),
-  ).slice(0, table.discoveryTagLimit);
-  return [table.baseTag, ...approved];
-}
 
 type ClaimBlock = {
   readonly kind: "bullet" | "prose";
@@ -285,49 +194,6 @@ function mapProvenance(
     : `${retained.join("\n\n")}\n\n${filingLine}`;
 }
 
-function formatRecordId(recordId: string | null): string {
-  if (recordId === null) return 'record_id: ""';
-  return /^[A-Za-z0-9_.-]+$/.test(recordId)
-    ? `record_id: ${recordId}`
-    : `record_id: ${JSON.stringify(recordId)}`;
-}
-
-function buildFrontMatter(options: {
-  readonly title: string;
-  readonly status: string;
-  readonly today: string;
-  readonly tags: readonly string[];
-  readonly recordId: string | null;
-  readonly family: Family;
-  readonly aliases: readonly string[];
-  readonly contactSources: readonly string[];
-  readonly summary: string | null;
-}): string {
-  const lines = [
-    "---",
-    "type: entity",
-    `title: ${JSON.stringify(options.title)}`,
-    `status: ${options.status}`,
-    `created: "${options.today}"`,
-    `updated: "${options.today}"`,
-    `tags: [${options.tags.join(", ")}]`,
-    formatRecordId(options.recordId),
-    `family: ${options.family.family}`,
-  ];
-  if (options.family.extraProperties.includes("aliases: []"))
-    lines.push(
-      `aliases: [${options.aliases.map((item) => JSON.stringify(item)).join(", ")}]`,
-    );
-  if (options.family.extraProperties.includes("contact_sources: []"))
-    lines.push(
-      `contact_sources: [${options.contactSources.map((item) => JSON.stringify(item)).join(", ")}]`,
-    );
-  if (options.summary !== null)
-    lines.push(`summary: ${JSON.stringify(options.summary)}`);
-  lines.push("---");
-  return lines.join("\n");
-}
-
 function appendIfPresent(
   mapped: Map<string, string>,
   key: string,
@@ -345,21 +211,31 @@ type SectionMapper = (
 
 const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   provenance: (section, state) => {
-    if (section.body !== "") state.provenanceParts.push(section.body);
+    if (section.body !== "")
+      state.provenanceParts.push(
+        rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+      );
     return true;
   },
   "relationship profile": (section, state) => {
     if (!state.familyHeadingKeys.has("context")) return false;
+    const mapped = mapRelationshipProfile(section.body, state.unmappedHeadings);
     appendIfPresent(
       state.mapped,
       "context",
-      mapRelationshipProfile(section.body, state.unmappedHeadings),
+      mapped === null
+        ? null
+        : rebasedLinks(mapped, state.sourceFolder, state.recordFolder),
     );
     return true;
   },
   context: (section, state) => {
     if (!state.familyHeadingKeys.has("context")) return false;
-    appendIfPresent(state.mapped, "context", section.body);
+    appendIfPresent(
+      state.mapped,
+      "context",
+      rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+    );
     return true;
   },
   "nathan told us": (section, state) => {
@@ -369,7 +245,7 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
       state.mapped,
       "current relationship context",
       mapNathanToldUs(
-        section.body,
+        rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
         state.sourceUpdated,
         state.playgroundLink,
         state.borrowedDates,
@@ -379,7 +255,11 @@ const sectionMappers: Readonly<Record<string, SectionMapper>> = {
   },
   "open questions": (section, state) => {
     if (!state.familyHeadingKeys.has("open questions")) return false;
-    appendIfPresent(state.mapped, "open questions", section.body);
+    appendIfPresent(
+      state.mapped,
+      "open questions",
+      rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+    );
     return true;
   },
 };
@@ -416,14 +296,14 @@ export function planPlaygroundFiling(
   const aliases = collectAliases(
     sourceTitle,
     title,
-    stringList(properties["aliases"]),
+    texts(properties["aliases"]),
   );
   const { contactSources, droppedHandles } = collectContactHandles(properties);
   const summary = nonBlank(properties["summary"]);
   const playgroundLink = playgroundSourceLink(
     input.sourcePath,
     input.family,
-    stringList(properties["sources"]),
+    texts(properties["sources"]),
   );
   const state: SectionMappingState = {
     familyHeadingKeys: new Set(
@@ -431,6 +311,11 @@ export function planPlaygroundFiling(
     ),
     sourceUpdated: dateValue(properties["updated"]),
     playgroundLink,
+    sourceFolder: posix.join(
+      input.family.folder,
+      posix.dirname(playgroundLink),
+    ),
+    recordFolder: input.family.folder,
     mapped: new Map<string, string>(),
     unmappedHeadings: [],
     borrowedDates: [],
@@ -449,7 +334,7 @@ export function planPlaygroundFiling(
     title,
     status: nonBlank(properties["status"]) ?? "active",
     today: input.today,
-    tags: collectTags(stringList(properties["tags"]), table),
+    tags: collectTags(texts(properties["tags"]), table),
     recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
     family: input.family,
     aliases,

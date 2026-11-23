@@ -120,7 +120,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
     "",
     "## Evidence",
     "",
-    "Promoted into the canonical playground on 2026-09-30 from the [historical person note](../../my-second-brain-vault-spike/people/robin.md) for the People dashboard. The original source remains intact. This move does not reverify the source claims.",
+    "Promoted into the canonical playground on 2026-09-30 from the [historical person note](../../../my-second-brain-vault-spike/people/robin.md) for the People dashboard. The original source remains intact. This move does not reverify the source claims.",
     "",
     `- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/robin.md).`,
     "",

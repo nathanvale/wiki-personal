@@ -106,8 +106,12 @@ test("filing plan keeps source Provenance wording word for word under Evidence a
 
   expect(exitCode).toBe(0);
   const recordText = String(envelope.result.data["record"]);
+  const expectedProvenance = provenanceText.replace(
+    "](../../my-second-brain-vault-spike/",
+    "](../../../my-second-brain-vault-spike/",
+  );
   expect(recordText).toContain(
-    `## Evidence\n\n${provenanceText}\n\n- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/morgan.md).`,
+    `## Evidence\n\n${expectedProvenance}\n\n- Filed on ${today} from the [playground note](../../../my-second-brain-playground/people/morgan.md).`,
   );
 });
 

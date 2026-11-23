@@ -50,7 +50,7 @@ function parsed(block: string): Record<string, unknown> {
   }
 }
 
-function texts(value: unknown): string[] {
+export function texts(value: unknown): string[] {
   const items: unknown[] = Array.isArray(value) ? value : [value];
   return items.map(nonBlank).filter((item): item is string => item !== null);
 }
