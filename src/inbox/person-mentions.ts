@@ -1,3 +1,4 @@
+import { visibleText } from "./visible-text.ts";
 import type { Note } from "../wiki/markdown-files.ts";
 
 export type PersonMatch = {
@@ -41,23 +42,8 @@ export function indexPeople(people: readonly Note[]) {
   });
 }
 
-const endBlock = (text: string) => `${text.replace(/\s+/g, " ")}\n`;
-
 export function mentionText(title: string | null, body: string): string {
-  const visible = Bun.markdown.render(
-    body,
-    {
-      paragraph: endBlock,
-      heading: endBlock,
-      listItem: endBlock,
-      th: endBlock,
-      td: endBlock,
-      html: () => " ",
-      link: (label, { href }) => (label === href ? " " : label),
-    },
-    { autolinks: true },
-  );
-  return [title, visible]
+  return [title, visibleText(body)]
     .join("\n")
     .normalize("NFKC")
     .replace(/[^\S\n]+/g, " ");

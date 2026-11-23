@@ -173,3 +173,88 @@ test("can identify a filed person from the source ID alone", () => {
     hold: [],
   });
 });
+
+type Row = { reason: string; candidates: { name: string }[] };
+
+function verdict(files: Record<string, string>) {
+  const data = shortlist(wikiFixture(files)) as {
+    readyForReview: Row[];
+    hold: Row[];
+  };
+  const names = (row: Row) => row.candidates.map(({ name }) => name);
+  return {
+    ready: data.readyForReview.map(names),
+    hold: data.hold.map((row) => ({
+      candidates: names(row),
+      reason: row.reason,
+    })),
+  };
+}
+
+const bill = {
+  "wiki/people/bill-hart.md": record("person", "Bill Hart", "P-9", ["Bill"]),
+};
+const unmatched = { ready: [], hold: [{ candidates: [] }] };
+const readyFor = (name: string) => ({ ready: [[name]], hold: [] });
+
+test.each([
+  [
+    "a wikilink label hides its target",
+    "Due [[Calendar/May|next month]].",
+    unmatched,
+  ],
+  [
+    "a wikilink label hides a target that names someone else",
+    "Paid [[Bills/Electricity Bill|the power]] today.",
+    unmatched,
+  ],
+  [
+    "a wikilink with no label shows its target",
+    "Ask [[May Bell]] for the keys.",
+    readyFor("May Bell"),
+  ],
+  [
+    "an inline HTML attribute is hidden",
+    'See <a href="https://juniper.example/May/menu">the menu</a>.',
+    unmatched,
+  ],
+  [
+    "an inline HTML comment is hidden",
+    "Keys are in the hall. <!-- check the May roster -->",
+    unmatched,
+  ],
+  [
+    "an inline HTML tag does not hide the next word",
+    "<u>May</u> Pike will collect the chairs.",
+    { ready: [] },
+  ],
+  [
+    "text inside a block HTML element is visible",
+    "<div>\nMay Bell has the keys.\n</div>",
+    readyFor("May Bell"),
+  ],
+  [
+    "a block HTML attribute is hidden",
+    '<div title="May">\nThe keys are in the hall.\n</div>',
+    unmatched,
+  ],
+  [
+    "a block HTML comment is hidden",
+    "<!-- check the May roster -->\n\nThe keys are in the hall.",
+    unmatched,
+  ],
+  [
+    "escaped angle brackets are visible text",
+    "Ask &lt;May Bell&gt; for the keys.",
+    readyFor("May Bell"),
+  ],
+  [
+    "a bare web address is not a name",
+    "Menu: https://juniper.example/May/menu",
+    unmatched,
+  ],
+])("searches only the visible text: %s", (_, body, expected) => {
+  expect(verdict({ ...may, ...bill, [notePath]: body })).toMatchObject(
+    expected,
+  );
+});
