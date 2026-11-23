@@ -1,16 +1,16 @@
 import { resolve } from "node:path";
 import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
-import { wikiCauses } from "../notes/causes.ts";
+import { wikiCauses } from "../shared/causes.ts";
 import {
   defaultNotesBudgetMilliseconds,
   defaultNotesTimeoutMilliseconds,
   runNotesCheck,
 } from "../notes/check.ts";
 import { pinnedRumdlVersion } from "../notes/rules.ts";
-import { canonicalWikiRoot } from "../wiki/markdown-files.ts";
-import { programPath } from "./program-path.ts";
-import { refused, report, wikiInput } from "./shared.ts";
+import { canonicalWikiRoot } from "../shared/markdown-files.ts";
+import { programPath } from "../shared/program-path.ts";
+import { refused, report, wikiInput } from "../shared/wiki-command.ts";
 
 const notesCheckIdentity = "wiki-personal.notes.check";
 const defaultRepoRoot = resolve(import.meta.dirname, "../..");

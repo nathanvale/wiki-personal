@@ -1,7 +1,7 @@
-import { familyTable } from "../families/family-table.ts";
-import type { Ledgers, Source } from "../wiki/ledgers.ts";
-import { normalized } from "../wiki/markdown-files.ts";
-import type { Note } from "../wiki/markdown-files.ts";
+import { familyTable } from "../families/rules.ts";
+import type { Ledgers, Source } from "../shared/ledgers.ts";
+import { normalized } from "../shared/markdown-files.ts";
+import type { Note } from "../shared/markdown-files.ts";
 
 export type MatchedOn =
   | "source"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/families/family-table.ts";
+import { familyTable } from "../src/families/rules.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 const everyFamilyName = [

@@ -1,12 +1,14 @@
-import type { Family, FamilyTable } from "../families/family-table.ts";
-import { isoDate } from "../wiki/ledgers.ts";
+import { familyTable } from "../families/rules.ts";
+import type { Family, FamilyTable } from "../families/rules.ts";
+import { isoDate } from "./ledgers.ts";
 import {
   bodyOf,
   folderOf,
   rawSectionsOf,
+  readRecords,
   sectionsOf,
-} from "../wiki/markdown-files.ts";
-import type { Note } from "../wiki/markdown-files.ts";
+} from "./markdown-files.ts";
+import type { Note } from "./markdown-files.ts";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
 
 type FamilyFindingKind =
@@ -387,4 +389,15 @@ export function checkRecord(note: Note, table: FamilyTable): Finding[] {
     ...requiredSectionFindings(note, family),
     ...contactBodyFindings(note, family, table),
   ];
+}
+
+export function recordFindings(
+  wikiRoot: string,
+  include: (kind: FindingKind) => boolean,
+): { readonly notes: number; readonly findings: readonly Finding[] } {
+  const notes = readRecords(wikiRoot);
+  const findings = notes.flatMap((note) =>
+    checkRecord(note, familyTable).filter((finding) => include(finding.kind)),
+  );
+  return { notes: notes.length, findings };
 }

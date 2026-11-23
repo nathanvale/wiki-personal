@@ -14,30 +14,28 @@ import {
   families,
   renames,
   reservedFamilies,
-} from "../families/family-table.ts";
-import { evidenceFindingKinds } from "../records/check-record.ts";
+} from "../families/rules.ts";
+import { familiesCheck } from "../families/check.ts";
 import {
   readRenameInputs,
   readFamilyTemplates,
   isWikiRoot,
-} from "../wiki/markdown-files.ts";
-import { readHeadingRules } from "../wiki/gate-policy.ts";
+} from "../shared/markdown-files.ts";
+import { readHeadingRules } from "../families/gate-policy.ts";
 import {
   noInput,
   noWikiRoot,
   preconditionUnmet,
-  recordCheckCommand,
   report,
   stringOption,
   succeeded,
   wikiInput,
   wikiOption,
   wikiStations,
-} from "./shared.ts";
+} from "../shared/wiki-command.ts";
 
 const listIdentity = "wiki-personal.families.list";
 const renderIdentity = "wiki-personal.families.render";
-const checkIdentity = "wiki-personal.families.check";
 const driftIdentity = "wiki-personal.families.drift";
 const planIdentity = "wiki-personal.renames.plan";
 
@@ -85,13 +83,6 @@ const render = command({
       ),
     ),
 });
-
-const check = recordCheckCommand(
-  checkIdentity,
-  ["families", "check"],
-  "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table.",
-  (kind) => !evidenceFindingKinds.has(kind),
-);
 
 const drift = command({
   identity: driftIdentity,
@@ -173,4 +164,10 @@ const plan = command({
   },
 });
 
-export const familyCommands = [list, render, check, drift, plan] as const;
+export const familyCommands = [
+  list,
+  render,
+  familiesCheck,
+  drift,
+  plan,
+] as const;

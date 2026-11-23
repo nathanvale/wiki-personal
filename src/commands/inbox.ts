@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../families/family-table.ts";
+import { familyTable } from "../families/rules.ts";
 import { inboxShortlist } from "../inbox/shortlist.ts";
-import { isWikiRoot, readFolderNotes } from "../wiki/markdown-files.ts";
+import { isWikiRoot, readFolderNotes } from "../shared/markdown-files.ts";
 import {
   noWikiRoot,
   preconditionUnmet,
@@ -10,7 +10,7 @@ import {
   succeeded,
   wikiInput,
   wikiStations,
-} from "./shared.ts";
+} from "../shared/wiki-command.ts";
 
 const identity = "wiki-personal.inbox.shortlist";
 

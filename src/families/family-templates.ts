@@ -1,5 +1,5 @@
-import { baseTag, families } from "./family-table.ts";
-import type { Family } from "./family-table.ts";
+import { baseTag, families } from "./rules.ts";
+import type { Family } from "./rules.ts";
 
 export type HeadingRule = {
   readonly family: string;

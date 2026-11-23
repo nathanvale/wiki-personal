@@ -3,8 +3,8 @@ import { command } from "agent-cli-kernel";
 import type { ProgramResult } from "agent-cli-kernel";
 import { sectionHistory } from "../records/section-history.ts";
 import type { RecordVersion } from "../records/section-history.ts";
-import { isFile, isWikiRoot, sectionBodies } from "../wiki/markdown-files.ts";
-import { programPath } from "./program-path.ts";
+import { isFile, isWikiRoot, sectionBodies } from "../shared/markdown-files.ts";
+import { programPath } from "../shared/program-path.ts";
 import {
   noInput,
   noWikiRoot,
@@ -15,7 +15,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "./shared.ts";
+} from "../shared/wiki-command.ts";
 
 const historyIdentity = "wiki-personal.sections.history";
 const mostCommits = 500;

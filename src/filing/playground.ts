@@ -1,16 +1,16 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../families/family-table.ts";
-import { isoDate } from "../wiki/ledgers.ts";
+import type { Family, FamilyTable } from "../families/rules.ts";
+import { isoDate } from "../shared/ledgers.ts";
 import {
   asWritten,
   parseHeader,
   parseNote,
   splitMarkdownSections,
-} from "../wiki/markdown-files.ts";
-import type { Note } from "../wiki/markdown-files.ts";
-import type { MarkdownSection } from "../wiki/markdown-files.ts";
-import { collectContactHandles } from "../wiki/contact-handles.ts";
-import { nonBlank, texts } from "../wiki/values.ts";
+} from "../shared/markdown-files.ts";
+import type { Note } from "../shared/markdown-files.ts";
+import type { MarkdownSection } from "../shared/markdown-files.ts";
+import { collectContactHandles } from "../shared/contact-handles.ts";
+import { nonBlank, texts } from "../shared/values.ts";
 import {
   buildFrontMatter,
   collectAliases,

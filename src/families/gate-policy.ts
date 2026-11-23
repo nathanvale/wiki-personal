@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { isFile } from "./markdown-files.ts";
-import { fieldsOf } from "./values.ts";
+import { isFile } from "../shared/markdown-files.ts";
+import { fieldsOf } from "../shared/values.ts";
 
 export type InstalledHeadingRules =
   | { readonly ok: true; readonly rules: ReadonlyMap<string, unknown> }

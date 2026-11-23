@@ -12,7 +12,7 @@ import {
   isWikiRoot,
   ownedMarkdownFiles,
   resolvePinnedRumdl,
-} from "../wiki/markdown-files.ts";
+} from "../shared/markdown-files.ts";
 import type { NotesFindingGroupCause } from "./rules.ts";
 import {
   countFindingsByLabel,

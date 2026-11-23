@@ -1,5 +1,5 @@
 import { visibleText } from "./visible-text.ts";
-import type { Note } from "../wiki/markdown-files.ts";
+import type { Note } from "../shared/markdown-files.ts";
 
 type Uncertain = { mention: string; word: string };
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/families/family-table.ts";
-import { checkRecord } from "../src/records/check-record.ts";
-import { parseNote } from "../src/wiki/markdown-files.ts";
+import { familyTable } from "../src/families/rules.ts";
+import { checkRecord } from "../src/shared/check-record.ts";
+import { parseNote } from "../src/shared/markdown-files.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 function filedPerson(options: {

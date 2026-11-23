@@ -1,11 +1,11 @@
-import { parseHeader } from "../wiki/markdown-files.ts";
-import type { Note } from "../wiki/markdown-files.ts";
+import { parseHeader } from "../shared/markdown-files.ts";
+import type { Note } from "../shared/markdown-files.ts";
 import {
   contactConflict,
   contactOwners,
   withContactOwners,
 } from "./contact-sources.ts";
-import { fieldsOf } from "../wiki/values.ts";
+import { fieldsOf } from "../shared/values.ts";
 import {
   indexPeople,
   matchPeople,

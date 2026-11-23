@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { findDuplicates } from "../records/duplicate-groups.ts";
+import { findDuplicates } from "../shared/duplicate-groups.ts";
 import { findRecord } from "../records/find.ts";
-import { readLedgers } from "../wiki/ledgers.ts";
-import { readRecords, isWikiRoot } from "../wiki/markdown-files.ts";
+import { readLedgers } from "../shared/ledgers.ts";
+import { readRecords, isWikiRoot } from "../shared/markdown-files.ts";
 import {
   noInput,
   noWikiRoot,
@@ -14,7 +14,7 @@ import {
   wikiInput,
   wikiOption,
   wikiStations,
-} from "./shared.ts";
+} from "../shared/wiki-command.ts";
 
 const duplicatesIdentity = "wiki-personal.duplicates.check";
 const findIdentity = "wiki-personal.find.record";
