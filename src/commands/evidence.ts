@@ -157,7 +157,7 @@ const check = recordCheckCommand(
   checkIdentity,
   ["evidence", "check"],
   "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
-  evidenceFindingKinds,
+  (kind) => evidenceFindingKinds.has(kind),
 );
 
 export const evidenceCommands = [check, freshness] as const;

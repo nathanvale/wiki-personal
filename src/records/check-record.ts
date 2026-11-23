@@ -46,17 +46,6 @@ export type Finding = {
   readonly detail: string;
 };
 
-export const familyFindingKinds: ReadonlySet<FindingKind> = new Set([
-  "outside-family-folder",
-  "unknown-folder",
-  "family-not-defined",
-  "family-missing",
-  "family-mismatch",
-  "base-tag-missing",
-  "unapproved-tag",
-  "too-many-tags",
-]);
-
 export const evidenceFindingKinds: ReadonlySet<FindingKind> = new Set([
   "fact-without-link",
   "too-many-relationship-claims",

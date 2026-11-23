@@ -137,7 +137,7 @@ export function recordCheckCommand<const Identity extends string>(
   identity: Identity,
   route: readonly [string, ...string[]],
   summary: string,
-  kinds: ReadonlySet<FindingKind>,
+  include: (kind: FindingKind) => boolean,
 ) {
   return command({
     identity,
@@ -153,7 +153,7 @@ export function recordCheckCommand<const Identity extends string>(
       const notes = readRecords(wikiRoot);
       const findings = notes.flatMap((note) =>
         checkRecord(note, familyTable).filter((finding) =>
-          kinds.has(finding.kind),
+          include(finding.kind),
         ),
       );
       return context.result(

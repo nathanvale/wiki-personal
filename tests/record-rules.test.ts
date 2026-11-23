@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/family-table.ts";
 import { checkRecord } from "../src/records/check-record.ts";
 import { parseNote } from "../src/wiki/markdown-files.ts";
+import { wiki, wikiFixture } from "./support/wiki.ts";
 
 function filedPerson(options: {
   path?: string;
@@ -430,4 +431,62 @@ test("contact body rule catches emails, avoids common false positives and skips 
     ].join("\n"),
   );
   expect(checkRecord(projectWithContact, familyTable)).toEqual([]);
+});
+
+test("families check reports all four record rules from the CLI", () => {
+  const folder = wikiFixture({
+    "wiki/people/sam.md": [
+      "---",
+      'title: "Sam"',
+      "family: person",
+      "tags: [vault-pilot]",
+      "---",
+      "",
+      "# Sam",
+      "",
+      "## Context",
+      "",
+      "<!-- Say who this person is to Nathan and why the record exists, in one or two sentences. -->",
+      "",
+      "## Evidence",
+      "",
+      "- [note](../../evidence/sam.txt)",
+      "",
+    ].join("\n"),
+    "wiki/organizations/harbour-bakery.md": [
+      "---",
+      'title: "Harbour Bakery"',
+      "family: organization",
+      "tags: [vault-pilot]",
+      `summary: "${"b".repeat(201)}"`,
+      "---",
+      "",
+      "# Harbour Bakery",
+      "",
+      "## Context",
+      "",
+      "Call 0491 570 156 or write orders@harbour-bakery.example.com.au.",
+      "",
+      "## Evidence",
+      "",
+      "- [note](../../evidence/bakery.txt)",
+      "",
+    ].join("\n"),
+  });
+
+  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  expect(exitCode).toBe(0);
+  const findings = (
+    envelope.result.data["findings"] as { path: string; kind: string }[]
+  )
+    .map((finding) => `${finding.path} ${finding.kind}`)
+    .sort();
+  expect(findings).toEqual([
+    "wiki/organizations/harbour-bakery.md email-in-body",
+    "wiki/organizations/harbour-bakery.md phone-in-body",
+    "wiki/organizations/harbour-bakery.md summary-too-long",
+    "wiki/people/sam.md person-title-incomplete",
+    "wiki/people/sam.md required-section-empty",
+    "wiki/people/sam.md summary-missing",
+  ]);
 });

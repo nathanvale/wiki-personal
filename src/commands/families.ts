@@ -15,7 +15,7 @@ import {
   renames,
   reservedFamilies,
 } from "../families/family-table.ts";
-import { familyFindingKinds } from "../records/check-record.ts";
+import { evidenceFindingKinds } from "../records/check-record.ts";
 import {
   readRenameInputs,
   readFamilyTemplates,
@@ -89,8 +89,8 @@ const render = command({
 const check = recordCheckCommand(
   checkIdentity,
   ["families", "check"],
-  "Report notes whose folder, family or tags disagree with the family table.",
-  familyFindingKinds,
+  "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table.",
+  (kind) => !evidenceFindingKinds.has(kind),
 );
 
 const drift = command({
