@@ -82,7 +82,8 @@ const phonePatterns: readonly RegExp[] = [
   /(?<![A-Za-z0-9-])00(?:11)?[ .-][1-9](?:[ .-]*\d){7,14}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9-])04\d{2}(?:[ .-]\d{3}[ .-]\d{3}|[ .-]\d{2}[ .-]\d{2}[ .-]\d{2}|\d{6})(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9-])04(?:(?: ?\d){8}|(?:-?\d){8}|(?:\.?\d){8})(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])(?:\(0[2378]\)[ .-]?|0[2378][ .-]?)\d{4}[ .-]?\d{4}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])04(?:[ .-]\d{4}[ .-]\d{4}|(?:[ .-]\d{2}){4})(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9-])(?:\(0[23478]\)[ .-]?|0[2378][ .-]?)\d{4}[ .-]?\d{4}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9-])1[38]00(?:[ .-]\d{3}[ .-]\d{3}|\d{6})(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9-])07\d{3}[ .-]?\d{6}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9])\([2-9]\d{2}\)[ .-]?\d{3}[ .-]\d{4}(?![A-Za-z0-9])/g,
@@ -384,7 +385,12 @@ type Span = {
   readonly text: string;
 };
 
-const contactSourceToken = /\bgoogle:(?:people\/c\d+|\d+)(?![A-Za-z0-9])/gi;
+const contactSourceToken =
+  /\b(?<![A-Za-z0-9-])google:(?:people\/c\d+|\d+)(?![A-Za-z0-9@])/gi;
+
+function singleSpaced(text: string): string {
+  return text.replace(/[\p{Zs}\t]+/gu, " ");
+}
 
 function blankTokens(text: string, pattern: RegExp): string {
   return text.replace(pattern, (token) => " ".repeat(token.length));
@@ -392,7 +398,7 @@ function blankTokens(text: string, pattern: RegExp): string {
 
 function phoneMatches(body: string): string[] {
   const cleaned = blankTokens(
-    blankTokens(body, /https?:\/\/[^\s)]+/g),
+    blankTokens(singleSpaced(body), /https?:\/\/[^\s)]+/g),
     contactSourceToken,
   );
   const raw: Span[] = [];

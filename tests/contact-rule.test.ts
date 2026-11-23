@@ -11,6 +11,16 @@ const contactRuleRows: readonly {
   { written: "0412-345-678", kinds: ["phone-in-body"] },
   { written: "+61 412 345 678", kinds: ["phone-in-body"] },
   { written: "apple:+61412345678", kinds: ["phone-in-body"] },
+  { written: "0412\u00a0345\u00a0678", kinds: ["phone-in-body"] },
+  { written: "0412  345  678", kinds: ["phone-in-body"] },
+  { written: "0412\t345\t678", kinds: ["phone-in-body"] },
+  { written: "04 12-34 56.78", kinds: ["phone-in-body"] },
+  { written: "(04) 1234 5678", kinds: ["phone-in-body"] },
+  {
+    written: "google:0412345678@example.com",
+    kinds: ["phone-in-body", "email-in-body"],
+  },
+  { written: "my-google:0412345678", kinds: ["phone-in-body"] },
   { written: "outlook:jane@example.com", kinds: ["email-in-body"] },
   { written: "jane@example.com", kinds: ["email-in-body"] },
   { written: "2026-11-23", kinds: [] },
@@ -58,8 +68,8 @@ function personWith(written: string): string {
   ].join("\n");
 }
 
-test("families check flags common ways of writing a phone number or email in a person body and leaves dates, business numbers, commit IDs and contact IDs alone", () => {
-  expect(contactRuleRows).toHaveLength(22);
+test("families check flags common ways of writing a phone number or email in a person body, however it is spaced, and leaves dates, business numbers, commit IDs and whole contact IDs alone", () => {
+  expect(contactRuleRows).toHaveLength(29);
   const folder = wikiFixture(
     Object.fromEntries(
       contactRuleRows.map((row, index) => [
