@@ -6,6 +6,7 @@ import {
   planPlaygroundFiling,
 } from "../filing/playground.ts";
 import type { FilingPlan } from "../filing/playground.ts";
+import { checkRecord } from "../records/check-record.ts";
 import { findDuplicates } from "../records/duplicate-groups.ts";
 import {
   folderOf,
@@ -50,7 +51,7 @@ const titleOption = stringOption(
 );
 
 function planMessage(
-  planned: FilingPlan,
+  planned: FilingPlan<unknown>,
   targetExists: boolean,
   duplicateCount: number,
 ): string {
@@ -129,6 +130,7 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
           today: melbourneDay(now()),
         },
         familyTable,
+        (note) => checkRecord(note, familyTable),
       );
       const existing = readRecords(wikiRoot);
       const targetExists = existing.some(

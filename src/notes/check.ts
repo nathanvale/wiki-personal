@@ -13,7 +13,7 @@ import {
   ownedMarkdownFiles,
   resolvePinnedRumdl,
 } from "../wiki/markdown-files.ts";
-import type { NotesFindingGroupCause } from "./causes.ts";
+import type { NotesFindingGroupCause } from "./rules.ts";
 import {
   countFindingsByLabel,
   formatGroupedRefusal,

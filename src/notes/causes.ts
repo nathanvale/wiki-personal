@@ -27,20 +27,3 @@ export const wikiCauses = {
   ...commonCauses,
   ...notesCauses,
 } as const satisfies CauseTable;
-
-export type NotesFindingGroupCause =
-  | "DOMAIN_NOTES_BROKEN_LINKS"
-  | "DOMAIN_NOTES_HEADING_STRUCTURE"
-  | "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT"
-  | "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX"
-  | "DOMAIN_NOTES_WHITESPACE_AND_ENCODING"
-  | "DOMAIN_NOTES_UNMAPPED_RULE";
-
-export const findingGroupOrder: readonly NotesFindingGroupCause[] = [
-  "DOMAIN_NOTES_BROKEN_LINKS",
-  "DOMAIN_NOTES_HEADING_STRUCTURE",
-  "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
-  "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX",
-  "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
-  "DOMAIN_NOTES_UNMAPPED_RULE",
-];

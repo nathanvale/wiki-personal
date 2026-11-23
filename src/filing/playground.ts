@@ -1,7 +1,5 @@
 import { posix } from "node:path";
 import type { Family, FamilyTable } from "../families/family-table.ts";
-import { checkRecord } from "../records/check-record.ts";
-import type { Finding } from "../records/check-record.ts";
 import { isoDate } from "../wiki/ledgers.ts";
 import {
   asWritten,
@@ -10,6 +8,7 @@ import {
   splitMarkdownSections,
   texts,
 } from "../wiki/markdown-files.ts";
+import type { Note } from "../wiki/markdown-files.ts";
 import type { MarkdownSection } from "../wiki/markdown-files.ts";
 import { nonBlank } from "../wiki/values.ts";
 import {
@@ -37,7 +36,7 @@ type UnmappedText = {
   readonly text: string;
 };
 
-export type FilingPlan = {
+export type FilingPlan<RecordFinding> = {
   readonly source: string;
   readonly targetPath: string;
   readonly family: string;
@@ -48,7 +47,7 @@ export type FilingPlan = {
   readonly unmappedProperties: readonly UnmappedProperty[];
   readonly droppedHandles: readonly string[];
   readonly borrowedDates: readonly BorrowedDate[];
-  readonly findings: readonly Finding[];
+  readonly findings: readonly RecordFinding[];
 };
 
 type FilingPlanInput = {
@@ -316,10 +315,11 @@ export function isPlaygroundNote(sourceText: string): boolean {
   );
 }
 
-export function planPlaygroundFiling(
+export function planPlaygroundFiling<RecordFinding>(
   input: FilingPlanInput,
   table: FamilyTable,
-): FilingPlan {
+  checkPlannedRecord: (note: Note) => readonly RecordFinding[],
+): FilingPlan<RecordFinding> {
   const { block, properties, body } = parseHeader(input.sourceText);
   const sourceTitle = nonBlank(properties["title"]);
   const title = nonBlank(input.explicitTitle) ?? sourceTitle ?? "";
@@ -396,6 +396,6 @@ export function planPlaygroundFiling(
     unmappedProperties,
     droppedHandles,
     borrowedDates: state.borrowedDates,
-    findings: checkRecord(parseNote(targetPath, record), table),
+    findings: checkPlannedRecord(parseNote(targetPath, record)),
   };
 }
