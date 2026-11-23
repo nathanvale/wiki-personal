@@ -1,0 +1,130 @@
+import { expect, test } from "bun:test";
+import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
+
+const lyra = "wiki/people/lyra-quill.md";
+const orin = "wiki/people/orin-shade.md";
+const card = "wiki/inbox/contradictory-card.md";
+const lyraPointer = "google:people/lyra-new";
+const orinPointer = "google:people/orin";
+
+const filedPeople = {
+  [lyra]: record("person", "Lyra Quill", "P-LYRA", ["Lyra"], [lyraPointer]),
+  [orin]: record("person", "Orin Shade", "P-ORIN", ["Orin"], [orinPointer]),
+};
+
+function personCard(header: string, body: string): string {
+  return `---\ntype: person\n${header}\n---\n\n${body}\n`;
+}
+
+function shortlist(files: Record<string, string>, ...flags: string[]) {
+  const folder = wikiFixture({ ...filedPeople, ...files });
+  const before = fingerprint(folder);
+  const run = wiki("inbox", "shortlist", "--wiki", folder, ...flags);
+  expect(run.exitCode).toBe(0);
+  expect(fingerprint(folder)).toBe(before);
+  return run.envelope.result.data;
+}
+
+test.each([[[]], [["--person-cards"]]])(
+  "a card whose contact source belongs to another filed person than its ID is held, with flags %p",
+  (flags) => {
+    const contradictory = personCard(
+      `title: Orin Shade\nperson_id: P-ORIN\ncontact_sources: ["${lyraPointer}"]`,
+      "# Orin Shade\n\nThe directory pointer does not agree with the stable ID.",
+    );
+    expect(shortlist({ [card]: contradictory }, ...flags)).toEqual({
+      readyForReview: [],
+      hold: [
+        {
+          path: card,
+          title: "Orin Shade",
+          reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+          candidates: [
+            {
+              name: "Orin Shade",
+              path: orin,
+              matchedOn: "record-id",
+              mention: "P-ORIN",
+              followedBy: null,
+            },
+            {
+              name: "Lyra Quill",
+              path: lyra,
+              matchedOn: "contact-source",
+              mention: lyraPointer,
+              followedBy: null,
+            },
+          ],
+        },
+      ],
+    });
+  },
+);
+
+const unknownPointer = "google:people/nobody";
+const plainBody = "Met at the harbour market.";
+
+test.each([
+  {
+    row: "a contact source that agrees with the ID",
+    header: `person_id: P-ORIN\ncontact_sources: ["${orinPointer}"]`,
+    group: "readyForReview",
+    candidates: [{ path: orin, matchedOn: "record-id" }],
+    reason: "“P-ORIN” matches the record ID of Orin Shade.",
+  },
+  {
+    row: "a contact source of another filed person than the ID",
+    header: `person_id: P-ORIN\ncontact_sources: ["${lyraPointer}"]`,
+    group: "hold",
+    candidates: [
+      { path: orin, matchedOn: "record-id" },
+      { path: lyra, matchedOn: "contact-source" },
+    ],
+    reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+  },
+  {
+    row: "a contact source and name that agree with each other but not the ID",
+    header: `title: Lyra Quill\nperson_id: P-ORIN\ncontact_sources: ["${lyraPointer}"]`,
+    group: "hold",
+    candidates: [
+      { path: lyra, matchedOn: "title" },
+      { path: orin, matchedOn: "record-id" },
+    ],
+    reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+  },
+  {
+    row: "a contact source no filed person has, with a matching ID",
+    header: `person_id: P-LYRA\ncontact_sources: ${unknownPointer}`,
+    group: "readyForReview",
+    candidates: [{ path: lyra, matchedOn: "record-id" }],
+    reason: "“P-LYRA” matches the record ID of Lyra Quill.",
+  },
+  {
+    row: "two contact sources owned by two filed people",
+    header: `contact_sources: ["${lyraPointer}", "${orinPointer}"]`,
+    group: "hold",
+    candidates: [
+      { path: lyra, matchedOn: "contact-source" },
+      { path: orin, matchedOn: "contact-source" },
+    ],
+    reason:
+      "The note's contact sources belong to more than one filed person: Lyra Quill, Orin Shade.",
+  },
+  {
+    row: "a contact source with no ID or name",
+    header: `contact_sources: ${lyraPointer}`,
+    group: "readyForReview",
+    candidates: [{ path: lyra, matchedOn: "contact-source" }],
+    reason: `“${lyraPointer}” matches the contact source of Lyra Quill.`,
+  },
+])("$row puts the card in $group", ({ header, group, candidates, reason }) => {
+  for (const flags of [[], ["--person-cards"]]) {
+    const result = shortlist(
+      { [card]: personCard(header, plainBody) },
+      ...flags,
+    );
+    const other = group === "hold" ? "readyForReview" : "hold";
+    expect(result[other]).toEqual([]);
+    expect(result[group]).toMatchObject([{ path: card, candidates, reason }]);
+  }
+});

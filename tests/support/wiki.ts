@@ -60,9 +60,14 @@ export function record(
   title: string,
   recordId: string,
   aliases: string[] = [],
+  contactSources: string[] = [],
 ): string {
   const familyLine = family === null ? "" : `family: ${family}\n`;
-  return `---\ntitle: "${title}"\n${familyLine}record_id: ${recordId}\naliases: ${JSON.stringify(aliases)}\ntags: [vault-pilot]\n---\n\n# ${title}\n`;
+  const sourcesLine =
+    contactSources.length === 0
+      ? ""
+      : `contact_sources: ${JSON.stringify(contactSources)}\n`;
+  return `---\ntitle: "${title}"\n${familyLine}record_id: ${recordId}\naliases: ${JSON.stringify(aliases)}\n${sourcesLine}tags: [vault-pilot]\n---\n\n# ${title}\n`;
 }
 
 const created: string[] = [];

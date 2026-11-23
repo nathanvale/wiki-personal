@@ -1,5 +1,10 @@
 import { parseHeader } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
+import {
+  contactConflict,
+  contactOwners,
+  withContactOwners,
+} from "./contact-sources.ts";
 import { fieldsOf } from "../wiki/values.ts";
 import {
   indexPeople,
@@ -29,12 +34,20 @@ function headerIds(fields: Record<string, unknown>): string[] {
   });
 }
 
+const fieldNames: Record<PersonMatch["matchedOn"], string> = {
+  title: "title",
+  alias: "alias",
+  "record-id": "record ID",
+  "contact-source": "contact source",
+};
+
 const unreadableHeader =
   "The note's front matter could not be read, so its record IDs are unknown.";
 
 function holdReason(
   ids: readonly string[],
   candidates: readonly PersonMatch[],
+  contactReason: string | null,
 ): string | null {
   if (ids.length > 1)
     return `Conflicting IDs on the unfiled note: ${ids.join(", ")}.`;
@@ -44,6 +57,7 @@ function holdReason(
     !candidates.some((match) => match.matchedOn === "record-id")
   )
     return `No filed person has record ID ${id}. Check the source ID before choosing a person.`;
+  if (contactReason !== null) return contactReason;
   const uncertain = candidates.flatMap(({ name, followedBy }) =>
     followedBy === null
       ? []
@@ -97,15 +111,20 @@ export function inboxShortlist(
     const ids = [
       ...new Set([...headerIds(fields ?? {}), ...recordIdsIn(people, text)]),
     ];
-    const candidates = matchPeople(people, text, ids);
+    const owners = contactOwners(people, fields ?? {});
+    const candidates = withContactOwners(
+      matchPeople(people, text, ids),
+      owners,
+    );
     const row = { path: note.path, title: note.title, candidates };
     const reason =
-      fields === null ? unreadableHeader : holdReason(ids, candidates);
+      fields === null
+        ? unreadableHeader
+        : holdReason(ids, candidates, contactConflict(owners, candidates));
     const [candidate] = candidates;
     if (reason !== null) hold.push({ ...row, reason });
     else if (candidate !== undefined) {
-      const field =
-        candidate.matchedOn === "record-id" ? "record ID" : candidate.matchedOn;
+      const field = fieldNames[candidate.matchedOn];
       readyForReview.push({
         ...row,
         reason: `“${candidate.mention}” matches the ${field} of ${candidate.name}.`,

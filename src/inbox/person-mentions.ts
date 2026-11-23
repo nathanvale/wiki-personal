@@ -6,7 +6,7 @@ type Uncertain = { mention: string; word: string };
 export type PersonMatch = {
   name: string;
   path: string;
-  matchedOn: "title" | "alias" | "record-id";
+  matchedOn: "title" | "alias" | "record-id" | "contact-source";
   mention: string;
   followedBy: Uncertain | null;
 };
@@ -50,6 +50,7 @@ export function indexPeople(people: readonly Note[]) {
         name: person.title,
         path: person.path,
         recordId: person.recordId,
+        contactSources: person.contactSources,
         names: [
           namePattern(person.title, "title"),
           ...person.aliases.map((alias) => namePattern(alias, "alias")),
