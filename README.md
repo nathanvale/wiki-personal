@@ -37,7 +37,7 @@ bun run start families check --wiki <wiki root>
 bun run start families drift --wiki <wiki root> [--gate-policy <gate policy>]
 bun run start renames plan --wiki <wiki root>
 bun run start duplicates check --wiki <wiki root>
-bun run start find record --wiki <wiki root> --query <name, ID or source>
+bun run start find record --wiki <wiki root> --query <name, ID or source> [--filed-only]
 bun run start evidence check --wiki <wiki root>
 bun run start freshness report --wiki <wiki root> --engine <engine script> [--as-of <date>] [--within <days>]
 bun run start sections history --wiki <wiki root> --record <record path>

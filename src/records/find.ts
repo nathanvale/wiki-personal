@@ -1,3 +1,4 @@
+import { familyTable } from "../families/family-table.ts";
 import type { Ledgers, Source } from "../wiki/ledgers.ts";
 import { normalized } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
@@ -62,15 +63,20 @@ export function findRecord(
   notes: readonly Note[],
   ledgers: Ledgers,
   query: string,
+  filedOnly = false,
 ): Found {
   const asTyped = query.trim();
   const wanted = normalized(query);
-  const existing = new Set(notes.map((note) => note.path));
+  const inScope = (path: string) =>
+    !filedOnly || !path.startsWith(familyTable.unfiledFolder);
+  const candidates = notes.filter((note) => inScope(note.path));
+  const existing = new Set(candidates.map((note) => note.path));
   const listed =
     ledgers.status === "read"
       ? ledgers.sources
           .filter((source) => names(source, asTyped))
           .flatMap((source) => source.notePaths)
+          .filter(inScope)
       : [];
   const exact: Hit[] = [
     ...listed
@@ -78,10 +84,10 @@ export function findRecord(
       .map((path): Hit => [path, "source"]),
     ...(wanted === ""
       ? []
-      : notes.flatMap((note) => exactHits(note, asTyped, wanted))),
+      : candidates.flatMap((note) => exactHits(note, asTyped, wanted))),
   ];
   const hits =
-    exact.length > 0 || wanted === "" ? exact : partialHits(notes, wanted);
+    exact.length > 0 || wanted === "" ? exact : partialHits(candidates, wanted);
   const paths = [...new Set(hits.map(([path]) => path))].sort();
   return {
     query,
