@@ -8,46 +8,98 @@ import {
   runNotesCheck,
 } from "../notes/check.ts";
 import { pinnedRumdlVersion } from "../notes/rules.ts";
+import { canonicalWikiRoot } from "../wiki/markdown-files.ts";
 import { programPath } from "./program-path.ts";
 import { refused, report, wikiInput } from "./shared.ts";
 
 const notesCheckIdentity = "wiki-personal.notes.check";
 const defaultRepoRoot = resolve(import.meta.dirname, "../..");
 
-let rumdlOverride: string | undefined;
-let configOverride: string | undefined;
-let budgetOverride = defaultNotesBudgetMilliseconds;
-let timeoutOverride = defaultNotesTimeoutMilliseconds;
+type NotesEnvironment = Readonly<Record<string, string | undefined>>;
 
-function parsePositiveMilliseconds(
-  value: string | undefined,
+type ParsedOverride<Value> = {
+  readonly value: Value;
+  readonly problem: string | null;
+};
+
+type NotesOverrides = {
+  readonly rumdlPath: string | undefined;
+  readonly configPath: string | undefined;
+  readonly budgetMilliseconds: number;
+  readonly timeoutMilliseconds: number;
+  readonly problems: readonly string[];
+};
+
+let overrides: NotesOverrides = {
+  rumdlPath: undefined,
+  configPath: undefined,
+  budgetMilliseconds: defaultNotesBudgetMilliseconds,
+  timeoutMilliseconds: defaultNotesTimeoutMilliseconds,
+  problems: [],
+};
+
+const wholePositiveNumber = /^[1-9][0-9]*$/;
+
+function pathOverride(
+  environment: NotesEnvironment,
+  variable: string,
+  unsetMeaning: string,
+): ParsedOverride<string | undefined> {
+  const value = environment[variable];
+  if (value === undefined || value.trim() !== "") {
+    return { value, problem: null };
+  }
+  return {
+    value: undefined,
+    problem: `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run notes check again.`,
+  };
+}
+
+function millisecondsOverride(
+  environment: NotesEnvironment,
+  variable: string,
   fallback: number,
-): number {
-  if (value === undefined) return fallback;
-  const parsed = Number.parseInt(value.trim(), 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+): ParsedOverride<number> {
+  const value = environment[variable];
+  if (value === undefined) return { value: fallback, problem: null };
+  const parsed = wholePositiveNumber.test(value) ? Number(value) : Number.NaN;
+  if (Number.isSafeInteger(parsed)) return { value: parsed, problem: null };
+  return {
+    value: fallback,
+    problem: `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run notes check again.`,
+  };
 }
 
-export function useRumdlOverride(value: string | undefined): void {
-  rumdlOverride = value;
-}
-
-export function useRumdlConfigOverride(value: string | undefined): void {
-  configOverride = value;
-}
-
-export function useNotesBudgetOverride(value: string | undefined): void {
-  budgetOverride = parsePositiveMilliseconds(
-    value,
+export function useNotesCheckEnvironment(environment: NotesEnvironment): void {
+  const rumdlPath = pathOverride(
+    environment,
+    "WIKI_RUMDL_PATH",
+    "the pinned rumdl",
+  );
+  const configPath = pathOverride(
+    environment,
+    "WIKI_RUMDL_CONFIG_PATH",
+    "the repository .rumdl.toml",
+  );
+  const budget = millisecondsOverride(
+    environment,
+    "WIKI_NOTES_CHECK_BUDGET_MS",
     defaultNotesBudgetMilliseconds,
   );
-}
-
-export function useNotesTimeoutOverride(value: string | undefined): void {
-  timeoutOverride = parsePositiveMilliseconds(
-    value,
+  const timeout = millisecondsOverride(
+    environment,
+    "WIKI_NOTES_CHECK_TIMEOUT_MS",
     defaultNotesTimeoutMilliseconds,
   );
+  overrides = {
+    rumdlPath: rumdlPath.value,
+    configPath: configPath.value,
+    budgetMilliseconds: budget.value,
+    timeoutMilliseconds: timeout.value,
+    problems: [rumdlPath, configPath, budget, timeout].flatMap((parsed) =>
+      parsed.problem === null ? [] : [parsed.problem],
+    ),
+  };
 }
 
 const stationWords = {
@@ -78,13 +130,14 @@ const notesCheck = command({
       commandIdentity: notesCheckIdentity,
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      trigger: "The wiki root or rumdl settings file cannot be used as given.",
+      trigger:
+        "The wiki root, the rumdl settings file or a notes check environment override cannot be used as given.",
       repairAction:
-        "Check that the --wiki path contains a wiki/ folder and that .rumdl.toml exists in the repository root, then run notes check again.",
+        "Check that the --wiki path contains a wiki/ folder, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Correct the wiki root path or restore .rumdl.toml, then run notes check again.",
+          text: "Correct the wiki root path, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:precondition`,
@@ -245,13 +298,23 @@ const notesCheck = command({
     }),
   ],
   run: async (input, context) => {
+    if (overrides.problems.length > 0) {
+      return context.result(
+        {
+          commandIdentity: notesCheckIdentity,
+          causeCode:
+            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+        },
+        refused(overrides.problems.join("\n")),
+      );
+    }
     const outcome = await runNotesCheck({
       repoRoot: defaultRepoRoot,
-      wikiRoot: resolve(input["--wiki"]),
-      rumdlOverride,
-      configOverride,
-      budgetMilliseconds: budgetOverride,
-      timeoutMilliseconds: timeoutOverride,
+      wikiRoot: canonicalWikiRoot(input["--wiki"]),
+      rumdlOverride: overrides.rumdlPath,
+      configOverride: overrides.configPath,
+      budgetMilliseconds: overrides.budgetMilliseconds,
+      timeoutMilliseconds: overrides.timeoutMilliseconds,
       programs: context.programs,
       diagnostics: context.diagnostics,
       parsePath: programPath,
