@@ -1,4 +1,4 @@
-import { collectContactHandles } from "../wiki/contact-handles.ts";
+import { collectContactHandles } from "../shared/contact-handles.ts";
 import type { indexPeople, PersonMatch } from "./person-mentions.ts";
 
 type ContactOwner = { name: string; path: string; source: string };

@@ -1,12 +1,18 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command } from "agent-cli-kernel";
-import { evidenceCommands } from "./commands/evidence.ts";
-import { familyCommands } from "./commands/families.ts";
-import { filingCommands } from "./commands/filing.ts";
-import { historyCommands } from "./commands/history.ts";
-import { inboxShortlistCommand } from "./commands/inbox.ts";
-import { notesCommands } from "./commands/notes.ts";
-import { recordCommands } from "./commands/records.ts";
+import { duplicatesCheck } from "./duplicates/check.ts";
+import { evidenceCheck } from "./evidence/check.ts";
+import { familiesCheck } from "./families/check.ts";
+import { familiesDrift } from "./families/drift.ts";
+import { familiesList } from "./families/list.ts";
+import { familiesRender } from "./families/render.ts";
+import { filingCommands } from "./filing/plan.ts";
+import { findRecord } from "./find/record.ts";
+import { freshnessReport } from "./freshness/report.ts";
+import { inboxShortlistCommand } from "./inbox/shortlist.ts";
+import { notesCheck } from "./notes/check.ts";
+import { renamesPlan } from "./renames/plan.ts";
+import { sectionsHistory } from "./sections/history.ts";
 
 const noInput = {
   arguments: [],
@@ -48,11 +54,17 @@ const status = command({
 
 export const commands = [
   status,
-  ...familyCommands,
+  familiesList,
+  familiesRender,
+  familiesCheck,
+  familiesDrift,
+  renamesPlan,
   ...filingCommands,
-  ...evidenceCommands,
-  ...recordCommands,
-  ...historyCommands,
+  evidenceCheck,
+  freshnessReport,
+  duplicatesCheck,
+  findRecord,
+  sectionsHistory,
   inboxShortlistCommand,
-  ...notesCommands,
+  notesCheck,
 ] as const;

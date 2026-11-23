@@ -1,6 +1,6 @@
-import { renames } from "./family-table.ts";
-import type { Rename } from "./family-table.ts";
-import type { MarkdownFile, RenameInputs } from "../wiki/markdown-files.ts";
+import { renames } from "../families/rules.ts";
+import type { Rename } from "../families/rules.ts";
+import type { MarkdownFile, RenameInputs } from "../shared/markdown-files.ts";
 
 export type PlannedChange = {
   readonly path: string;

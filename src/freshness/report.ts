@@ -6,27 +6,24 @@ import {
   datesToAsk,
   engineFailures,
   forecast,
-} from "../evidence/first-failing-day.ts";
-import type { EngineRun } from "../evidence/first-failing-day.ts";
-import { evidenceFindingKinds } from "../records/check-record.ts";
-import { isoDate, readLedgers } from "../wiki/ledgers.ts";
-import { isFile, isWikiRoot } from "../wiki/markdown-files.ts";
-import { programPath } from "./program-path.ts";
+} from "./first-failing-day.ts";
+import type { EngineRun } from "./first-failing-day.ts";
+import { isoDate, readLedgers } from "../shared/ledgers.ts";
+import { isFile, isWikiRoot } from "../shared/markdown-files.ts";
+import { programPath } from "../shared/program-path.ts";
 import {
   noInput,
   noWikiRoot,
   preconditionUnmet,
-  recordCheckCommand,
   refused,
   report,
   stringOption,
   succeeded,
   wikiOption,
   wikiStations,
-} from "./shared.ts";
-import { utcDay } from "../wiki/values.ts";
+} from "../shared/wiki-command.ts";
+import { utcDay } from "../shared/values.ts";
 
-const checkIdentity = "wiki-personal.evidence.check";
 const reportIdentity = "wiki-personal.freshness.report";
 const mostDates = 60;
 
@@ -61,7 +58,7 @@ const withinOption = {
   value: { kind: "integer", minimum: 0, maximum: 3650 },
 } as const;
 
-const freshness = command({
+export const freshnessReport = command({
   identity: reportIdentity,
   route: ["freshness", "report"],
   summary: `Ask the engine which accepted ledger claims fail on each coming date, and report the first failing day. It writes nothing. ${callerProgramDisclosure}`,
@@ -152,12 +149,3 @@ const freshness = command({
     );
   },
 });
-
-const check = recordCheckCommand(
-  checkIdentity,
-  ["evidence", "check"],
-  "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
-  (kind) => evidenceFindingKinds.has(kind),
-);
-
-export const evidenceCommands = [check, freshness] as const;

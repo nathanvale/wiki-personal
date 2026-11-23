@@ -5,7 +5,7 @@ import {
   families,
   familyFreeFolders,
   reservedFamilies,
-} from "../src/families/family-table.ts";
+} from "../src/families/rules.ts";
 import { root, wiki } from "./support/wiki.ts";
 
 const homeFolders = [

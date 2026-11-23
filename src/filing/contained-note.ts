@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { isFile } from "./markdown-files.ts";
+import { isFile } from "../shared/markdown-files.ts";
 
 export type ContainedNote =
   | { readonly kind: "read"; readonly text: string }

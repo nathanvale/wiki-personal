@@ -94,7 +94,7 @@
     "zones": [
       {
         "name": "entry",
-        "patterns": ["src/cli.ts", "src/commands.ts", "src/commands/**"]
+        "patterns": ["src/cli.ts", "src/commands.ts"]
       },
       {
         "name": "rules",
@@ -102,30 +102,18 @@
       },
       {
         "name": "shared",
-        "patterns": [
-          "src/shared/**",
-          "src/wiki/**",
-          "src/families/family-table.ts"
-        ]
+        "patterns": ["src/shared/**"]
       },
       {
         "name": "subject",
         "patterns": ["src/*/**"],
         "autoDiscover": ["src"]
-      },
-      {
-        "name": "flat",
-        "patterns": ["src/**"]
       }
     ],
     "rules": [
       {
         "from": "entry",
-        "allow": ["entry", "rules", "shared", "subject", "flat"]
-      },
-      {
-        "from": "flat",
-        "allow": ["flat", "rules"]
+        "allow": ["entry", "rules", "shared", "subject"]
       },
       {
         "from": "rules",

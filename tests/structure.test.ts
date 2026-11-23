@@ -12,15 +12,15 @@ function sourceFiles(folder: string): string[] {
   );
 }
 
-test("only src/wiki reads files, so every rule can be judged on data alone", () => {
+test("only four reader files read from disk, so every rule can be judged on data alone", () => {
   const readers = sourceFiles("src").filter((path) =>
     /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
-    "src/wiki/contained-note.ts",
-    "src/wiki/gate-policy.ts",
-    "src/wiki/ledgers.ts",
-    "src/wiki/markdown-files.ts",
+    "src/families/gate-policy.ts",
+    "src/filing/contained-note.ts",
+    "src/shared/ledgers.ts",
+    "src/shared/markdown-files.ts",
   ]);
 });
 

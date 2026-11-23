@@ -1,9 +1,9 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../families/family-table.ts";
-import { isoDate } from "../wiki/ledgers.ts";
-import { googleContactSources } from "../wiki/contact-handles.ts";
-import { normalized } from "../wiki/markdown-files.ts";
-import { fieldsOf, nonBlank } from "../wiki/values.ts";
+import type { Family, FamilyTable } from "../families/rules.ts";
+import { isoDate } from "../shared/ledgers.ts";
+import { googleContactSources } from "../shared/contact-handles.ts";
+import { normalized } from "../shared/markdown-files.ts";
+import { fieldsOf, nonBlank } from "../shared/values.ts";
 
 export type UnmappedProperty = {
   readonly key: string;

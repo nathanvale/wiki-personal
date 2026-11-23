@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ownedMarkdownFiles } from "../src/wiki/markdown-files.ts";
+import { ownedMarkdownFiles } from "../src/shared/markdown-files.ts";
 import {
   pathsGivenToRumdl,
   recordingRumdl,

@@ -1,21 +1,18 @@
 import { posix, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../families/family-table.ts";
-import {
-  isPlaygroundNote,
-  planPlaygroundFiling,
-} from "../filing/playground.ts";
-import type { FilingPlan } from "../filing/playground.ts";
-import { checkRecord } from "../records/check-record.ts";
-import { findDuplicates } from "../records/duplicate-groups.ts";
+import { familyTable } from "../families/rules.ts";
+import { isPlaygroundNote, planPlaygroundFiling } from "./playground.ts";
+import type { FilingPlan } from "./playground.ts";
+import { checkRecord } from "../shared/check-record.ts";
+import { findDuplicates } from "../shared/duplicate-groups.ts";
 import {
   folderOf,
   isWikiRoot,
   parseNote,
   readRecords,
-} from "../wiki/markdown-files.ts";
-import { readContainedNote } from "../wiki/contained-note.ts";
-import { melbourneDay } from "../wiki/values.ts";
+} from "../shared/markdown-files.ts";
+import { readContainedNote } from "./contained-note.ts";
+import { melbourneDay } from "../shared/values.ts";
 import {
   noInput,
   noWikiRoot,
@@ -26,7 +23,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "./shared.ts";
+} from "../shared/wiki-command.ts";
 
 const planIdentity = "wiki-personal.filing.plan";
 

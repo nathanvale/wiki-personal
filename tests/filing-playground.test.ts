@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { contractFor, runInProcess } from "agent-cli-kernel";
-import { filingCommandsFor } from "../src/commands/filing.ts";
+import { filingCommandsFor } from "../src/filing/plan.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan carries source summary and claim text across word for word without special-case rewrites", () => {
