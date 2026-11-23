@@ -69,3 +69,22 @@ JEV agreed on eight of eight answers and changed zero manual decisions. This est
 ## Checks
 
 Family and evidence checks found zero issues across three records. Duplicate check found zero groups. Family drift found zero table differences (no external gate policy supplied), renames plan proposed zero changes, and notes check found zero Markdown issues in 11 files. The repository check passed, including 179 tests. Top-level help and shortlist help both ran. The kernel verification sweep passed 176 discovery checks. The specific person-card regression failed against the old parser (exit 2), then passed alongside the other 40 shortlist tests.
+
+## Repeat the shortlist comparison locally
+
+From this worktree, these commands copy the five originals into a fresh private directory. The two reports can be compared with the saved observations. Neither command sends data or changes the disposable wiki.
+
+```sh
+pilot_copy=$(mktemp -d)
+git archive 4dba467 wiki | tar -x -C "$pilot_copy"
+old_vault="$HOME/code/my-second-brain/context"
+new_vault="$HOME/code/my-second-brain-playground"
+copy_inbox="$pilot_copy/wiki/inbox"
+cp "$old_vault/products/benq-screenbar-pro.md" "$copy_inbox/lamp.md"
+cp "$new_vault/projects/christmas-return-holiday-2026/README.md" "$copy_inbox/holiday.md"
+cp "$old_vault/projects/holiday-sydney-christmas-2026.md" "$copy_inbox/sydney.md"
+cp "$old_vault/people/melanie.md" "$copy_inbox/person-old.md"
+cp "$new_vault/people/melanie.md" "$copy_inbox/person-new.md"
+bun run start inbox shortlist --wiki "$pilot_copy"
+bun run start inbox shortlist --wiki "$pilot_copy" --person-cards
+```
