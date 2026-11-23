@@ -1,155 +1,77 @@
+import { resolve } from "node:path";
+import { command } from "agent-cli-kernel";
+import { driftFindings } from "./drift-findings.ts";
+import { readHeadingRules } from "./gate-policy.ts";
+import { isWikiRoot, readFamilyTemplates } from "../shared/markdown-files.ts";
 import {
-  renderHeadingRules,
-  renderFamilyTemplate,
-  familyTemplatePath,
-} from "./family-templates.ts";
-import type { HeadingRule } from "./family-templates.ts";
-import { families } from "./rules.ts";
-import type { FamilyTemplateFile } from "../shared/markdown-files.ts";
-import type { InstalledHeadingRules } from "./gate-policy.ts";
-import { fieldsOf, unixLineEndings } from "../shared/values.ts";
+  noInput,
+  noWikiRoot,
+  preconditionUnmet,
+  report,
+  stringOption,
+  succeeded,
+  wikiOption,
+  wikiStations,
+} from "../shared/wiki-command.ts";
 
-export type DriftFinding = {
-  readonly path: string;
-  readonly kind:
-    | "template-missing"
-    | "template-differs"
-    | "template-unexpected"
-    | "gate-policy-unreadable"
-    | "rule-missing"
-    | "rule-differs"
-    | "rule-unexpected";
-  readonly detail: string;
-};
+const driftIdentity = "wiki-personal.families.drift";
 
-export type InstalledGatePolicy = {
-  readonly path: string;
-  readonly headingRules: InstalledHeadingRules;
-};
-
-function plain(text: string): string {
-  return unixLineEndings(text).trimEnd();
-}
-
-function templateFinding(
-  path: string,
-  expected: string,
-  found: FamilyTemplateFile | undefined,
-): DriftFinding[] {
-  if (found === undefined)
-    return [
-      {
-        path,
-        kind: "template-missing",
-        detail:
-          "the family table defines this family template and the wiki has no file",
-      },
-    ];
-  if (found.text === null)
-    return [
-      { path, kind: "template-differs", detail: "the path is not a file" },
-    ];
-  if (found.text === expected) return [];
-  const detail =
-    plain(found.text) === plain(expected)
-      ? "only line endings or the final newline differ"
-      : "the content differs from what the family table renders";
-  return [{ path, kind: "template-differs", detail }];
-}
-
-function templateDrift(
-  templates: readonly FamilyTemplateFile[],
-): DriftFinding[] {
-  const expected = new Map(
-    families.map((family) => [
-      familyTemplatePath(family),
-      renderFamilyTemplate(family),
-    ]),
-  );
-  const extra = templates
-    .filter(
-      (template) => template.text !== null && !expected.has(template.path),
-    )
-    .map(
-      (template): DriftFinding => ({
-        path: template.path,
-        kind: "template-unexpected",
-        detail: "no family in the family table owns this family template",
-      }),
-    );
-  const fromTable = [...expected].flatMap(([path, text]) =>
-    templateFinding(
-      path,
-      text,
-      templates.find((template) => template.path === path),
-    ),
-  );
-  return [...fromTable, ...extra];
-}
-
-function sameRule(installed: unknown, expected: HeadingRule): boolean {
-  const rule = fieldsOf(installed);
-  const optional: unknown = rule?.["optional"];
-  return (
-    rule?.["family"] === expected.family &&
-    rule["template"] === expected.template &&
-    Array.isArray(optional) &&
-    optional.length === expected.optional.length &&
-    expected.optional.every((heading, index) => optional[index] === heading)
-  );
-}
-
-function ruleDrift(gatePolicy: InstalledGatePolicy): DriftFinding[] {
-  const installed = gatePolicy.headingRules;
-  if (!installed.ok)
-    return [
-      {
-        path: gatePolicy.path,
-        kind: "gate-policy-unreadable",
-        detail: installed.detail,
-      },
-    ];
-  const expected = new Map(Object.entries(renderHeadingRules()));
-  const fromTable = [...expected].flatMap(([folder, rule]): DriftFinding[] => {
-    if (!installed.rules.has(folder))
-      return [
-        {
-          path: folder,
-          kind: "rule-missing",
-          detail: `the gate policy has no heading rule for ${rule.family}`,
-        },
-      ];
-    return sameRule(installed.rules.get(folder), rule)
-      ? []
-      : [
-          {
-            path: folder,
-            kind: "rule-differs",
-            detail: `installed ${JSON.stringify(installed.rules.get(folder))}`,
-          },
-        ];
-  });
-  const extra = [...installed.rules.keys()]
-    .filter((folder) => !expected.has(folder))
-    .map(
-      (folder): DriftFinding => ({
-        path: folder,
-        kind: "rule-unexpected",
-        detail: "no family in the family table owns this folder",
-      }),
-    );
-  return [...fromTable, ...extra];
-}
-
-export function familiesDrift(
-  templates: readonly FamilyTemplateFile[],
-  gatePolicy: InstalledGatePolicy | null,
-): { gatePolicyCompared: boolean; findings: DriftFinding[] } {
-  return {
-    gatePolicyCompared: gatePolicy?.headingRules.ok ?? false,
-    findings: [
-      ...templateDrift(templates),
-      ...(gatePolicy === null ? [] : ruleDrift(gatePolicy)),
+export const familiesDrift = command({
+  identity: driftIdentity,
+  route: ["families", "drift"],
+  summary:
+    "Report where installed family templates and gate heading rules differ from the family table.",
+  input: {
+    ...noInput,
+    options: [
+      wikiOption,
+      stringOption(
+        "--gate-policy",
+        "Path to the gate policy file. Without it, only the installed family templates are compared.",
+        false,
+      ),
+      stringOption(
+        "--pilot",
+        "The name to read in the gate policy file, which calls a registered wiki a pilot. Defaults to personal.",
+        false,
+        64,
+      ),
     ],
-  };
-}
+    constraints: [
+      { kind: "requires", ifPresent: "--pilot", thenPresent: "--gate-policy" },
+    ],
+  },
+  capabilities: {},
+  stations: wikiStations(driftIdentity),
+  run: (input, context) => {
+    const wikiRoot = resolve(input["--wiki"]);
+    if (!isWikiRoot(wikiRoot))
+      return context.result(preconditionUnmet(driftIdentity), noWikiRoot);
+    const gatePolicyPath =
+      input["--gate-policy"] === undefined
+        ? null
+        : resolve(input["--gate-policy"]);
+    const gatePolicy =
+      gatePolicyPath === null
+        ? null
+        : {
+            path: gatePolicyPath,
+            headingRules: readHeadingRules(
+              gatePolicyPath,
+              input["--pilot"] ?? "personal",
+            ),
+          };
+    const found = driftFindings(readFamilyTemplates(wikiRoot), gatePolicy);
+    const notCompared =
+      gatePolicy === null
+        ? " The gate policy was not compared: pass --gate-policy to compare its heading rules."
+        : "";
+    return context.result(
+      succeeded(driftIdentity),
+      report(
+        `${found.findings.length} differences from the family table.${notCompared}`,
+        found,
+      ),
+    );
+  },
+});

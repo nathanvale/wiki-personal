@@ -1,12 +1,16 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command } from "agent-cli-kernel";
 import { evidenceCommands } from "./commands/evidence.ts";
-import { familyCommands } from "./commands/families.ts";
+import { familiesCheck } from "./families/check.ts";
+import { familiesDrift } from "./families/drift.ts";
+import { familiesList } from "./families/list.ts";
+import { familiesRender } from "./families/render.ts";
 import { filingCommands } from "./commands/filing.ts";
 import { historyCommands } from "./commands/history.ts";
 import { inboxShortlistCommand } from "./commands/inbox.ts";
 import { notesCommands } from "./commands/notes.ts";
 import { recordCommands } from "./commands/records.ts";
+import { renamesPlan } from "./renames/plan.ts";
 
 const noInput = {
   arguments: [],
@@ -48,7 +52,11 @@ const status = command({
 
 export const commands = [
   status,
-  ...familyCommands,
+  familiesList,
+  familiesRender,
+  familiesCheck,
+  familiesDrift,
+  renamesPlan,
   ...filingCommands,
   ...evidenceCommands,
   ...recordCommands,
