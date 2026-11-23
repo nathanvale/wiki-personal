@@ -1,8 +1,23 @@
 import { dirname, relative, resolve } from "node:path";
-import { findingGroupOrder } from "./causes.ts";
-import type { NotesFindingGroupCause } from "./causes.ts";
 
 export const pinnedRumdlVersion = "0.3.5";
+
+export type NotesFindingGroupCause =
+  | "DOMAIN_NOTES_BROKEN_LINKS"
+  | "DOMAIN_NOTES_HEADING_STRUCTURE"
+  | "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT"
+  | "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX"
+  | "DOMAIN_NOTES_WHITESPACE_AND_ENCODING"
+  | "DOMAIN_NOTES_UNMAPPED_RULE";
+
+const findingGroupOrder: readonly NotesFindingGroupCause[] = [
+  "DOMAIN_NOTES_BROKEN_LINKS",
+  "DOMAIN_NOTES_HEADING_STRUCTURE",
+  "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
+  "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX",
+  "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
+  "DOMAIN_NOTES_UNMAPPED_RULE",
+];
 
 export type RawRumdlFinding = {
   readonly file: string;
