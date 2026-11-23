@@ -1,0 +1,107 @@
+{
+  "rows": [
+    {
+      "tickets": ["MAG-195", "MAG-196"],
+      "claim": "Overall itinerary",
+      "decision": "Planned future travel, not completed travel",
+      "indexOnly": "Supported: status planned",
+      "support": [
+        ["holiday", "status: planned"],
+        ["planning", "| Sat 26 December | Leave Sydney with Muffin"]
+      ]
+    },
+    {
+      "tickets": ["MAG-195", "MAG-196"],
+      "claim": "Holbrook room",
+      "decision": "Reported booked for 26 to 27 December; do not infer paid or pet permission",
+      "indexOnly": "Hold: no booked room evidence in index",
+      "support": [
+        ["planning", "- **Holbrook Motel booked by Melanie:**"],
+        ["planning", "The screenshots do not establish payment status"]
+      ]
+    },
+    {
+      "tickets": ["MAG-195", "MAG-196"],
+      "claim": "Hadley's room",
+      "decision": "Confirmed three-night future stay, no prepayment",
+      "indexOnly": "Hold: no confirmed hotel evidence in index",
+      "support": [
+        [
+          "planning",
+          "- Hadley's Orient Hotel live page states the stay is confirmed:"
+        ]
+      ]
+    },
+    {
+      "tickets": ["MAG-195", "MAG-196"],
+      "claim": "MONA activity",
+      "decision": "Paid and confirmed for 31 December, not an already attended visit",
+      "indexOnly": "Hold: no activity payment evidence in index",
+      "support": [["planning", "- **MONA paid and confirmed:**"]]
+    },
+    {
+      "tickets": ["MAG-195", "MAG-196"],
+      "claim": "Muffin's room permission",
+      "decision": "Unresolved condition despite a booked room",
+      "indexOnly": "Hold: no room permission result in index",
+      "support": [
+        [
+          "planning",
+          "Permission for Muffin in the Queen room remains unverified."
+        ]
+      ]
+    },
+    {
+      "tickets": ["MAG-196"],
+      "claim": "Holbrook payment",
+      "decision": "Unknown payment status, not paid from booking evidence alone",
+      "indexOnly": "Hold: no payment evidence in index",
+      "support": [
+        ["planning", "The screenshots do not establish payment status"]
+      ]
+    },
+    {
+      "tickets": ["MAG-197"],
+      "claim": "Older return proposal",
+      "decision": "Superseded for this return; use 26 December Holbrook and 29 December to 1 January Hobart",
+      "indexOnly": "Hold: old Sydney source alone cannot establish replacement",
+      "support": [
+        ["sydney", "- **When:**"],
+        [
+          "reconciliation",
+          "Nathan's September conversation supersedes the older proposed return dates"
+        ],
+        [
+          "reconciliation",
+          "which supersedes the original three-option comparison"
+        ],
+        ["planning", "| Sat 26 December | Leave Sydney with Muffin"],
+        ["planning", "| Tue 29 December | Fly Melbourne to Hobart"]
+      ]
+    },
+    {
+      "tickets": ["MAG-197"],
+      "claim": "Outward Sydney accommodation",
+      "decision": "Retain historical booked Mona Vale 21 to 26 December as wider-trip context; no new live reservation check",
+      "indexOnly": "Supported from original Sydney source: outward accommodation recorded booked",
+      "support": [
+        ["sydney", "- **Dates lock the front of the trip:**"],
+        [
+          "reconciliation",
+          "These are saved research and booking records, not a live reservation check."
+        ],
+        ["reconciliation", "The June project records **Mona Beach House"]
+      ]
+    },
+    {
+      "tickets": ["MAG-197"],
+      "claim": "Separate outward project",
+      "decision": "Hold the filing preference for Nathan; no separate project created",
+      "indexOnly": "Hold: family boundary and split preference remain undecided",
+      "support": [
+        ["sydney", "- **Dates lock the front of the trip:**"],
+        ["reconciliation", "Those are historical proposals."]
+      ]
+    }
+  ]
+}
