@@ -1,9 +1,8 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { findDuplicates } from "../shared/duplicate-groups.ts";
-import { findRecord } from "../records/find.ts";
+import { findMatches } from "./matches.ts";
 import { readLedgers } from "../shared/ledgers.ts";
-import { readRecords, isWikiRoot } from "../shared/markdown-files.ts";
+import { isWikiRoot, readRecords } from "../shared/markdown-files.ts";
 import {
   noInput,
   noWikiRoot,
@@ -11,38 +10,13 @@ import {
   report,
   stringOption,
   succeeded,
-  wikiInput,
   wikiOption,
   wikiStations,
 } from "../shared/wiki-command.ts";
 
-const duplicatesIdentity = "wiki-personal.duplicates.check";
 const findIdentity = "wiki-personal.find.record";
 
-const duplicates = command({
-  identity: duplicatesIdentity,
-  route: ["duplicates", "check"],
-  summary:
-    "Report notes that share a record ID, or a title or alias within one family.",
-  input: wikiInput,
-  capabilities: {},
-  stations: wikiStations(duplicatesIdentity),
-  run: (input, context) => {
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(duplicatesIdentity), noWikiRoot);
-    const found = findDuplicates(readRecords(wikiRoot));
-    return context.result(
-      succeeded(duplicatesIdentity),
-      report(
-        `${found.duplicates.length} duplicate groups in ${found.notes} notes.`,
-        found,
-      ),
-    );
-  },
-});
-
-const find = command({
+export const findRecord = command({
   identity: findIdentity,
   route: ["find", "record"],
   summary:
@@ -74,7 +48,7 @@ const find = command({
     const wikiRoot = resolve(input["--wiki"]);
     if (!isWikiRoot(wikiRoot))
       return context.result(preconditionUnmet(findIdentity), noWikiRoot);
-    const found = findRecord(
+    const found = findMatches(
       readRecords(wikiRoot),
       readLedgers(wikiRoot),
       input["--query"],
@@ -89,5 +63,3 @@ const find = command({
     );
   },
 });
-
-export const recordCommands = [duplicates, find] as const;

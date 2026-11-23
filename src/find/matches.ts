@@ -59,7 +59,7 @@ function answerOf(matches: number): Found["answer"] {
   return matches === 1 ? "one" : "several";
 }
 
-export function findRecord(
+export function findMatches(
   notes: readonly Note[],
   ledgers: Ledgers,
   query: string,
