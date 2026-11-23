@@ -8,6 +8,7 @@ import type {
 } from "agent-cli-kernel";
 import { programDetails } from "agent-cli-kernel/addons/programs";
 import {
+  hasLinkedTemplatesFolder,
   isFile,
   isWikiRoot,
   markdownTargets,
@@ -22,6 +23,7 @@ import {
   parseRumdlVersion,
   partitionExternalRelativeLinks,
   pinnedRumdlVersion,
+  relativeNotePath,
 } from "./rules.ts";
 import type { RawRumdlFinding, SkippedExternalLink } from "./rules.ts";
 
@@ -217,6 +219,8 @@ async function executeRumdlCheck(
       configPath,
       "--no-cache",
       "--deny-config-warnings",
+      "--show-full-path",
+      "--no-exclude",
       "--output-format",
       "json",
       ...targets,
@@ -309,6 +313,7 @@ function buildCheckOutcome(options: {
   readonly configPath: string;
   readonly targets: readonly string[];
   readonly filesChecked: number;
+  readonly isExcluded: (wikiRelativePath: string) => boolean;
   readonly rumdlVersion: string;
   readonly durationMilliseconds: number;
 }): NotesCheckOutcome {
@@ -318,11 +323,15 @@ function buildCheckOutcome(options: {
     configPath,
     targets,
     filesChecked,
+    isExcluded,
     rumdlVersion,
     durationMilliseconds,
   } = options;
+  const checkedFindings = rawFindings.filter(
+    (finding) => !isExcluded(relativeNotePath(request.wikiRoot, finding.file)),
+  );
   const { inWikiFindings, skippedExternalLinks } =
-    partitionExternalRelativeLinks(rawFindings, request.wikiRoot);
+    partitionExternalRelativeLinks(checkedFindings, request.wikiRoot);
   const groups = groupFindings(inWikiFindings, request.wikiRoot);
   const findingsByLabel = countFindingsByLabel(groups);
   const groupSummary: JsonValue = groups.map((group) => ({
@@ -404,6 +413,15 @@ export async function runNotesCheck(
         "That path is not a wiki root: it has no wiki/ folder inside it.",
     };
   }
+  if (hasLinkedTemplatesFolder(request.wikiRoot)) {
+    return {
+      kind: "refused",
+      causeCode:
+        "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+      message:
+        "The templates/ folder in that wiki root is a symlink, and notes check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run notes check again.",
+    };
+  }
   const configPath =
     request.configOverride === undefined
       ? join(request.repoRoot, ".rumdl.toml")
@@ -456,7 +474,7 @@ export async function runNotesCheck(
       message: `${targetResult.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
     };
   }
-  const { targets, filesChecked } = targetResult;
+  const { targets, filesChecked, isExcluded } = targetResult;
   const executed = await executeRumdlCheck(
     request,
     executable,
@@ -473,6 +491,7 @@ export async function runNotesCheck(
     configPath,
     targets,
     filesChecked,
+    isExcluded,
     rumdlVersion: versionCheck.version,
     durationMilliseconds: executed.durationMilliseconds,
   });

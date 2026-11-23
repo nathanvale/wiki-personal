@@ -41,12 +41,13 @@ Ada Lovelace is a clean fixture note with prose intentionally longer than eighty
 export function runNotesCheck(
   args: readonly string[],
   extraEnv: Readonly<Record<string, string>> = {},
+  workingDirectory: string = root,
 ): { readonly exitCode: number; readonly envelope: NotesCheckEnvelope } {
   const stateHome = wikiFixture({});
   const run = Bun.spawnSync(
-    ["bun", "src/cli.ts", "notes", "check", ...args, "--json"],
+    ["bun", join(root, "src/cli.ts"), "notes", "check", ...args, "--json"],
     {
-      cwd: root,
+      cwd: workingDirectory,
       env: {
         ...process.env,
         XDG_STATE_HOME: stateHome,
