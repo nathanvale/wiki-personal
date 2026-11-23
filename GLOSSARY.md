@@ -120,8 +120,10 @@ person, with no conflicting identity evidence.
 
 **Hold**:
 Said of an unfiled note on the shortlist that matches no filed person or more
-than one, or whose identity evidence conflicts, such as two record IDs or a
-record ID that no filed person has.
+than one, that has an uncertain name, or whose identity evidence conflicts,
+such as two record IDs or a record ID that no filed person has. A one-word
+name is uncertain when a capitalised word follows it, as in "May Pike" or
+"May I", unless the two words are a filed person's full name.
 
 **Source format**:
 The way one old vault writes a note, such as the playground's short person

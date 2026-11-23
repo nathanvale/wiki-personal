@@ -15,6 +15,14 @@ function holdReason(
     !candidates.some((match) => match.matchedOn === "record-id")
   )
     return `No filed person has record ID ${id}. Check the source ID before choosing a person.`;
+  const uncertain = candidates.flatMap(({ name, followedBy }) =>
+    followedBy === null
+      ? []
+      : [
+          `“${followedBy.mention}” is followed by “${followedBy.word}”, so the note may name someone other than ${name}.`,
+        ],
+  );
+  if (uncertain.length > 0) return uncertain.join(" ");
   if (candidates.length === 0)
     return "No filed person's title or alias matched.";
   if (candidates.length > 1) {

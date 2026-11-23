@@ -75,8 +75,6 @@ const may = {
 };
 
 test.each([
-  ["a different surname", "May Pike will collect the chairs."],
-  ["a surname on a wrapped line", "May\nPike will collect the chairs."],
   ["a modal verb", "The hall may reopen tomorrow."],
   [
     "an inline link destination",
@@ -226,7 +224,7 @@ test.each([
   [
     "an inline HTML tag does not hide the next word",
     "<u>May</u> Pike will collect the chairs.",
-    { ready: [] },
+    { ready: [], hold: [{ candidates: ["May Bell"] }] },
   ],
   [
     "text inside a block HTML element is visible",
@@ -257,4 +255,64 @@ test.each([
   expect(verdict({ ...may, ...bill, [notePath]: body })).toMatchObject(
     expected,
   );
+});
+
+const ari = {
+  [moss]: record("person", "Ari Moss", "P-31", ["Ari"]),
+};
+const pike =
+  "“May” is followed by “Pike”, so the note may name someone other than May Bell.";
+
+test.each([
+  [
+    "a capitalised pronoun",
+    "Ari Moss told May I can collect the chairs.",
+    {
+      ready: [],
+      hold: [
+        {
+          candidates: ["Ari Moss", "May Bell"],
+          reason:
+            "“May” is followed by “I”, so the note may name someone other than May Bell.",
+        },
+      ],
+    },
+  ],
+  [
+    "another person's surname",
+    "May Pike will collect the chairs.",
+    { ready: [], hold: [{ candidates: ["May Bell"], reason: pike }] },
+  ],
+  [
+    "another person's surname on a wrapped line",
+    "May\nPike will collect the chairs.",
+    { ready: [], hold: [{ candidates: ["May Bell"], reason: pike }] },
+  ],
+  [
+    "the filed person's own surname",
+    "Ari Moss will bring the spare key.",
+    readyFor("Ari Moss"),
+  ],
+  [
+    "a sentence-start name",
+    "Ari will bring the spare key.",
+    readyFor("Ari Moss"),
+  ],
+])(
+  "keeps a one-word name followed by a capitalised word as uncertain: %s",
+  (_, body, expected) => {
+    expect(verdict({ ...may, ...ari, [notePath]: body })).toMatchObject(
+      expected,
+    );
+  },
+);
+
+test("a second filed Ari is not a candidate inside Ari Moss's full name", () => {
+  expect(
+    verdict({
+      ...ari,
+      [reed]: record("person", "Ari Reed", "P-72", ["Ari"]),
+      [notePath]: "Ari Moss will bring the spare key.",
+    }),
+  ).toEqual(readyFor("Ari Moss"));
 });
