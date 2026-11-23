@@ -97,7 +97,12 @@ function wordsOf(path: string): string[] {
       part.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/),
     )
     .map((word) => word.toLowerCase())
-    .flatMap((word) => [word, word.replace(/s$/, ""), word.replace(/es$/, "")]);
+    .flatMap((word) => [
+      word,
+      word.replace(/s$/, ""),
+      word.replace(/es$/, ""),
+      word.replace(/ies$/, "y"),
+    ]);
 }
 
 test.each([
@@ -108,6 +113,10 @@ test.each([
   ["src/find/ContactIssues.ts", "issue"],
   ["config/vaultRules.mjs", "vault"],
   ["src/find/lapses.ts", "lapse"],
+  ["src/find/entries.ts", "entry"],
+  ["src/find/contactCategories.ts", "category"],
+  ["src/find/Taxonomies.ts", "taxonomy"],
+  ["change-notes/sourceExpiries.json", "expiry"],
 ])("the name splitter finds the word in %s", (path, word) => {
   expect(wordsOf(path)).toContain(word);
 });
