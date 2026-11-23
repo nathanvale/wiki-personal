@@ -1,0 +1,10 @@
+{
+  "A_family": "product",
+  "B_family": "product",
+  "C_family": "project",
+  "D_family": "person",
+  "A_ownership": "owned",
+  "B_ownership": "considered",
+  "C_trip": "planned",
+  "D_identity": "P8"
+}

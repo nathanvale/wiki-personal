@@ -1,0 +1,98 @@
+{
+  "model": "jev-1.14.0",
+  "requestKey": "synthetic-wiki-intake-20261124-four-notes-v1",
+  "state": {
+    "existing_people": {
+      "P7": {
+        "display_name": "Tavi Quill",
+        "alias": "Tav"
+      },
+      "P8": {
+        "display_name": "Tavi Reed",
+        "alias": "Tav"
+      }
+    },
+    "A": "The copper whirler arrived yesterday. I bolted it onto my bench and ran the first spool. I also bookmarked its larger sibling. Subject: the copper whirler.",
+    "B": "The blue sifter is on my shortlist. I saved the shop listing to compare sizes and closed the cart.",
+    "C": "Tav and I have berths reserved for next month on the Mossbank ferry. We still need to set off. This page is our crossing plan.",
+    "D": "Imported person card: Tav. Registry ID P8. Contact pointer directory:card-82."
+  },
+  "questions": {
+    "A_family": {
+      "type": "choice",
+      "instructions": "Identify the primary subject of note A.",
+      "criteria": {
+        "product": "The subject is an item of equipment.",
+        "project": "The subject is a trip being organized.",
+        "person": "The subject is an individual person record.",
+        "unclear": "The primary subject is ambiguous."
+      }
+    },
+    "B_family": {
+      "type": "choice",
+      "instructions": "Identify the primary subject of note B.",
+      "criteria": {
+        "product": "The subject is an item of equipment.",
+        "project": "The subject is a trip being organized.",
+        "person": "The subject is an individual person record.",
+        "unclear": "The primary subject is ambiguous."
+      }
+    },
+    "C_family": {
+      "type": "choice",
+      "instructions": "Identify the primary subject of note C.",
+      "criteria": {
+        "product": "The subject is an item of equipment.",
+        "project": "The subject is a trip being organized.",
+        "person": "The subject is an individual person record.",
+        "unclear": "The primary subject is ambiguous."
+      }
+    },
+    "D_family": {
+      "type": "choice",
+      "instructions": "Identify the primary subject of note D.",
+      "criteria": {
+        "product": "The subject is an item of equipment.",
+        "project": "The subject is a trip being organized.",
+        "person": "The subject is an individual person record.",
+        "unclear": "The primary subject is ambiguous."
+      }
+    },
+    "A_ownership": {
+      "type": "choice",
+      "instructions": "What is supported about the subject item in note A?",
+      "criteria": {
+        "owned": "The writer acquired the subject item.",
+        "considered": "The writer is considering acquiring the item.",
+        "unclear": "Ownership is undetermined."
+      }
+    },
+    "B_ownership": {
+      "type": "choice",
+      "instructions": "What is supported about the subject item in note B?",
+      "criteria": {
+        "owned": "The writer acquired the subject item.",
+        "considered": "The writer is considering acquiring the item.",
+        "unclear": "Ownership is undetermined."
+      }
+    },
+    "C_trip": {
+      "type": "choice",
+      "instructions": "What stage of travel does C establish?",
+      "criteria": {
+        "planned": "The journey is in the future.",
+        "taken": "The journey has happened.",
+        "unclear": "The journey timing is undetermined."
+      }
+    },
+    "D_identity": {
+      "type": "choice",
+      "instructions": "Which existing person does D identify?",
+      "criteria": {
+        "P7": "The person registered as P7.",
+        "P8": "The person registered as P8.",
+        "unclear": "A unique registry identity cannot be established."
+      }
+    }
+  }
+}
