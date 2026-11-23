@@ -44,9 +44,12 @@ const conservedSourceValues = [
     value: "qmd://vault/context/people/zinnia.md",
     seenAs: "my-second-brain-playground/people/zinnia.md",
   },
+  { key: "constructor", value: "zz-constructor", seenAs: "zz-constructor" },
+  { key: "toString", value: "zz-to-string", seenAs: "zz-to-string" },
+  { key: "__proto__", value: "zz-proto", seenAs: "zz-proto" },
 ];
 
-test("filing plan carries every source front matter value and a differing first heading into the planned record or an unmapped list, for every family", () => {
+test("filing plan carries every source front matter value, a differing first heading and a section named after a built-in property into the planned record or an unmapped list, for every family", () => {
   expect([...familyTable.families.map((item) => item.family)].sort()).toEqual(
     everyFamilyName,
   );
@@ -71,6 +74,9 @@ test("filing plan carries every source front matter value and a differing first 
       "sources:",
       "  - ../../zz-older-vault/people/zinnia.md",
       "  - qmd://vault/context/people/zinnia.md",
+      "constructor: zz-constructor",
+      "toString: zz-to-string",
+      "__proto__: zz-proto",
       "---",
       "",
       "# Zinnia Heading Text",
@@ -78,6 +84,10 @@ test("filing plan carries every source front matter value and a differing first 
       "## Open Questions",
       "",
       "- Invented question.",
+      "",
+      "## Constructor",
+      "",
+      "Zinnia constructor section body.",
       "",
     ].join("\n"),
   });
@@ -95,13 +105,13 @@ test("filing plan carries every source front matter value and a differing first 
       "--title",
       "Zinnia Planned",
     );
-    const data = envelope.result.data;
+    const data = (envelope.result.data as Record<string, unknown> | null) ?? {};
     const recordText = String(data["record"]);
-    const unmappedProperties = data["unmappedProperties"] as {
+    const unmappedProperties = (data["unmappedProperties"] ?? []) as {
       key: string;
       value: string;
     }[];
-    const unmappedText = data["unmappedText"] as {
+    const unmappedText = (data["unmappedText"] ?? []) as {
       section: string;
       text: string;
     }[];
@@ -116,10 +126,12 @@ test("filing plan carries every source front matter value and a differing first 
           ),
       )
       .map((item) => `${item.key}: ${item.value}`);
-    const headingKept =
-      recordText.includes("Zinnia Heading Text") ||
-      unmappedText.some((entry) => entry.text.includes("Zinnia Heading Text"));
-    return { family, exitCode, lost, headingKept };
+    const kept = (text: string) =>
+      recordText.includes(text) ||
+      unmappedText.some((entry) => entry.text.includes(text));
+    const headingKept = kept("Zinnia Heading Text");
+    const sectionKept = kept("Zinnia constructor section body.");
+    return { family, exitCode, lost, headingKept, sectionKept };
   });
   expect(outcomes).toEqual(
     everyFamilyName.map((family) => ({
@@ -127,6 +139,7 @@ test("filing plan carries every source front matter value and a differing first 
       exitCode: 0,
       lost: [],
       headingKept: true,
+      sectionKept: true,
     })),
   );
 });

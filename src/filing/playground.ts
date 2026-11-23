@@ -222,70 +222,72 @@ type SectionMapper = (
   state: SectionMappingState,
 ) => boolean;
 
-const sectionMappers: Readonly<Record<string, SectionMapper>> = {
-  provenance: (section, state) => {
-    if (section.body !== "")
-      state.provenanceParts.push(
+const sectionMappers: ReadonlyMap<string, SectionMapper> = new Map(
+  Object.entries({
+    provenance: (section, state) => {
+      if (section.body !== "")
+        state.provenanceParts.push(
+          rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+        );
+      return true;
+    },
+    "relationship profile": (section, state) => {
+      if (!state.familyHeadingKeys.has("context")) return false;
+      const mapped = mapRelationshipProfile(
+        section.body,
+        state.unmappedHeadings,
+        state.unmappedText,
+      );
+      appendIfPresent(
+        state.mapped,
+        "context",
+        mapped === null
+          ? null
+          : rebasedLinks(mapped, state.sourceFolder, state.recordFolder),
+      );
+      return true;
+    },
+    context: (section, state) => {
+      if (!state.familyHeadingKeys.has("context")) return false;
+      appendIfPresent(
+        state.mapped,
+        "context",
         rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
       );
-    return true;
-  },
-  "relationship profile": (section, state) => {
-    if (!state.familyHeadingKeys.has("context")) return false;
-    const mapped = mapRelationshipProfile(
-      section.body,
-      state.unmappedHeadings,
-      state.unmappedText,
-    );
-    appendIfPresent(
-      state.mapped,
-      "context",
-      mapped === null
-        ? null
-        : rebasedLinks(mapped, state.sourceFolder, state.recordFolder),
-    );
-    return true;
-  },
-  context: (section, state) => {
-    if (!state.familyHeadingKeys.has("context")) return false;
-    appendIfPresent(
-      state.mapped,
-      "context",
-      rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
-    );
-    return true;
-  },
-  "nathan told us": (section, state) => {
-    if (!state.familyHeadingKeys.has("current relationship context"))
-      return false;
-    appendIfPresent(
-      state.mapped,
-      "current relationship context",
-      mapNathanToldUs(
+      return true;
+    },
+    "nathan told us": (section, state) => {
+      if (!state.familyHeadingKeys.has("current relationship context"))
+        return false;
+      appendIfPresent(
+        state.mapped,
+        "current relationship context",
+        mapNathanToldUs(
+          rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+          state.sourceUpdated,
+          state.playgroundLink,
+          state.borrowedDates,
+        ),
+      );
+      return true;
+    },
+    "open questions": (section, state) => {
+      if (!state.familyHeadingKeys.has("open questions")) return false;
+      appendIfPresent(
+        state.mapped,
+        "open questions",
         rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
-        state.sourceUpdated,
-        state.playgroundLink,
-        state.borrowedDates,
-      ),
-    );
-    return true;
-  },
-  "open questions": (section, state) => {
-    if (!state.familyHeadingKeys.has("open questions")) return false;
-    appendIfPresent(
-      state.mapped,
-      "open questions",
-      rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
-    );
-    return true;
-  },
-};
+      );
+      return true;
+    },
+  } satisfies Record<string, SectionMapper>),
+);
 
 function mapSourceSection(
   section: MarkdownSection,
   state: SectionMappingState,
 ): void {
-  const mapper = sectionMappers[section.key];
+  const mapper = sectionMappers.get(section.key);
   if (mapper === undefined || !mapper(section, state)) {
     state.unmappedHeadings.push(section.name);
     if (section.body !== "")

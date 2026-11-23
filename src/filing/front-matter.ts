@@ -32,8 +32,15 @@ function propertyValues(value: unknown): string[] {
     .filter((item): item is string => item !== null);
 }
 
+function ownProperty(
+  properties: Readonly<Record<string, unknown>>,
+  key: string,
+): unknown {
+  return Object.hasOwn(properties, key) ? properties[key] : undefined;
+}
+
 function holds(planned: PlannedRecord, key: string, value: string): boolean {
-  return propertyValues(planned.properties[key]).includes(value);
+  return propertyValues(ownProperty(planned.properties, key)).includes(value);
 }
 
 function holdsName(planned: PlannedRecord, value: string): boolean {
@@ -46,19 +53,21 @@ function holdsName(planned: PlannedRecord, value: string): boolean {
 
 type CarriedCheck = (value: string, planned: PlannedRecord) => boolean;
 
-const carriedChecks: Readonly<Record<string, CarriedCheck>> = {
-  title: (value, planned) => holdsName(planned, value),
-  aliases: (value, planned) => holdsName(planned, value),
-  person_id: (value, planned) => holds(planned, "record_id", value),
-  record_id: (value, planned) => holds(planned, "record_id", value),
-  sources: (value, planned) => {
-    const link = playgroundSourceLink([value]);
-    return link !== null && planned.text.includes(`](${link})`);
-  },
-  slug: (value, planned) => value === planned.slug,
-  updated: (value, planned) =>
-    planned.updatedBorrowed || holds(planned, "updated", value),
-};
+const carriedChecks: ReadonlyMap<string, CarriedCheck> = new Map(
+  Object.entries({
+    title: (value, planned) => holdsName(planned, value),
+    aliases: (value, planned) => holdsName(planned, value),
+    person_id: (value, planned) => holds(planned, "record_id", value),
+    record_id: (value, planned) => holds(planned, "record_id", value),
+    sources: (value, planned) => {
+      const link = playgroundSourceLink([value]);
+      return link !== null && planned.text.includes(`](${link})`);
+    },
+    slug: (value, planned) => value === planned.slug,
+    updated: (value, planned) =>
+      planned.updatedBorrowed || holds(planned, "updated", value),
+  } satisfies Record<string, CarriedCheck>),
+);
 
 function uncarriedHandleValues(
   raw: unknown,
@@ -91,7 +100,7 @@ function uncarriedValues(
 ): UnmappedProperty[] {
   if (key === "source_handles") return uncarriedHandleValues(raw, planned);
   const carried =
-    carriedChecks[key] ?? ((value: string) => holds(planned, key, value));
+    carriedChecks.get(key) ?? ((value: string) => holds(planned, key, value));
   return propertyValues(raw)
     .filter((value) => !carried(value, planned))
     .map((value) => ({ key, value }));
