@@ -1,5 +1,14 @@
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { extname, join, relative, resolve } from "node:path";
 import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
 
 export type FamilyTemplateFile = {
@@ -80,6 +89,15 @@ export function normalized(name: string): string {
   return name.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
+export function canonicalWikiRoot(path: string): string {
+  const absolute = resolve(path);
+  try {
+    return realpathSync.native(absolute);
+  } catch {
+    return absolute;
+  }
+}
+
 export function isWikiRoot(wikiRoot: string): boolean {
   return (
     lstatSync(join(wikiRoot, "wiki"), {
@@ -95,6 +113,189 @@ export function isFile(path: string): boolean {
 export function readNoteText(wikiRoot: string, path: string): string | null {
   const full = join(wikiRoot, path);
   return isFile(full) ? readFileSync(full, "utf8") : null;
+}
+
+export function hasLinkedTemplatesFolder(wikiRoot: string): boolean {
+  return (
+    lstatSync(join(wikiRoot, "templates"), {
+      throwIfNoEntry: false,
+    })?.isSymbolicLink() ?? false
+  );
+}
+
+function isExecutableFile(path: string): boolean {
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (info === undefined || !info.isFile()) return false;
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const rumdlFolderScanExtensions: ReadonlySet<string> = new Set([
+  ".md",
+  ".markdown",
+  ".mdx",
+  ".mkd",
+  ".mkdn",
+  ".mdown",
+  ".mdwn",
+  ".qmd",
+  ".rmd",
+]);
+
+const ownedFolders = ["wiki", "templates"] as const;
+
+export type OwnedFiles =
+  | { readonly kind: "listed"; readonly files: readonly string[] }
+  | { readonly kind: "unreadable-settings"; readonly reason: string }
+  | { readonly kind: "linked"; readonly linkedPath: string };
+
+type ExcludeGlobsResult =
+  | { readonly ok: true; readonly globs: readonly Bun.Glob[] }
+  | { readonly ok: false; readonly reason: string };
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if (!Object.hasOwn(error, "code")) return undefined;
+  const code: unknown = Reflect.get(error, "code");
+  return typeof code === "string" ? code : undefined;
+}
+
+function errorReason(error: unknown): string {
+  if (error instanceof Error && error.message.trim() !== "") {
+    return error.message.trim();
+  }
+  return String(error);
+}
+
+function excludeGlobsFromConfig(
+  configPath: string | undefined,
+): ExcludeGlobsResult {
+  if (configPath === undefined) return { ok: true, globs: [] };
+  let raw: string;
+  try {
+    raw = readFileSync(configPath, "utf8");
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return { ok: true, globs: [] };
+    return {
+      ok: false,
+      reason: `Could not read rumdl settings file at ${configPath}: ${errorReason(error)}`,
+    };
+  }
+  try {
+    const parsedConfig = fieldsOf(Bun.TOML.parse(raw));
+    const globalSection = fieldsOf(parsedConfig?.["global"]);
+    return {
+      ok: true,
+      globs: texts(globalSection?.["exclude"]).map(
+        (pattern) => new Bun.Glob(pattern),
+      ),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `Could not parse rumdl settings file at ${configPath}: ${errorReason(error)}`,
+    };
+  }
+}
+
+function isRumdlMarkdownName(name: string): boolean {
+  return rumdlFolderScanExtensions.has(extname(name).toLowerCase());
+}
+
+type Walk = {
+  readonly wikiRoot: string;
+  readonly isExcluded: (wikiRelativePath: string) => boolean;
+  readonly files: string[];
+};
+
+function walkFolder(walk: Walk, folder: string): string | null {
+  const entries = readdirSync(folder, { withFileTypes: true }).sort(
+    (left, right) =>
+      left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    const path = join(folder, entry.name);
+    const wikiRelativePath = relative(walk.wikiRoot, path).replaceAll(
+      "\\",
+      "/",
+    );
+    if (entry.isSymbolicLink()) return wikiRelativePath;
+    if (entry.isDirectory()) {
+      const linked = walkFolder(walk, path);
+      if (linked !== null) return linked;
+    } else if (
+      entry.isFile() &&
+      isRumdlMarkdownName(entry.name) &&
+      !walk.isExcluded(wikiRelativePath)
+    ) {
+      walk.files.push(path);
+    }
+  }
+  return null;
+}
+
+function isRealFolder(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+export function ownedMarkdownFiles(
+  wikiRoot: string,
+  configPath?: string,
+): OwnedFiles {
+  const excluded = excludeGlobsFromConfig(configPath);
+  if (!excluded.ok) {
+    return { kind: "unreadable-settings", reason: excluded.reason };
+  }
+  const walk: Walk = {
+    wikiRoot,
+    isExcluded: (wikiRelativePath) =>
+      excluded.globs.some((glob) => glob.match(wikiRelativePath)),
+    files: [],
+  };
+  for (const folder of ownedFolders) {
+    const path = join(wikiRoot, folder);
+    if (!isRealFolder(path)) continue;
+    const linked = walkFolder(walk, path);
+    if (linked !== null) return { kind: "linked", linkedPath: linked };
+  }
+  return { kind: "listed", files: walk.files };
+}
+
+const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {
+  "darwin-arm64": ["cli-darwin-arm64"],
+  "darwin-x64": ["cli-darwin-x64"],
+  "linux-x64": ["cli-linux-x64", "cli-linux-x64-musl"],
+  "linux-arm64": ["cli-linux-arm64", "cli-linux-arm64-musl"],
+};
+
+function nativeRumdlBinary(repoRoot: string): string | null {
+  const key = `${process.platform}-${process.arch}`;
+  const packages = Object.hasOwn(nativeRumdlPackages, key)
+    ? (nativeRumdlPackages[key] ?? [])
+    : [];
+  for (const name of packages) {
+    const candidate = join(repoRoot, "node_modules/@rumdl", name, "rumdl");
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function resolvePinnedRumdl(
+  repoRoot: string,
+  overridePath: string | undefined,
+): string | null {
+  if (overridePath !== undefined) {
+    const resolved = resolve(overridePath);
+    return isExecutableFile(resolved) ? resolved : null;
+  }
+  const native = nativeRumdlBinary(repoRoot);
+  if (native !== null) return native;
+  const shim = join(repoRoot, "node_modules/.bin/rumdl");
+  return isExecutableFile(shim) ? shim : null;
 }
 
 function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
