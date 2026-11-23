@@ -2,6 +2,87 @@ import { dirname, relative, resolve } from "node:path";
 
 export const pinnedRumdlVersion = "0.3.5";
 
+const pinnedNotesProfile = "node_modules/agent-gates/config/rumdl-notes.toml";
+const checkedFileGlobs: readonly string[] = [
+  "wiki/**/*.md",
+  "templates/**/*.md",
+];
+const inboxFolderGlob = "wiki/inbox/**";
+const allowedSettingsShape = `extends = "${pinnedNotesProfile}" and a [global] table holding only include = ${JSON.stringify(checkedFileGlobs)} and exclude = ["${inboxFolderGlob}"] or exclude = []`;
+
+export const inlineControlComment = /<!--\s*(?:rumdl|markdownlint)-/i;
+
+function tableOf(value: unknown): Record<string, unknown> | null {
+  const isTable =
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  return isTable ? Object.fromEntries(Object.entries(value)) : null;
+}
+
+function keyFault(
+  table: Record<string, unknown> | null,
+  allowed: readonly string[],
+  where: string,
+): string | null {
+  if (table === null) return `${where} is not a table`;
+  const held = Object.keys(table);
+  const extra = held.filter((key) => !allowed.includes(key));
+  const missing = allowed.filter((key) => !held.includes(key));
+  const faults = [
+    ...(extra.length > 0 ? [`${where} also holds ${extra.join(", ")}`] : []),
+    ...(missing.length > 0 ? [`${where} misses ${missing.join(", ")}`] : []),
+  ];
+  return faults.length > 0 ? faults.join(", and ") : null;
+}
+
+function namesPinnedProfile(value: unknown, paths: SettingsPaths): boolean {
+  return (
+    typeof value === "string" &&
+    resolve(dirname(paths.configPath), value) ===
+      resolve(paths.repoRoot, pinnedNotesProfile)
+  );
+}
+
+function globalTableFault(value: unknown): string | null {
+  const global = tableOf(value);
+  const keys = keyFault(global, ["include", "exclude"], "its [global] table");
+  if (keys !== null || global === null) return keys;
+  const include = global["include"];
+  const sameInclude =
+    Array.isArray(include) &&
+    include.length === checkedFileGlobs.length &&
+    include.every((glob, i) => glob === checkedFileGlobs[i]);
+  if (!sameInclude) return "its include differs from the repository's";
+  const exclude = global["exclude"];
+  const onlyInbox =
+    Array.isArray(exclude) && exclude.every((glob) => glob === inboxFolderGlob);
+  return onlyInbox ? null : `its exclude holds more than ${inboxFolderGlob}`;
+}
+
+function topTableFault(settings: unknown, paths: SettingsPaths): string | null {
+  const top = tableOf(settings);
+  const keys = keyFault(top, ["extends", "global"], "it");
+  if (keys !== null || top === null) return keys;
+  if (!namesPinnedProfile(top["extends"], paths)) {
+    return `its extends does not name the pinned profile ${pinnedNotesProfile}`;
+  }
+  return globalTableFault(top["global"]);
+}
+
+export type SettingsPaths = {
+  readonly configPath: string;
+  readonly repoRoot: string;
+};
+
+export function settingsShapeFault(
+  settings: unknown,
+  paths: SettingsPaths,
+): string | null {
+  const fault = topTableFault(settings, paths);
+  return fault === null
+    ? null
+    : `The rumdl settings file at ${paths.configPath} could hide Markdown findings: ${fault}. Repair: Make it hold exactly ${allowedSettingsShape}, as .rumdl.toml does, then run notes check again.`;
+}
+
 export type NotesFindingGroupCause =
   | "DOMAIN_NOTES_BROKEN_LINKS"
   | "DOMAIN_NOTES_HEADING_STRUCTURE"

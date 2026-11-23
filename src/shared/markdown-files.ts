@@ -162,35 +162,51 @@ function errorReason(error: unknown): string {
   return String(error);
 }
 
-function excludeGlobsFromConfig(
-  configPath: string | undefined,
-): ExcludeGlobsResult {
-  if (configPath === undefined) return { ok: true, globs: [] };
+export type SettingsRead =
+  | { readonly ok: true; readonly settings: unknown }
+  | { readonly ok: false; readonly reason: string };
+
+export function readRumdlSettings(configPath: string): SettingsRead {
   let raw: string;
   try {
     raw = readFileSync(configPath, "utf8");
   } catch (error) {
-    if (errorCode(error) === "ENOENT") return { ok: true, globs: [] };
+    if (errorCode(error) === "ENOENT") return { ok: true, settings: {} };
     return {
       ok: false,
       reason: `Could not read rumdl settings file at ${configPath}: ${errorReason(error)}`,
     };
   }
   try {
-    const parsedConfig = fieldsOf(Bun.TOML.parse(raw));
-    const globalSection = fieldsOf(parsedConfig?.["global"]);
-    return {
-      ok: true,
-      globs: texts(globalSection?.["exclude"]).map(
-        (pattern) => new Bun.Glob(pattern),
-      ),
-    };
+    return { ok: true, settings: Bun.TOML.parse(raw) };
   } catch (error) {
     return {
       ok: false,
       reason: `Could not parse rumdl settings file at ${configPath}: ${errorReason(error)}`,
     };
   }
+}
+
+function excludeGlobsFromConfig(
+  configPath: string | undefined,
+): ExcludeGlobsResult {
+  if (configPath === undefined) return { ok: true, globs: [] };
+  const read = readRumdlSettings(configPath);
+  if (!read.ok) return read;
+  const globalSection = fieldsOf(fieldsOf(read.settings)?.["global"]);
+  return {
+    ok: true,
+    globs: texts(globalSection?.["exclude"]).map(
+      (pattern) => new Bun.Glob(pattern),
+    ),
+  };
+}
+
+export function filesMatching(
+  files: readonly string[],
+  pattern: RegExp,
+): string[] {
+  return files.filter((path) => pattern.test(readFileSync(path, "utf8")));
 }
 
 function isRumdlMarkdownName(name: string): boolean {

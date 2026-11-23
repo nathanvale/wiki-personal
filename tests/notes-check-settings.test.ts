@@ -63,7 +63,7 @@ exit 0
   }
 });
 
-test("refuses through real rumdl when the settings file misspells a key, because rumdl runs with --deny-config-warnings", () => {
+test("refuses a settings file that misspells a key before rumdl runs, naming the key", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
     "misspelt.toml": `extends = ${JSON.stringify(join(root, "node_modules/agent-gates/config/rumdl-notes.toml"))}\n\n[global]\nflavour = "obsidian"\n`,
@@ -73,7 +73,7 @@ test("refuses through real rumdl when the settings file misspells a key, because
   });
   expect(exitCode).toBe(3);
   expect(envelope.result.outcome).toBe("refused");
-  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.result.causeCode).toBe("DOMAIN_PRECONDITION_UNMET");
   expect(envelope.message).toContain("flavour");
   expect(envelope.message).toContain("Repair:");
 });

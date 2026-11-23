@@ -7,10 +7,12 @@ import type {
   ProgramsCapability,
 } from "agent-cli-kernel";
 import {
+  filesMatching,
   hasLinkedTemplatesFolder,
   isFile,
   isWikiRoot,
   ownedMarkdownFiles,
+  readRumdlSettings,
   resolvePinnedRumdl,
 } from "../shared/markdown-files.ts";
 import type { NotesFindingGroupCause } from "./rules.ts";
@@ -18,8 +20,10 @@ import {
   countFindingsByLabel,
   formatGroupedRefusal,
   groupFindings,
+  inlineControlComment,
   partitionExternalRelativeLinks,
   pinnedRumdlVersion,
+  settingsShapeFault,
 } from "./rules.ts";
 import type { RawRumdlFinding, SkippedExternalLink } from "./rules.ts";
 import { runRumdlCheck, verifyRumdlVersion } from "./rumdl-runs.ts";
@@ -155,6 +159,41 @@ function buildCheckOutcome(options: {
   };
 }
 
+function preconditionUnmet(message: string): NotesCheckOutcome {
+  return {
+    kind: "refused",
+    causeCode: "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+    message,
+  };
+}
+
+function unreadableSettings(
+  request: NotesCheckContext,
+  configPath: string,
+  failure: { readonly reason: string },
+): NotesCheckOutcome {
+  request.diagnostics.record(
+    "notes.check.config-failed",
+    { configPath, reason: failure.reason },
+    "error",
+  );
+  return {
+    kind: "refused",
+    causeCode: "DOMAIN_NOTES_LINTER_FAILED",
+    message: `${failure.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
+  };
+}
+
+function inlineControlMessage(
+  wikiRoot: string,
+  files: readonly string[],
+): string {
+  const named = files
+    .map((path) => relative(wikiRoot, path).replaceAll("\\", "/"))
+    .join(", ");
+  return `${named} ${files.length === 1 ? "holds" : "hold"} an inline rumdl or markdownlint control comment (<!-- rumdl-... --> or <!-- markdownlint-... -->), which would hide Markdown findings from notes check. Repair: Remove each such comment, fix the findings it hid, then run notes check again.`;
+}
+
 export async function runNotesCheck(
   request: NotesCheckContext,
 ): Promise<NotesCheckOutcome> {
@@ -216,21 +255,16 @@ export async function runNotesCheck(
   });
   if (!versionCheck.ok) return versionCheck.outcome;
 
+  const settings = readRumdlSettings(configPath);
+  if (!settings.ok) return unreadableSettings(request, configPath, settings);
+  const shapeFault = settingsShapeFault(settings.settings, {
+    configPath,
+    repoRoot: request.repoRoot,
+  });
+  if (shapeFault !== null) return preconditionUnmet(shapeFault);
   const owned = ownedMarkdownFiles(request.wikiRoot, configPath);
   if (owned.kind === "unreadable-settings") {
-    request.diagnostics.record(
-      "notes.check.config-failed",
-      {
-        configPath,
-        reason: owned.reason,
-      },
-      "error",
-    );
-    return {
-      kind: "refused",
-      causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
-    };
+    return unreadableSettings(request, configPath, owned);
   }
   if (owned.kind === "linked") {
     return {
@@ -239,6 +273,12 @@ export async function runNotesCheck(
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       message: `${owned.linkedPath} is a symlink inside the wiki root, and notes check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run notes check again.`,
     };
+  }
+  const controlled = filesMatching(owned.files, inlineControlComment);
+  if (controlled.length > 0) {
+    return preconditionUnmet(
+      inlineControlMessage(request.wikiRoot, controlled),
+    );
   }
   const executed = await runRumdlCheck({
     programs: request.programs,

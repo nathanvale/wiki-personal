@@ -41,13 +41,13 @@ export const notesCheck = command({
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       trigger:
-        "The wiki root, a symlink under wiki/ or templates/, the rumdl settings file or a notes check environment override cannot be used as given.",
+        "The wiki root, a symlink under wiki/ or templates/, the rumdl settings file, an inline rumdl or markdownlint control comment in a checked file, or a notes check environment override cannot be used as given.",
       repairAction:
-        "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+        "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root and holds only extends and its [global] include and exclude, that no checked file holds a <!-- rumdl- or <!-- markdownlint- comment, and that each environment override named in the message is valid or unset, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",
-          text: "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again.",
+          text: "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, remove the named control comment, or fix or unset the named environment override, then run notes check again.",
         },
       },
       independentObservable: `${notesCheckIdentity}:precondition`,

@@ -350,7 +350,7 @@ test("the real wiki-personal repository passes notes check with zero findings", 
   });
 });
 
-test("refuses through real rumdl when settings enable an unknown rule", () => {
+test("refuses settings that enable an unknown rule before rumdl runs, because only the allowed settings shape is accepted", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
     "unknown-rule.toml": '[global]\nenable = ["MD001", "MD999"]\n',
@@ -360,9 +360,9 @@ test("refuses through real rumdl when settings enable an unknown rule", () => {
   });
   expect(exitCode).toBe(3);
   expect(envelope.result.outcome).toBe("refused");
-  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
-  expect(envelope.message).toContain("MD999");
-  expect(envelope.message).toMatch(/Repair:.*MD999/);
+  expect(envelope.result.causeCode).toBe("DOMAIN_PRECONDITION_UNMET");
+  expect(envelope.message).toContain("it misses extends");
+  expect(envelope.message).toContain("Repair:");
 });
 
 test("every rule enabled in the effective rumdl configuration is known to rumdl and has a repair mapping in src/notes/rules.ts", () => {
