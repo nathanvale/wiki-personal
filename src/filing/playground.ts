@@ -10,11 +10,11 @@ import {
 } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
 import type { MarkdownSection } from "../wiki/markdown-files.ts";
+import { collectContactHandles } from "../wiki/contact-handles.ts";
 import { nonBlank } from "../wiki/values.ts";
 import {
   buildFrontMatter,
   collectAliases,
-  collectContactHandles,
   collectTags,
   collectUnmappedProperties,
   dateValue,

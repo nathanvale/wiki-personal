@@ -64,6 +64,10 @@ test.each([[[]], [["--person-cards"]]])(
 const unknownPointer = "google:people/nobody";
 const plainBody = "Met at the harbour market.";
 
+function googleHandle(person: string): string {
+  return `source_handles:\n  google_contacts:\n    - ${person}`;
+}
+
 test.each([
   {
     row: "a contact source that agrees with the ID",
@@ -117,6 +121,41 @@ test.each([
     candidates: [{ path: lyra, matchedOn: "contact-source" }],
     reason: `“${lyraPointer}” matches the contact source of Lyra Quill.`,
   },
+  {
+    row: "a Google contact handle of another filed person than the ID",
+    header: `person_id: P-ORIN\n${googleHandle("people/lyra-new")}`,
+    group: "hold",
+    candidates: [
+      { path: orin, matchedOn: "record-id" },
+      { path: lyra, matchedOn: "contact-source", mention: lyraPointer },
+    ],
+    reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+  },
+  {
+    row: "a Google contact handle that agrees with the ID",
+    header: `person_id: P-ORIN\n${googleHandle("people/orin")}`,
+    group: "readyForReview",
+    candidates: [{ path: orin, matchedOn: "record-id" }],
+    reason: "“P-ORIN” matches the record ID of Orin Shade.",
+  },
+  {
+    row: "a contact source and a Google contact handle owned by two filed people",
+    header: `contact_sources: ["${lyraPointer}"]\n${googleHandle("people/orin")}`,
+    group: "hold",
+    candidates: [
+      { path: lyra, matchedOn: "contact-source" },
+      { path: orin, matchedOn: "contact-source" },
+    ],
+    reason:
+      "The note's contact sources belong to more than one filed person: Lyra Quill, Orin Shade.",
+  },
+  {
+    row: "a contact source padded with spaces",
+    header: `contact_sources: [" ${lyraPointer} "]`,
+    group: "readyForReview",
+    candidates: [{ path: lyra, matchedOn: "contact-source" }],
+    reason: `“${lyraPointer}” matches the contact source of Lyra Quill.`,
+  },
 ])("$row puts the card in $group", ({ header, group, candidates, reason }) => {
   for (const flags of [[], ["--person-cards"]]) {
     const result = shortlist(
@@ -128,3 +167,33 @@ test.each([
     expect(result[group]).toMatchObject([{ path: card, candidates, reason }]);
   }
 });
+
+test.each([[[]], [["--person-cards"]]])(
+  "a filed contact source padded with spaces still holds a card that names it under another ID, with flags %p",
+  (flags) => {
+    const paddedLyra = record(
+      "person",
+      "Lyra Quill",
+      "P-LYRA",
+      ["Lyra"],
+      [` ${lyraPointer} `],
+    );
+    const result = shortlist(
+      {
+        [lyra]: paddedLyra,
+        [card]: personCard(
+          `person_id: P-ORIN\n${googleHandle("people/lyra-new")}`,
+          plainBody,
+        ),
+      },
+      ...flags,
+    );
+    expect(result.readyForReview).toEqual([]);
+    expect(result.hold).toMatchObject([
+      {
+        path: card,
+        reason: `Contact source ${lyraPointer} belongs to Lyra Quill, but record ID P-ORIN belongs to Orin Shade.`,
+      },
+    ]);
+  },
+);

@@ -1,15 +1,21 @@
-import { texts } from "../wiki/markdown-files.ts";
+import { collectContactHandles } from "../wiki/contact-handles.ts";
 import type { indexPeople, PersonMatch } from "./person-mentions.ts";
 
 type ContactOwner = { name: string; path: string; source: string };
+
+function trimmed(sources: readonly string[]): string[] {
+  return sources.map((source) => source.trim());
+}
 
 export function contactOwners(
   people: ReturnType<typeof indexPeople>,
   fields: Record<string, unknown>,
 ): ContactOwner[] {
-  const sources = new Set(texts(fields["contact_sources"]));
+  const sources = new Set(
+    trimmed(collectContactHandles(fields).contactSources),
+  );
   return people.flatMap(({ name, path, contactSources }) => {
-    const source = contactSources.find((item) => sources.has(item));
+    const source = trimmed(contactSources).find((item) => sources.has(item));
     return source === undefined ? [] : [{ name, path, source }];
   });
 }
