@@ -9,7 +9,7 @@ import { familiesRender } from "./families/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { findRecord } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
-import { inboxShortlistCommand } from "./commands/inbox.ts";
+import { inboxShortlistCommand } from "./inbox/shortlist.ts";
 import { notesCommands } from "./commands/notes.ts";
 import { renamesPlan } from "./renames/plan.ts";
 import { sectionsHistory } from "./sections/history.ts";
