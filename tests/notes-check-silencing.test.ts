@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { settingsShapeFault } from "../src/notes/rules.ts";
+import {
+  inlineControlComment,
+  settingsShapeFault,
+} from "../src/notes/rules.ts";
 import { cleanTargetNote, runNotesCheck } from "./support/notes-check.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
@@ -27,6 +30,7 @@ test.each([
   "<!-- markdownlint-disable-file -->",
   "<!--RUMDL-disable MD001 -->",
   "<!--   MarkdownLint-configure-file {} -->",
+  "<!--\u0085rumdl-disable -->",
 ])(
   "refuses a checked note holding the control comment %s, naming the note, instead of passing its hidden findings",
   (comment) => {
@@ -40,6 +44,27 @@ test.each([
     expect(envelope.message).toStartWith("wiki/people/ada.md holds an inline");
     expect(envelope.message).not.toContain("grace.md");
     expect(envelope.message).toContain("Repair:");
+  },
+);
+
+const spacesRumdlTrims = [
+  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001,
+  0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+  0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+].map((point) => [
+  point.toString(16).toUpperCase().padStart(4, "0"),
+  String.fromCodePoint(point),
+]);
+
+test.each(spacesRumdlTrims)(
+  "the control comment rule sees U+%s before rumdl-, because rumdl 0.3.5 trims it and still obeys the comment",
+  (_code, space) => {
+    expect(inlineControlComment.test(`<!--${space}rumdl-disable -->`)).toBe(
+      true,
+    );
+    expect(
+      inlineControlComment.test(`<!--${space}${space}markdownlint-disable -->`),
+    ).toBe(true);
   },
 );
 

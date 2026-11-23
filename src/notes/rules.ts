@@ -10,7 +10,7 @@ const checkedFileGlobs: readonly string[] = [
 const inboxFolderGlob = "wiki/inbox/**";
 const allowedSettingsShape = `extends = "${pinnedNotesProfile}" and a [global] table holding only include = ${JSON.stringify(checkedFileGlobs)} and exclude = ["${inboxFolderGlob}"] or exclude = []`;
 
-export const inlineControlComment = /<!--\s*(?:rumdl|markdownlint)-/i;
+export const inlineControlComment = /<!--[\s\u0085]*(?:rumdl|markdownlint)-/i;
 
 function tableOf(value: unknown): Record<string, unknown> | null {
   const isTable =
