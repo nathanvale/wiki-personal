@@ -12,9 +12,33 @@ function sourceFiles(folder: string): string[] {
   );
 }
 
+const fsModule = String.raw`["'\`](?:node:)?fs(?:/promises)?["'\`]`;
+const fileAccess = new RegExp(
+  String.raw`\bfrom\s*${fsModule}|\b(?:require|import)\s*\(\s*${fsModule}|\bBun\s*\.\s*(?:file|write|Glob)\b`,
+);
+
+test.each([
+  'import { existsSync } from "fs";',
+  'import { readFile } from "node:fs/promises";',
+  "import { readFile } from 'fs/promises';",
+  'const fs = require("fs");',
+  'const fs = require("node:fs");',
+  'const fs = await import("node:fs");',
+  "const size = Bun.file(path).size;",
+  "void Bun.write(path, text);",
+  'const glob = new Bun.Glob("**");',
+])("the file access pattern sees %s", (line) => {
+  expect(fileAccess.test(line)).toBe(true);
+});
+
+test("the file access pattern leaves the path module and Bun.TOML alone", () => {
+  expect(fileAccess.test('import { join } from "node:path";')).toBe(false);
+  expect(fileAccess.test("const profile = Bun.TOML.parse(text);")).toBe(false);
+});
+
 test("only four reader files read from disk, so every rule can be judged on data alone", () => {
   const readers = sourceFiles("src").filter((path) =>
-    /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
+    fileAccess.test(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
     "src/families/gate-policy.ts",
@@ -38,15 +62,38 @@ function avoidedEverywhere(): string[] {
     );
 }
 
+const scannedFolders = ["src", "tests", "config", "templates", "change-notes"];
+
+function wordsOf(path: string): string[] {
+  return path
+    .split(/[^A-Za-z]+/)
+    .flatMap((part) =>
+      part.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/),
+    )
+    .map((word) => word.toLowerCase())
+    .flatMap((word) => [word, word.replace(/s$/, ""), word.replace(/es$/, "")]);
+}
+
+test.each([
+  ["src/find/contact-issues.ts", "issue"],
+  ["src/find/contactIssue.ts", "issue"],
+  ["src/find/contact_issue.ts", "issue"],
+  ["src/find/contact.issue.ts", "issue"],
+  ["src/find/ContactIssues.ts", "issue"],
+  ["config/vaultRules.mjs", "vault"],
+  ["src/find/lapses.ts", "lapse"],
+])("the name splitter finds the word in %s", (path, word) => {
+  expect(wordsOf(path)).toContain(word);
+});
+
 test("no file or folder name uses a word the glossary says to avoid", () => {
   const avoided = avoidedEverywhere();
   expect(avoided).toContain("vault");
-  const names = [...sourceFiles("src"), ...sourceFiles("tests")];
+  const names = scannedFolders.flatMap(sourceFiles);
+  expect(names).toContain("change-notes/README.md");
+  expect(names).toContain("templates/person.md");
   const offending = names.filter((path) =>
-    path
-      .toLowerCase()
-      .split(/[^a-z]+/)
-      .some((word) => avoided.includes(word)),
+    wordsOf(path).some((word) => avoided.includes(word)),
   );
   expect(offending).toEqual([]);
 });
