@@ -1,6 +1,6 @@
 # Project evidence review prototype
 
-Local, read-only trials for [MAG-195](https://linear.app/nmemosyn/issue/MAG-195), [MAG-196](https://linear.app/nmemosyn/issue/MAG-196), [MAG-197](https://linear.app/nmemosyn/issue/MAG-197) and [MAG-198](https://linear.app/nmemosyn/issue/MAG-198). This is an assisted manual review, not a project converter or an accuracy benchmark. Only the original holiday and Sydney inputs, their already cited planning and reconciliation, and the inherited person citation were used. No fresh personal cases, provider requests, bookings, tracker writes, or filed-note changes occurred.
+Local, read-only trials for [MAG-195](https://linear.app/myagentdojo/issue/MAG-195), [MAG-196](https://linear.app/myagentdojo/issue/MAG-196), [MAG-197](https://linear.app/myagentdojo/issue/MAG-197) and [MAG-198](https://linear.app/myagentdojo/issue/MAG-198). This is an assisted manual review, not a project converter or an accuracy benchmark. Only the original holiday and Sydney inputs, their already cited planning and reconciliation, and the inherited person citation were used. No fresh personal cases, provider requests, bookings, tracker writes, or filed-note changes occurred.
 
 ## Repeat locally
 

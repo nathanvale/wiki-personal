@@ -1,6 +1,6 @@
 # Local product preview comparison
 
-This read-only prototype compares the public `filing plan` command with an actual alternate preview for [MAG-190](https://linear.app/nmemosyn/issue/MAG-190), [MAG-191](https://linear.app/nmemosyn/issue/MAG-191), [MAG-192](https://linear.app/nmemosyn/issue/MAG-192), [MAG-193](https://linear.app/nmemosyn/issue/MAG-193) and [MAG-194](https://linear.app/nmemosyn/issue/MAG-194). It adds no application command and writes no record. The journey creates disposable input copies and captures process output in local runtime state.
+This read-only prototype compares the public `filing plan` command with an actual alternate preview for [MAG-190](https://linear.app/myagentdojo/issue/MAG-190), [MAG-191](https://linear.app/myagentdojo/issue/MAG-191), [MAG-192](https://linear.app/myagentdojo/issue/MAG-192), [MAG-193](https://linear.app/myagentdojo/issue/MAG-193) and [MAG-194](https://linear.app/myagentdojo/issue/MAG-194). It adds no application command and writes no record. The journey creates disposable input copies and captures process output in local runtime state.
 
 Run from the repository root with the original, already-used pilot copies:
 

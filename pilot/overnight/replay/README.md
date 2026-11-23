@@ -1,6 +1,6 @@
 # Disposable replay prototype
 
-This local prototype qualifies replay between approval and application for [MAG-199](https://linear.app/nmemosyn/issue/MAG-199), [MAG-200](https://linear.app/nmemosyn/issue/MAG-200) and [MAG-201](https://linear.app/nmemosyn/issue/MAG-201). All names, claims, dates and identifiers are fictional. It writes only a marked disposable root made by its journey. It adds no application command, converter, external call or private source input.
+This local prototype qualifies replay between approval and application for [MAG-199](https://linear.app/myagentdojo/issue/MAG-199), [MAG-200](https://linear.app/myagentdojo/issue/MAG-200) and [MAG-201](https://linear.app/myagentdojo/issue/MAG-201). All names, claims, dates and identifiers are fictional. It writes only a marked disposable root made by its journey. It adds no application command, converter, external call or private source input.
 
 Run from the repository root:
 
