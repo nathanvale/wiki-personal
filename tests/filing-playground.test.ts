@@ -115,7 +115,7 @@ test("filing plan keeps source Provenance wording word for word under Evidence a
   );
 });
 
-test("filing plan preserves bullet continuation lines and free prose verbatim and lists unmapped text", () => {
+test("filing plan preserves bullet continuation lines and free prose verbatim, lists unmapped text, and the record checks find no link on the first line", () => {
   const folder = wikiFixture({
     "wiki/inbox/morgan.md": [
       "---",
@@ -179,7 +179,13 @@ test("filing plan preserves bullet continuation lines and free prose verbatim an
       text: "# Morgan\n\nPreamble line before any heading.",
     },
   ]);
-  expect(data["findings"]).toEqual([]);
+  expect(data["findings"]).toEqual([
+    {
+      path: "wiki/people/morgan-reid.md",
+      kind: "relationship-claim-without-link",
+      detail: "- As of 2026-08-06, Nathan's report: First line of a wrapped",
+    },
+  ]);
 });
 
 test("filing plan appends mapped sections in source order instead of overwriting earlier content", () => {

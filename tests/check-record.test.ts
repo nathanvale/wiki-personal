@@ -54,7 +54,7 @@ test("checkRecord reports family, tag and evidence findings together for one rec
   ]);
 });
 
-test("checkRecord leaves unfiled inbox notes untouched and passes a valid filed record", () => {
+test("checkRecord gives unfiled inbox notes only the evidence checks and passes a valid filed record", () => {
   const unfiled = parseNote(
     "wiki/inbox/draft-alex.md",
     [
@@ -103,7 +103,9 @@ test("checkRecord leaves unfiled inbox notes untouched and passes a valid filed 
     ].join("\n"),
   );
 
-  expect(checkRecord(unfiled, familyTable)).toEqual([]);
+  expect(
+    checkRecord(unfiled, familyTable).map((finding) => finding.kind),
+  ).toEqual(["fact-without-link", "evidence-without-link"]);
   expect(checkRecord(filed, familyTable)).toEqual([]);
 });
 

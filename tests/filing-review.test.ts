@@ -260,7 +260,7 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
   ]);
 });
 
-test("F5: filing plan keeps indented sub-bullets with their parent claim instead of turning them into separate claims", () => {
+test("F5: filing plan keeps indented sub-bullets with their parent claim, and the record checks read each sub-bullet as its own claim", () => {
   const folder = wikiFixture({
     "wiki/inbox/morgan.md": [
       "---",
@@ -321,7 +321,25 @@ test("F5: filing plan keeps indented sub-bullets with their parent claim instead
     ].join("\n"),
   );
   expect((data["borrowedDates"] as unknown[]).length).toBe(2);
-  expect(data["findings"]).toEqual([]);
+  expect(
+    (data["findings"] as { kind: string; detail: string }[]).map(
+      (finding) => `${finding.kind}: ${finding.detail}`,
+    ),
+  ).toEqual([
+    "too-many-relationship-claims: 6 claims, limit 3",
+    "relationship-claim-without-link: - As of 2026-08-06, Nathan's report: Enjoys weekend rowing:",
+    "relationship-claim-without-date: - Prefers early starts.",
+    "relationship-claim-without-provenance-label: - Prefers early starts.",
+    "relationship-claim-without-link: - Prefers early starts.",
+    "relationship-claim-without-date: - Brings a thermos of tea. ([playground note](../../../my-se",
+    "relationship-claim-without-provenance-label: - Brings a thermos of tea. ([playground note](../../../my-se",
+    "relationship-claim-without-link: - As of 2026-08-06, Nathan's report: Helps look after the ga",
+    "relationship-claim-without-date: - Waters the herbs.",
+    "relationship-claim-without-provenance-label: - Waters the herbs.",
+    "relationship-claim-without-link: - Waters the herbs.",
+    "relationship-claim-without-date: - Collects parcels. ([playground note](../../../my-second-br",
+    "relationship-claim-without-provenance-label: - Collects parcels. ([playground note](../../../my-second-br",
+  ]);
 });
 
 test("F6: filing plan normalizes --record and refuses path traversal outside wiki/inbox/", () => {

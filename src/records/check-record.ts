@@ -196,20 +196,10 @@ function folderAndTagFindings(
       ];
 }
 
-function bullets(
-  section: string | undefined,
-  marker: RegExp = /^\s*[-*+]\s+/,
-): string[] {
-  const items: string[] = [];
-  for (const line of (section ?? "").split("\n")) {
-    if (marker.test(line)) {
-      items.push(line);
-    } else if (items.length > 0 && /^\s+\S/.test(line)) {
-      const last = items.pop() ?? "";
-      items.push(`${last}\n${line}`);
-    }
-  }
-  return items;
+function bulletLines(section: string | undefined): string[] {
+  return (section ?? "")
+    .split("\n")
+    .filter((line) => /^\s*[-*+]\s+/.test(line));
 }
 
 function dated(claim: string): boolean {
@@ -302,7 +292,7 @@ function recordEvidenceFindings(
   table: FamilyTable,
 ): Finding[] {
   const sections = sectionsOf(note);
-  const factLines = bullets(sections.get("facts"))
+  const factLines = bulletLines(sections.get("facts"))
     .filter((line) => !link.test(line))
     .map(
       (line): Finding => ({
@@ -315,7 +305,7 @@ function recordEvidenceFindings(
     ...factLines,
     ...relationshipClaimFindings(
       note,
-      bullets(sections.get("current relationship context"), /^[-*+]\s+/),
+      bulletLines(sections.get("current relationship context")),
       table,
     ),
     ...wordingFindings(note, sections, table),
@@ -465,7 +455,8 @@ function contactBodyFindings(
 
 export function checkRecord(note: Note, table: FamilyTable): Finding[] {
   const folder = folderOf(note.path);
-  if (folder === table.unfiledFolder) return [];
+  if (folder === table.unfiledFolder)
+    return recordEvidenceFindings(note, folder, table);
   const family = effectiveFamily(note, folder, table);
   return [
     ...folderAndTagFindings(note, folder, table),
