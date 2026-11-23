@@ -3,7 +3,7 @@ import { command } from "agent-cli-kernel";
 import { familyTable } from "../families/family-table.ts";
 import { planPlaygroundFiling } from "../filing/playground.ts";
 import { folderOf, isWikiRoot, readNoteText } from "../wiki/markdown-files.ts";
-import { utcDay } from "../wiki/values.ts";
+import { melbourneDay } from "../wiki/values.ts";
 import {
   noInput,
   noWikiRoot,
@@ -38,55 +38,58 @@ const titleOption = stringOption(
   256,
 );
 
-const plan = command({
-  identity: planIdentity,
-  route: ["filing", "plan"],
-  summary:
-    "Show the filing plan for one unfiled note in playground source format, with its unmapped headings, borrowed dates and findings. It writes nothing.",
-  input: {
-    ...noInput,
-    options: [wikiOption, recordOption, familyOption, titleOption],
-  },
-  capabilities: {},
-  stations: wikiStations(planIdentity),
-  run: (input, context) => {
-    const refuse = (message: string) =>
-      context.result(preconditionUnmet(planIdentity), refused(message));
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(planIdentity), noWikiRoot);
-    const chosenFamily = familyTable.families.find(
-      (family) => family.family === input["--family"],
-    );
-    if (chosenFamily === undefined) {
-      const defined = familyTable.families
-        .map((family) => family.family)
-        .join(", ");
-      return refuse(
-        `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
+export function filingCommandsFor(now: () => Date = () => new Date()) {
+  const plan = command({
+    identity: planIdentity,
+    route: ["filing", "plan"],
+    summary:
+      "Show the filing plan for one unfiled note in playground source format, with its unmapped headings, borrowed dates and findings. It writes nothing.",
+    input: {
+      ...noInput,
+      options: [wikiOption, recordOption, familyOption, titleOption],
+    },
+    capabilities: {},
+    stations: wikiStations(planIdentity),
+    run: (input, context) => {
+      const refuse = (message: string) =>
+        context.result(preconditionUnmet(planIdentity), refused(message));
+      const wikiRoot = resolve(input["--wiki"]);
+      if (!isWikiRoot(wikiRoot))
+        return context.result(preconditionUnmet(planIdentity), noWikiRoot);
+      const chosenFamily = familyTable.families.find(
+        (family) => family.family === input["--family"],
       );
-    }
-    const sourcePath = input["--record"].replace(/^\.\//, "");
-    if (folderOf(sourcePath) !== familyTable.unfiledFolder)
-      return refuse(
-        `The --record path must be an unfiled note inside ${familyTable.unfiledFolder}.`,
+      if (chosenFamily === undefined) {
+        const defined = familyTable.families
+          .map((family) => family.family)
+          .join(", ");
+        return refuse(
+          `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
+        );
+      }
+      const sourcePath = input["--record"].replace(/^\.\//, "");
+      if (folderOf(sourcePath) !== familyTable.unfiledFolder)
+        return refuse(
+          `The --record path must be an unfiled note inside ${familyTable.unfiledFolder}.`,
+        );
+      const sourceText = readNoteText(wikiRoot, sourcePath);
+      if (sourceText === null)
+        return refuse("No note at the --record path inside the wiki root.");
+      const planned = planPlaygroundFiling(
+        {
+          sourcePath,
+          sourceText,
+          family: chosenFamily,
+          explicitTitle: input["--title"] ?? null,
+          today: melbourneDay(now()),
+        },
+        familyTable,
       );
-    const sourceText = readNoteText(wikiRoot, sourcePath);
-    if (sourceText === null)
-      return refuse("No note at the --record path inside the wiki root.");
-    const planned = planPlaygroundFiling(
-      {
-        sourcePath,
-        sourceText,
-        family: chosenFamily,
-        explicitTitle: input["--title"] ?? null,
-        today: utcDay(new Date()),
-      },
-      familyTable,
-    );
-    const message = `Planned ${planned.targetPath} (${planned.findings.length} findings, ${planned.unmappedHeadings.length} unmapped headings, ${planned.borrowedDates.length} borrowed dates).`;
-    return context.result(succeeded(planIdentity), report(message, planned));
-  },
-});
+      const message = `Planned ${planned.targetPath} (${planned.findings.length} findings, ${planned.unmappedHeadings.length} unmapped headings, ${planned.borrowedDates.length} borrowed dates).`;
+      return context.result(succeeded(planIdentity), report(message, planned));
+    },
+  });
+  return [plan] as const;
+}
 
-export const filingCommands = [plan] as const;
+export const filingCommands = filingCommandsFor();

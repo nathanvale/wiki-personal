@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { utcDay } from "../src/wiki/values.ts";
+import { contractFor, runInProcess } from "agent-cli-kernel";
+import { filingCommandsFor } from "../src/commands/filing.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan carries source summary and claim text across word for word without special-case rewrites", () => {
@@ -61,7 +62,9 @@ test("filing plan carries source summary and claim text across word for word wit
 test("filing plan keeps source Provenance wording word for word under Evidence and adds the filing line after it", () => {
   const provenanceText =
     "Promoted into the canonical playground on 2026-09-30 from the [historical person note](../../my-second-brain-vault-spike/people/morgan.md) for the People dashboard. The original source remains intact. This move does not reverify the source claims.";
-  const today = utcDay(new Date());
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Australia/Melbourne",
+  }).format(new Date());
   const folder = wikiFixture({
     "wiki/inbox/morgan.md": [
       "---",
@@ -241,5 +244,55 @@ test("filing plan appends mapped sections in source order instead of overwriting
       "",
       "Second provenance note.",
     ].join("\n"),
+  );
+});
+
+test("filing plan stamps created, updated and Filed on with the Australia/Melbourne date", async () => {
+  const folder = wikiFixture({
+    "wiki/inbox/morgan.md": [
+      "---",
+      'title: "Morgan"',
+      "type: person",
+      "status: active",
+      "updated: 2026-08-06",
+      'summary: "Invented neighbour next door."',
+      "person_id: person_morgan",
+      "sources:",
+      "  - qmd://vault/context/people/morgan.md",
+      "---",
+      "",
+      "# Morgan",
+      "",
+      "## Relationship Profile",
+      "",
+      "Morgan is an invented neighbour next door.",
+      "",
+    ].join("\n"),
+  });
+
+  const contract = contractFor({
+    cli: "wiki-personal",
+    commands: filingCommandsFor(() => new Date("2026-11-22T23:30:00Z")),
+  });
+  const ran = await runInProcess(contract)([
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/morgan.md",
+    "--family",
+    "person",
+    "--title",
+    "Morgan Reid",
+  ]);
+  if (ran.kind !== "envelope")
+    throw new Error(`Expected envelope, got ${ran.kind}.`);
+  const data = ran.envelope.result.data as Record<string, unknown>;
+  const recordText = String(data["record"]);
+  expect(recordText).toContain('created: "2026-11-23"');
+  expect(recordText).toContain('updated: "2026-11-23"');
+  expect(recordText).toContain(
+    "- Filed on 2026-11-23 from the [playground note](../../../my-second-brain-playground/people/morgan.md).",
   );
 });

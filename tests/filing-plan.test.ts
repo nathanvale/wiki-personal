@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { utcDay } from "../src/wiki/values.ts";
 import { fingerprint, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
-  const today = utcDay(new Date());
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Australia/Melbourne",
+  }).format(new Date());
   const folder = wikiFixture({
     "wiki/inbox/robin.md": [
       "---",
