@@ -69,3 +69,107 @@ test("a partial word, a source path or the inbox note itself cannot supply a per
     hold: [{ path: notePath, candidates: [] }],
   });
 });
+
+const may = {
+  "wiki/people/may-bell.md": record("person", "May Bell", "P-7", ["May"]),
+};
+
+test.each([
+  ["a different surname", "May Pike will collect the chairs."],
+  ["a surname on a wrapped line", "May\nPike will collect the chairs."],
+  ["a modal verb", "The hall may reopen tomorrow."],
+  [
+    "an inline link destination",
+    "See the [menu](https://juniper.example/May/menu).",
+  ],
+  [
+    "a reference link destination",
+    "See the [menu][lunch].\n\n[lunch]: https://juniper.example/May/menu",
+  ],
+])("holds a note with %s", (_, body) => {
+  expect(shortlist(wikiFixture({ ...may, [notePath]: body }))).toMatchObject({
+    readyForReview: [],
+    hold: [{ path: notePath, candidates: [] }],
+  });
+});
+
+test("reads a visible person name in a link after a heading", () => {
+  expect(
+    shortlist(
+      wikiFixture({
+        ...may,
+        [notePath]:
+          "# Visit\n\n[May Bell](https://juniper.example/menu) has the keys.",
+      }),
+    ),
+  ).toMatchObject({
+    readyForReview: [
+      { candidates: [{ name: "May Bell", matchedOn: "title" }] },
+    ],
+    hold: [],
+  });
+});
+
+test.each(["record_id", "person_id"])(
+  "holds conflicting %s and name evidence together",
+  (field) => {
+    const folder = wikiFixture({
+      [notePath]: `---\ntitle: Workshop visit\n${field}: P-72\n---\n\nAri Moss lent the key to the visitor.`,
+      [moss]: record("person", "Ari Moss", "P-31"),
+      "wiki/people/iona-fern.md": record("person", "Iona Fern", "P-72"),
+    });
+    expect(shortlist(folder)).toMatchObject({
+      readyForReview: [],
+      hold: [
+        {
+          candidates: [
+            { name: "Ari Moss", matchedOn: "title" },
+            { name: "Iona Fern", matchedOn: "record-id", mention: "P-72" },
+          ],
+          reason:
+            "Record ID P-72 matches Iona Fern. The note also names Ari Moss.",
+        },
+      ],
+    });
+  },
+);
+
+test("holds an unmatched source ID even when a name matches", () => {
+  expect(
+    shortlist(
+      wikiFixture({
+        ...may,
+        [notePath]:
+          "---\nperson_id: P-unknown\n---\n\nMay Bell collected the key.",
+      }),
+    ),
+  ).toMatchObject({
+    readyForReview: [],
+    hold: [
+      {
+        reason:
+          "No filed person has record ID P-unknown. Check the source ID before choosing a person.",
+      },
+    ],
+  });
+});
+
+test("can identify a filed person from the source ID alone", () => {
+  expect(
+    shortlist(
+      wikiFixture({
+        ...may,
+        [notePath]: "---\nperson_id: P-7\n---\n\nCollected the key.",
+      }),
+    ),
+  ).toMatchObject({
+    readyForReview: [
+      {
+        candidates: [
+          { name: "May Bell", matchedOn: "record-id", mention: "P-7" },
+        ],
+      },
+    ],
+    hold: [],
+  });
+});

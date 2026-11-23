@@ -18,7 +18,7 @@ export const inboxShortlistCommand = command({
   identity,
   route: ["inbox", "shortlist"],
   summary:
-    "Group inbox notes for review by mentions of filed people's titles and aliases. It writes nothing.",
+    "Group inbox notes for review using filed people's names, aliases and record IDs. It writes nothing.",
   input: wikiInput,
   capabilities: {},
   stations: wikiStations(identity),
