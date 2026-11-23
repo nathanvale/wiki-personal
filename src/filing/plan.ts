@@ -1,11 +1,8 @@
 import { posix, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import { familyTable } from "../families/rules.ts";
-import {
-  isPlaygroundNote,
-  planPlaygroundFiling,
-} from "../filing/playground.ts";
-import type { FilingPlan } from "../filing/playground.ts";
+import { isPlaygroundNote, planPlaygroundFiling } from "./playground.ts";
+import type { FilingPlan } from "./playground.ts";
 import { checkRecord } from "../shared/check-record.ts";
 import { findDuplicates } from "../shared/duplicate-groups.ts";
 import {
@@ -14,7 +11,7 @@ import {
   parseNote,
   readRecords,
 } from "../shared/markdown-files.ts";
-import { readContainedNote } from "../filing/contained-note.ts";
+import { readContainedNote } from "./contained-note.ts";
 import { melbourneDay } from "../shared/values.ts";
 import {
   noInput,

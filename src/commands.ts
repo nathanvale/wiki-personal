@@ -5,7 +5,7 @@ import { familiesCheck } from "./families/check.ts";
 import { familiesDrift } from "./families/drift.ts";
 import { familiesList } from "./families/list.ts";
 import { familiesRender } from "./families/render.ts";
-import { filingCommands } from "./commands/filing.ts";
+import { filingCommands } from "./filing/plan.ts";
 import { historyCommands } from "./commands/history.ts";
 import { inboxShortlistCommand } from "./commands/inbox.ts";
 import { notesCommands } from "./commands/notes.ts";
