@@ -1,7 +1,36 @@
-import { asWritten, parseHeader } from "../wiki/markdown-files.ts";
+import { parseHeader } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
-import { indexPeople, matchPeople, mentionText } from "./person-mentions.ts";
+import { fieldsOf } from "../wiki/values.ts";
+import {
+  indexPeople,
+  matchPeople,
+  mentionText,
+  recordIdsIn,
+} from "./person-mentions.ts";
 import type { PersonMatch } from "./person-mentions.ts";
+
+function headerFields(block: string): Record<string, unknown> | null {
+  try {
+    return fieldsOf(Bun.YAML.parse(block)) ?? {};
+  } catch {
+    return null;
+  }
+}
+
+function headerIds(fields: Record<string, unknown>): string[] {
+  return ["person_id", "record_id"].flatMap((key) => {
+    const value = fields[key];
+    return (Array.isArray(value) ? value : [value]).flatMap((item: unknown) => {
+      if (typeof item === "number") return [String(item)];
+      return typeof item === "string" && item.trim() !== ""
+        ? [item.trim()]
+        : [];
+    });
+  });
+}
+
+const unreadableHeader =
+  "The note's front matter could not be read, so its record IDs are unknown.";
 
 function holdReason(
   ids: readonly string[],
@@ -52,16 +81,15 @@ export function inboxShortlist(
   const hold = [];
   for (const note of inbox) {
     const { block, body } = parseHeader(note.text);
+    const fields = headerFields(block);
+    const text = mentionText(note.title, body);
     const ids = [
-      ...new Set(
-        [asWritten(block, "person_id"), note.recordId].filter(
-          (id) => id !== null,
-        ),
-      ),
+      ...new Set([...headerIds(fields ?? {}), ...recordIdsIn(people, text)]),
     ];
-    const candidates = matchPeople(people, mentionText(note.title, body), ids);
+    const candidates = matchPeople(people, text, ids);
     const row = { path: note.path, title: note.title, candidates };
-    const reason = holdReason(ids, candidates);
+    const reason =
+      fields === null ? unreadableHeader : holdReason(ids, candidates);
     const [candidate] = candidates;
     if (reason !== null) hold.push({ ...row, reason });
     else if (candidate !== undefined) {

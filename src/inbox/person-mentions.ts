@@ -66,6 +66,21 @@ export function mentionText(title: string | null, body: string): string {
     .replace(/[^\S\n]+/g, " ");
 }
 
+export function recordIdsIn(
+  people: ReturnType<typeof indexPeople>,
+  text: string,
+): string[] {
+  const token = "[\\p{L}\\p{M}\\p{N}_-]";
+  return people.flatMap(({ recordId }) =>
+    recordId !== null &&
+    new RegExp(`(?<!${token})${RegExp.escape(recordId)}(?!${token})`, "u").test(
+      text,
+    )
+      ? [recordId]
+      : [],
+  );
+}
+
 export function matchPeople(
   people: ReturnType<typeof indexPeople>,
   text: string,

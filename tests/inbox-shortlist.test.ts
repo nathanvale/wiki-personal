@@ -316,3 +316,98 @@ test("a second filed Ari is not a candidate inside Ari Moss's full name", () => 
     }),
   ).toEqual(readyFor("Ari Moss"));
 });
+
+const iona = {
+  "wiki/people/iona-fern.md": record("person", "Iona Fern", "P-72"),
+};
+const lent = "Ari Moss lent the key to the visitor.";
+const withHeader = (header: string, body = lent) =>
+  `---\ntitle: Workshop visit\n${header}\n---\n\n${body}`;
+const ionaAndAri = {
+  ready: [],
+  hold: [
+    {
+      candidates: ["Ari Moss", "Iona Fern"],
+      reason: "Record ID P-72 matches Iona Fern. The note also names Ari Moss.",
+    },
+  ],
+};
+const conflicting = {
+  ready: [],
+  hold: [
+    {
+      candidates: ["Ari Moss", "Iona Fern"],
+      reason: "Conflicting IDs on the unfiled note: P-31, P-72.",
+    },
+  ],
+};
+
+test.each([
+  ["a quoted key", withHeader('"person_id": P-72'), ionaAndAri],
+  ["a list", withHeader("person_id:\n  - P-72"), ionaAndAri],
+  ["a space before the colon", withHeader("person_id : P-72"), ionaAndAri],
+  ["a record_id list", withHeader("record_id:\n  - P-72"), ionaAndAri],
+  [
+    "a filed record ID in the body",
+    "Ari Moss lent the key to P-72.",
+    ionaAndAri,
+  ],
+  [
+    "an unknown ID in a list",
+    withHeader("person_id:\n  - P-unknown"),
+    {
+      ready: [],
+      hold: [
+        {
+          candidates: ["Ari Moss"],
+          reason:
+            "No filed person has record ID P-unknown. Check the source ID before choosing a person.",
+        },
+      ],
+    },
+  ],
+  ["two IDs in one list", withHeader("person_id: [P-31, P-72]"), conflicting],
+  [
+    "two filed record IDs in the body",
+    "Ari Moss lent P-31's key to P-72.",
+    conflicting,
+  ],
+  [
+    "a header ID and a different body ID",
+    withHeader("person_id: P-31", "Ari Moss lent the key to P-72."),
+    conflicting,
+  ],
+  [
+    "a header that cannot be read",
+    withHeader("aliases: [oops\nperson_id: P-72"),
+    {
+      ready: [],
+      hold: [
+        {
+          candidates: ["Ari Moss"],
+          reason:
+            "The note's front matter could not be read, so its record IDs are unknown.",
+        },
+      ],
+    },
+  ],
+  [
+    "an agreeing ID in a list",
+    withHeader("person_id:\n  - P-31"),
+    readyFor("Ari Moss"),
+  ],
+  [
+    "a longer token that contains a filed ID",
+    "Ari Moss filed form P-720.",
+    readyFor("Ari Moss"),
+  ],
+  [
+    "a filed ID inside an HTML comment",
+    "Ari Moss lent the key. <!-- P-72 -->",
+    readyFor("Ari Moss"),
+  ],
+])("reads identity evidence in any form: %s", (_, note, expected) => {
+  expect(verdict({ ...ari, ...iona, [notePath]: note })).toMatchObject(
+    expected,
+  );
+});
