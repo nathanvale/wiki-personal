@@ -98,6 +98,14 @@ function isDirectory(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
+export function hasLinkedTemplatesFolder(wikiRoot: string): boolean {
+  return (
+    lstatSync(join(wikiRoot, "templates"), {
+      throwIfNoEntry: false,
+    })?.isSymbolicLink() ?? false
+  );
+}
+
 function isExecutableFile(path: string): boolean {
   const info = statSync(path, { throwIfNoEntry: false });
   if (info === undefined || !info.isFile()) return false;
@@ -166,6 +174,7 @@ export function markdownTargets(
       readonly ok: true;
       readonly targets: readonly string[];
       readonly filesChecked: number;
+      readonly isExcluded: (wikiRelativePath: string) => boolean;
     }
   | {
       readonly ok: false;
@@ -173,20 +182,22 @@ export function markdownTargets(
     } {
   const excluded = excludeGlobsFromConfig(configPath);
   if (!excluded.ok) return excluded;
+  const isExcluded = (wikiRelativePath: string): boolean =>
+    excluded.globs.some((glob) => glob.match(wikiRelativePath));
   const targets = [join(wikiRoot, "wiki")];
   const templatesFolder = join(wikiRoot, "templates");
   if (isDirectory(templatesFolder)) targets.push(templatesFolder);
   const filesChecked = targets.reduce(
     (count, folder) =>
       count +
-      filesUnder(folder).filter((filePath) => {
-        if (!filePath.endsWith(".md")) return false;
-        const rel = relative(wikiRoot, filePath).replaceAll("\\", "/");
-        return !excluded.globs.some((glob) => glob.match(rel));
-      }).length,
+      filesUnder(folder).filter(
+        (filePath) =>
+          filePath.endsWith(".md") &&
+          !isExcluded(relative(wikiRoot, filePath).replaceAll("\\", "/")),
+      ).length,
     0,
   );
-  return { ok: true, targets, filesChecked };
+  return { ok: true, targets, filesChecked, isExcluded };
 }
 
 const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {

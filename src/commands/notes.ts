@@ -133,7 +133,7 @@ const notesCheck = command({
       trigger:
         "The wiki root, the rumdl settings file or a notes check environment override cannot be used as given.",
       repairAction:
-        "Check that the --wiki path contains a wiki/ folder, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+        "Check that the --wiki path contains a wiki/ folder and no symlinked templates/ folder, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
       guidance: {
         next: {
           kind: "instruction",

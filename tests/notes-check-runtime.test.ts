@@ -221,7 +221,7 @@ test("effective rumdl configuration from .rumdl.toml inherits the pinned agent-g
   expect(stdout).toContain("cache = false");
   expect(stdout).toContain("respect_gitignore = true");
   expect(stdout).toContain('include = ["wiki/**/*.md", "templates/**/*.md"]');
-  expect(stdout).toContain('exclude = ["**/wiki/inbox/**"]');
+  expect(stdout).toContain('exclude = ["wiki/inbox/**"]');
   expect(stdout).toContain("front-matter-title = false");
   expect(stdout).toContain('front-matter-title = ""');
   expect(stdout).toContain('"MD001"');
