@@ -57,6 +57,15 @@ const find = command({
         true,
         512,
       ),
+      {
+        name: "--filed-only",
+        aliases: [],
+        summary:
+          "Exclude wiki/inbox/ and its descendants before selecting exact or partial matches. Other record folders, including archive, remain eligible.",
+        required: false,
+        repeatable: false,
+        value: null,
+      },
     ],
   },
   capabilities: {},
@@ -69,6 +78,7 @@ const find = command({
       readRecords(wikiRoot),
       readLedgers(wikiRoot),
       input["--query"],
+      input["--filed-only"] === true,
     );
     return context.result(
       succeeded(findIdentity),

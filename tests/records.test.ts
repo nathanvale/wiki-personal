@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fingerprint, record, wikiFixture, wiki } from "./support/wiki.ts";
 
 const ledger = (sources: Record<string, unknown>) =>
@@ -77,6 +79,125 @@ function find(folder: string, query: string): string {
   ).map((m) => `${m.path}:${m.matchedOn.join("+")}`);
   return `${String(data["answer"])} ${matches.join(" ")}`.trim();
 }
+
+function filed(folder: string, query: string) {
+  const result = wiki(
+    "find",
+    "record",
+    "--wiki",
+    folder,
+    "--query",
+    query,
+    "--filed-only",
+  );
+  expect(result.exitCode).toBe(0);
+  return result.envelope.result.data;
+}
+
+test("filed-only finds the new filed record while its inbox copy remains an exact match", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/nested/alex.md": record("person", "Alex", "draft-alex"),
+    "wiki/people/alex-copy.md": record("person", "Alex Stone", "filed-alex-2"),
+    "wiki/inbox-only/alex.md": record("person", "Alex Orchard", "other-alex"),
+  });
+  expect(find(folder, "Alex")).toBe("one wiki/inbox/nested/alex.md:title");
+  expect(filed(folder, "filed-alex")["answer"]).toBe("none");
+  writeFileSync(
+    join(folder, "wiki/people/alex.md"),
+    record("person", "Alex River", "filed-alex"),
+  );
+  const before = fingerprint(folder);
+  expect(find(folder, "Alex")).toBe("one wiki/inbox/nested/alex.md:title");
+  expect(filed(folder, "Alex")).toEqual({
+    query: "Alex",
+    answer: "several",
+    matches: [
+      { path: "wiki/inbox-only/alex.md", matchedOn: ["partial-name"] },
+      { path: "wiki/people/alex-copy.md", matchedOn: ["partial-name"] },
+      { path: "wiki/people/alex.md", matchedOn: ["partial-name"] },
+    ],
+    missingNotes: [],
+    sourceLedger: "missing",
+  });
+  expect(filed(folder, "draft-alex")["answer"]).toBe("none");
+  expect(filed(folder, "filed-alex")["matches"]).toEqual([
+    { path: "wiki/people/alex.md", matchedOn: ["record-id"] },
+  ]);
+  expect(fingerprint(folder)).toBe(before);
+});
+
+test("filed-only keeps filed exact matches ahead of partial names without requiring a source ledger", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/alex.md": record("person", "Alex River", "draft-alex"),
+    "wiki/people/alex.md": record("person", "Alex River", "filed-alex", [
+      "Lex",
+    ]),
+    "wiki/archive/alex.md": record("person", "Alex River Junior", "older-alex"),
+  });
+  expect(filed(folder, "Alex River")["matches"]).toEqual([
+    { path: "wiki/people/alex.md", matchedOn: ["title"] },
+  ]);
+  expect(filed(folder, "Lex")["matches"]).toEqual([
+    { path: "wiki/people/alex.md", matchedOn: ["alias"] },
+  ]);
+  expect(filed(folder, "Junior")["matches"]).toEqual([
+    { path: "wiki/archive/alex.md", matchedOn: ["partial-name"] },
+  ]);
+});
+
+test("filed-only filters source paths while reporting missing filed notes", () => {
+  const folder = wikiFixture({
+    ...people,
+    "wiki/inbox/stop.md": record("project", "Stop draft", "stop-draft"),
+    "wiki/meta/ledgers/source-ledger.json": ledger({
+      s: {
+        ...stopSource,
+        pages: [
+          "wiki/inbox/stop.md",
+          "wiki/inbox/gone.md",
+          "wiki/projects/stop.md",
+          "wiki/projects/gone.md",
+        ],
+      },
+    }),
+  });
+  expect(filed(folder, "abc123")).toEqual({
+    query: "abc123",
+    answer: "one",
+    matches: [{ path: "wiki/projects/stop.md", matchedOn: ["source"] }],
+    missingNotes: ["wiki/projects/gone.md"],
+    sourceLedger: "read",
+  });
+  expect(find(folder, "abc123")).toBe(
+    "several wiki/inbox/stop.md:source wiki/projects/stop.md:source",
+  );
+});
+
+test("filed-only returns none for an inbox-only source and survives a broken ledger", () => {
+  const inboxOnly = wikiFixture({
+    "wiki/inbox/alex.md": record("person", "Alex", "draft-alex"),
+    "wiki/meta/ledgers/source-ledger.json": ledger({
+      s: { ...stopSource, pages: ["wiki/inbox/alex.md"] },
+    }),
+    "wiki/meta/ledgers/claim-ledger.json": JSON.stringify({ claims: {} }),
+  });
+  expect(filed(inboxOnly, "abc123")).toEqual({
+    query: "abc123",
+    answer: "none",
+    matches: [],
+    missingNotes: [],
+    sourceLedger: "read",
+  });
+  const broken = wikiFixture({
+    ...people,
+    "wiki/inbox/alex.md": record("person", "Alex", "draft-alex"),
+    "wiki/meta/ledgers/source-ledger.json": "{not json",
+  });
+  expect(filed(broken, "Alex")["matches"]).toEqual([
+    { path: "wiki/people/alex.md", matchedOn: ["alias"] },
+  ]);
+  expect(filed(broken, "Alex")["sourceLedger"]).toBe("invalid");
+});
 
 test("find record answers one, several or none, and says what matched", () => {
   const folder = wikiFixture(people);
