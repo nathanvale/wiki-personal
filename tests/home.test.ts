@@ -62,6 +62,7 @@ test("the empty home passes every wiki check with no findings", () => {
     ["families", "drift"],
     ["evidence", "check"],
     ["duplicates", "check"],
+    ["notes", "check"],
   ] as const) {
     const { exitCode, envelope } = wiki(...command, "--wiki", root);
     const data = envelope.result.data;

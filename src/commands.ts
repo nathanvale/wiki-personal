@@ -3,6 +3,7 @@ import { command } from "agent-cli-kernel";
 import { evidenceCommands } from "./commands/evidence.ts";
 import { familyCommands } from "./commands/families.ts";
 import { historyCommands } from "./commands/history.ts";
+import { notesCommands } from "./commands/notes.ts";
 import { recordCommands } from "./commands/records.ts";
 
 const noInput = {
@@ -49,4 +50,5 @@ export const commands = [
   ...evidenceCommands,
   ...recordCommands,
   ...historyCommands,
+  ...notesCommands,
 ] as const;
