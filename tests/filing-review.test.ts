@@ -158,6 +158,7 @@ test("F3: filing plan lists bodies of unmapped sections and subsections in unmap
     "Hobbies",
   ]);
   expect(envelope.result.data["unmappedText"]).toEqual([
+    { section: "(preamble)", text: "# Morgan" },
     {
       section: "Relationship Profile > History",
       text: "Moved into the street in 2021.",
@@ -233,10 +234,11 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
   );
   expect(noClaims.exitCode).toBe(0);
   expect(noClaims.envelope.result.data["unmappedProperties"]).toEqual([
+    { key: "type", value: "person" },
+    { key: "updated", value: "2026-08-06" },
     { key: "relationship_type", value: "neighbour" },
     { key: "last_verified", value: "2026-03-26" },
     { key: "tags", value: "misc" },
-    { key: "updated", value: "2026-08-06" },
   ]);
 
   const withClaim = wiki(
@@ -253,6 +255,7 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
   );
   expect(withClaim.exitCode).toBe(0);
   expect(withClaim.envelope.result.data["unmappedProperties"]).toEqual([
+    { key: "type", value: "person" },
     { key: "relationship_type", value: "colleague" },
   ]);
 });

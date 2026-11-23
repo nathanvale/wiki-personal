@@ -108,8 +108,13 @@ function claimBlocks(body: string): ClaimBlock[] {
   return blocks.filter((block) => block.text.trim() !== "");
 }
 
-function unmappedPreamble(preamble: string): UnmappedText[] {
-  const rest = preamble.replace(/^#[ \t]+.*$/m, "").trim();
+function unmappedPreamble(preamble: string, title: string): UnmappedText[] {
+  const heading = /^#[ \t]+(.*)$/m.exec(preamble);
+  const headingCarried =
+    heading !== null && (heading[1] ?? "").trim() === title.trim();
+  const rest = (
+    headingCarried ? preamble.replace(heading[0], "") : preamble
+  ).trim();
   return rest === "" ? [] : [{ section: "(preamble)", text: rest }];
 }
 
@@ -348,7 +353,7 @@ export function planPlaygroundFiling(
   const split = splitMarkdownSections(body, 2);
   for (const section of split.sections) mapSourceSection(section, state);
   const unmappedText = [
-    ...unmappedPreamble(split.preamble),
+    ...unmappedPreamble(split.preamble, title),
     ...state.unmappedText,
   ];
   if (state.familyHeadingKeys.has("evidence"))
@@ -357,28 +362,27 @@ export function planPlaygroundFiling(
       "evidence",
       mapProvenance(state.provenanceParts, input.today, playgroundLink),
     );
-  const sourceTags = texts(properties["tags"]);
-  const keptTags = collectTags(sourceTags, table);
   const frontMatter = buildFrontMatter({
     title,
     status: nonBlank(properties["status"]) ?? "active",
     today: input.today,
-    tags: keptTags,
+    tags: collectTags(texts(properties["tags"]), table),
     recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
     family: input.family,
     aliases,
     contactSources,
     summary,
   });
-  const unmappedProperties = collectUnmappedProperties({
-    properties,
-    sourceTags,
-    keptTags,
-    updatedBorrowed: state.borrowedDates.length > 0,
-  });
   const sectionBlocks = renderSectionBlocks(input.family, state.mapped);
   const record = `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
-  const targetPath = `${input.family.folder}${slugOf(title, input.sourcePath)}.md`;
+  const slug = slugOf(title, input.sourcePath);
+  const targetPath = `${input.family.folder}${slug}.md`;
+  const unmappedProperties = collectUnmappedProperties(properties, {
+    properties: parseHeader(record).properties,
+    text: record,
+    slug,
+    updatedBorrowed: state.borrowedDates.length > 0,
+  });
   return {
     source: input.sourcePath,
     targetPath,

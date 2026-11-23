@@ -174,7 +174,10 @@ test("filing plan preserves bullet continuation lines and free prose verbatim an
     ].join("\n"),
   );
   expect(data["unmappedText"]).toEqual([
-    { section: "(preamble)", text: "Preamble line before any heading." },
+    {
+      section: "(preamble)",
+      text: "# Morgan\n\nPreamble line before any heading.",
+    },
   ]);
   expect(data["findings"]).toEqual([]);
 });

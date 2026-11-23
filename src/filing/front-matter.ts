@@ -9,21 +9,12 @@ export type UnmappedProperty = {
   readonly value: string;
 };
 
-const mappedFrontMatterKeys = new Set([
-  "title",
-  "type",
-  "status",
-  "summary",
-  "person_id",
-  "record_id",
-  "aliases",
-  "contact_sources",
-  "source_handles",
-  "sources",
-  "tags",
-  "updated",
-  "slug",
-]);
+export type PlannedRecord = {
+  readonly properties: Record<string, unknown>;
+  readonly text: string;
+  readonly slug: string;
+  readonly updatedBorrowed: boolean;
+};
 
 function propertyText(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -34,27 +25,91 @@ function propertyText(value: unknown): string | null {
   return JSON.stringify(value);
 }
 
-export function collectUnmappedProperties(options: {
-  readonly properties: Record<string, unknown>;
-  readonly sourceTags: readonly string[];
-  readonly keptTags: readonly string[];
-  readonly updatedBorrowed: boolean;
-}): UnmappedProperty[] {
-  const result: UnmappedProperty[] = [];
-  for (const [key, raw] of Object.entries(options.properties)) {
-    if (mappedFrontMatterKeys.has(key)) continue;
-    const text = propertyText(raw);
-    if (text !== null) result.push({ key, value: text });
-  }
-  const kept = new Set(options.keptTags);
-  for (const tag of uniqueStrings(options.sourceTags)) {
-    if (!kept.has(tag)) result.push({ key: "tags", value: tag });
-  }
-  if (!options.updatedBorrowed) {
-    const updated = propertyText(options.properties["updated"]);
-    if (updated !== null) result.push({ key: "updated", value: updated });
-  }
-  return result;
+function propertyValues(value: unknown): string[] {
+  const items: unknown[] = Array.isArray(value) ? value : [value];
+  return items
+    .map(propertyText)
+    .filter((item): item is string => item !== null);
+}
+
+function holds(planned: PlannedRecord, key: string, value: string): boolean {
+  return propertyValues(planned.properties[key]).includes(value);
+}
+
+function holdsName(planned: PlannedRecord, value: string): boolean {
+  const names = [
+    ...propertyValues(planned.properties["title"]),
+    ...propertyValues(planned.properties["aliases"]),
+  ].map(normalized);
+  return names.includes(normalized(value));
+}
+
+type CarriedCheck = (value: string, planned: PlannedRecord) => boolean;
+
+const carriedChecks: Readonly<Record<string, CarriedCheck>> = {
+  title: (value, planned) => holdsName(planned, value),
+  aliases: (value, planned) => holdsName(planned, value),
+  person_id: (value, planned) => holds(planned, "record_id", value),
+  record_id: (value, planned) => holds(planned, "record_id", value),
+  sources: (value, planned) => {
+    const link = playgroundSourceLink([value]);
+    return link !== null && planned.text.includes(`](${link})`);
+  },
+  slug: (value, planned) => value === planned.slug,
+  updated: (value, planned) =>
+    planned.updatedBorrowed || holds(planned, "updated", value),
+};
+
+function uncarriedHandleValues(
+  raw: unknown,
+  planned: PlannedRecord,
+): UnmappedProperty[] {
+  const handles = fieldsOf(raw);
+  if (handles === null)
+    return propertyValues(raw).map((value) => ({
+      key: "source_handles",
+      value,
+    }));
+  return Object.entries(handles).flatMap(([handle, values]) => {
+    const isGoogle = handle.toLowerCase() === "google_contacts";
+    return propertyValues(values)
+      .filter(
+        (value) =>
+          !isGoogle ||
+          !googleContactSources(value).every((source) =>
+            holds(planned, "contact_sources", source),
+          ),
+      )
+      .map((value) => ({ key: `source_handles.${handle}`, value }));
+  });
+}
+
+function uncarriedValues(
+  key: string,
+  raw: unknown,
+  planned: PlannedRecord,
+): UnmappedProperty[] {
+  if (key === "source_handles") return uncarriedHandleValues(raw, planned);
+  const carried =
+    carriedChecks[key] ?? ((value: string) => holds(planned, key, value));
+  return propertyValues(raw)
+    .filter((value) => !carried(value, planned))
+    .map((value) => ({ key, value }));
+}
+
+export function collectUnmappedProperties(
+  properties: Record<string, unknown>,
+  planned: PlannedRecord,
+): UnmappedProperty[] {
+  const seen = new Set<string>();
+  return Object.entries(properties)
+    .flatMap(([key, raw]) => uncarriedValues(key, raw, planned))
+    .filter((item) => {
+      const identity = JSON.stringify([item.key, item.value]);
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    });
 }
 
 export function dateValue(value: unknown): string | null {
