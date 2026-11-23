@@ -9,7 +9,8 @@ import {
   statSync,
 } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
-import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
+import { collectContactHandles } from "./contact-handles.ts";
+import { fieldsOf, nonBlank, texts, unixLineEndings } from "./values.ts";
 
 export type FamilyTemplateFile = {
   readonly path: string;
@@ -57,11 +58,6 @@ function parsed(block: string): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-export function texts(value: unknown): string[] {
-  const items: unknown[] = Array.isArray(value) ? value : [value];
-  return items.map(nonBlank).filter((item): item is string => item !== null);
 }
 
 export function asWritten(block: string, key: string): string | null {
@@ -312,7 +308,7 @@ export function parseNote(path: string, text: string): Note {
     summary: nonBlank(properties["summary"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
-    contactSources: texts(properties["contact_sources"]),
+    contactSources: collectContactHandles(properties).contactSources,
   };
 }
 

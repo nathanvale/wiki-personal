@@ -6,15 +6,14 @@ import {
   parseHeader,
   parseNote,
   splitMarkdownSections,
-  texts,
 } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
 import type { MarkdownSection } from "../wiki/markdown-files.ts";
-import { nonBlank } from "../wiki/values.ts";
+import { collectContactHandles } from "../wiki/contact-handles.ts";
+import { nonBlank, texts } from "../wiki/values.ts";
 import {
   buildFrontMatter,
   collectAliases,
-  collectContactHandles,
   collectTags,
   collectUnmappedProperties,
   dateValue,

@@ -12,6 +12,11 @@ export function nonBlank(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+export function texts(value: unknown): string[] {
+  const items: unknown[] = Array.isArray(value) ? value : [value];
+  return items.map(nonBlank).filter((item): item is string => item !== null);
+}
+
 export function unixLineEndings(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }

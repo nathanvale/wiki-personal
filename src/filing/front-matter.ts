@@ -1,7 +1,8 @@
 import { posix } from "node:path";
 import type { Family, FamilyTable } from "../families/family-table.ts";
 import { isoDate } from "../wiki/ledgers.ts";
-import { normalized, texts } from "../wiki/markdown-files.ts";
+import { googleContactSources } from "../wiki/contact-handles.ts";
+import { normalized } from "../wiki/markdown-files.ts";
 import { fieldsOf, nonBlank } from "../wiki/values.ts";
 
 export type UnmappedProperty = {
@@ -163,39 +164,6 @@ export function playgroundSourceLink(
 
 function uniqueStrings(items: readonly string[]): string[] {
   return [...new Set(items)];
-}
-
-function googleContactSources(value: unknown): string[] {
-  return texts(value).map((item) =>
-    item.includes(":") ? item : `google:${item}`,
-  );
-}
-
-export function collectContactHandles(properties: Record<string, unknown>): {
-  readonly contactSources: string[];
-  readonly droppedHandles: string[];
-} {
-  const existing = texts(properties["contact_sources"]);
-  const handles = fieldsOf(properties["source_handles"]);
-  if (handles === null)
-    return { contactSources: uniqueStrings(existing), droppedHandles: [] };
-  const entries = Object.entries(handles).map(([key, value]) => ({
-    key: key.toLowerCase(),
-    value,
-  }));
-  const google = entries
-    .filter((entry) => entry.key === "google_contacts")
-    .flatMap((entry) => googleContactSources(entry.value));
-  const dropped = entries
-    .filter(
-      (entry) =>
-        entry.key !== "google_contacts" && texts(entry.value).length > 0,
-    )
-    .map((entry) => entry.key);
-  return {
-    contactSources: uniqueStrings([...existing, ...google]),
-    droppedHandles: uniqueStrings(dropped),
-  };
 }
 
 export function collectAliases(

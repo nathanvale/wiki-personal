@@ -411,3 +411,22 @@ test.each([
     expected,
   );
 });
+
+test("person cards keep a trip participant out of the filing shortlist", () => {
+  const card = "wiki/inbox/card.md";
+  const folder = wikiFixture({
+    [moss]: record("person", "Ari Moss", "P-31"),
+    [notePath]: "---\ntype: project\n---\n\nAri Moss booked the crossing.",
+    [card]: "---\ntype: person\nperson_id: P-31\n---\n\n# Ari Moss",
+  });
+  const before = fingerprint(folder);
+  const run = wiki("inbox", "shortlist", "--wiki", folder, "--person-cards");
+  expect(run.exitCode).toBe(0);
+  expect(run.envelope.result.data).toMatchObject({
+    readyForReview: [
+      { path: card, candidates: [{ path: moss, matchedOn: "record-id" }] },
+    ],
+    hold: [{ path: notePath, candidates: [] }],
+  });
+  expect(fingerprint(folder)).toBe(before);
+});
