@@ -1,14 +1,16 @@
 import { beforeAll, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { commands } from "../src/commands.ts";
 import { cleanTargetNote } from "./support/notes-check.ts";
+import { applicationTree } from "./support/application-tree.ts";
 import {
   addedFamilyRules,
   approved,
   fingerprint,
-  root,
-  wiki,
   wikiFixture,
+  wikiIn,
+  writeFiles,
 } from "./support/wiki.ts";
 
 const madeUpFiles: Record<string, string> = {
@@ -58,8 +60,9 @@ const madeUpFiles: Record<string, string> = {
   }),
 };
 
-function madeUpWiki(): string {
-  const folder = wikiFixture(madeUpFiles);
+function madeUpWiki(tree: string): string {
+  const folder = join(tree, "made-up-wiki");
+  writeFiles(folder, madeUpFiles);
   const git = (...args: string[]) =>
     Bun.spawnSync(["git", ...args], {
       cwd: folder,
@@ -80,7 +83,9 @@ function madeUpWiki(): string {
   return folder;
 }
 
-const argumentsByRoute: Record<string, (folder: string) => string[]> = {
+type RouteArguments = (folder: string, tree: string) => string[];
+
+const argumentsByRoute: Record<string, RouteArguments> = {
   status: () => [],
   "families list": () => [],
   "families render": () => [],
@@ -101,11 +106,11 @@ const argumentsByRoute: Record<string, (folder: string) => string[]> = {
     "person",
   ],
   "evidence check": (folder) => ["--wiki", folder],
-  "freshness report": (folder) => [
+  "freshness report": (folder, tree) => [
     "--wiki",
     folder,
     "--engine",
-    join(root, "tests/fixtures/fake-engine.py"),
+    join(tree, "tests/fixtures/fake-engine.py"),
     "--as-of",
     "2026-11-24",
   ],
@@ -121,24 +126,40 @@ const argumentsByRoute: Record<string, (folder: string) => string[]> = {
   "notes check": (folder) => ["--wiki", folder],
 };
 
+test.each(["empty", "people/empty"])(
+  "the fingerprint sees a new folder %s that holds nothing",
+  (path) => {
+    const folder = wikiFixture({ "people/ada.md": "# Ada\n" });
+    const before = fingerprint(folder);
+    mkdirSync(join(folder, path), { recursive: true });
+    expect(fingerprint(folder)).not.toBe(before);
+  },
+);
+
 const routes = commands.map((command) => command.route.join(" "));
 
 test("the read-only table names every routed command, so a new route cannot skip the read-only check", () => {
   expect(Object.keys(argumentsByRoute).sort()).toEqual([...routes].sort());
 });
 
+let tree = "";
 let folder = "";
 beforeAll(() => {
-  folder = madeUpWiki();
+  tree = applicationTree();
+  folder = madeUpWiki(tree);
 });
 
 test.each(routes)(
-  "%s runs through the CLI against a made-up wiki and leaves every file in it unchanged",
+  "%s runs through the CLI from a disposable copy of the application, against a made-up wiki inside it, and leaves every folder and file in that copy unchanged",
   (route) => {
-    const before = fingerprint(folder);
+    const before = fingerprint(tree);
     const argumentsFor = argumentsByRoute[route] ?? (() => []);
-    const { envelope } = wiki(...route.split(" "), ...argumentsFor(folder));
+    const { envelope } = wikiIn(
+      tree,
+      ...route.split(" "),
+      ...argumentsFor(folder, tree),
+    );
     expect(envelope.result.outcome).toBe("success");
-    expect(fingerprint(folder)).toBe(before);
+    expect(fingerprint(tree)).toBe(before);
   },
 );

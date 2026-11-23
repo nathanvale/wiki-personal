@@ -1,11 +1,12 @@
 import { afterAll } from "bun:test";
 import { createHash } from "node:crypto";
 import {
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,17 +23,27 @@ export type Envelope = {
   };
 };
 
-export function wiki(...args: string[]): {
+export function wikiIn(
+  tree: string,
+  ...args: string[]
+): {
   exitCode: number;
   envelope: Envelope;
 } {
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
-    cwd: root,
+    cwd: tree,
   });
   return {
     exitCode: run.exitCode,
     envelope: JSON.parse(run.stdout.toString()) as Envelope,
   };
+}
+
+export function wiki(...args: string[]): {
+  exitCode: number;
+  envelope: Envelope;
+} {
+  return wikiIn(root, ...args);
 }
 
 export function wikiText(...args: string[]): {
@@ -76,14 +87,28 @@ afterAll(() => {
     rmSync(folder, { recursive: true, force: true });
 });
 
-export function wikiFixture(files: Record<string, string>): string {
-  const folder = testFolder("wiki-cli-test-");
-  created.push(folder);
+export function writeFiles(
+  folder: string,
+  files: Record<string, string>,
+): void {
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
   }
+}
+
+export function wikiFixture(files: Record<string, string>): string {
+  const folder = testFolder("wiki-cli-test-");
+  created.push(folder);
+  writeFiles(folder, files);
   return folder;
+}
+
+function entryPrint(path: string): string {
+  const entry = lstatSync(path);
+  if (entry.isSymbolicLink()) return `${path} -> ${readlinkSync(path)}`;
+  if (entry.isDirectory()) return `${path}/`;
+  return `${path}:${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
 }
 
 export function fingerprint(folder: string): string {
@@ -92,11 +117,8 @@ export function fingerprint(folder: string): string {
       .sort()
       .flatMap((name) => {
         const child = join(path, name);
-        return statSync(child).isDirectory()
-          ? walk(child)
-          : [
-              `${child}:${createHash("sha256").update(readFileSync(child)).digest("hex")}`,
-            ];
+        const isFolder = lstatSync(child).isDirectory();
+        return [entryPrint(child), ...(isFolder ? walk(child) : [])];
       });
   return walk(folder).join("\n");
 }
