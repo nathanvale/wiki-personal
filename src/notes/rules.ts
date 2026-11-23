@@ -231,7 +231,7 @@ export function parseRumdlFindings(
   stdout: string,
 ): readonly RawRumdlFinding[] | null {
   const trimmed = stdout.trim();
-  if (trimmed === "") return [];
+  if (trimmed === "") return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);

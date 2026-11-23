@@ -88,6 +88,110 @@ exit 2
   expect(exitCode).toBe(3);
   expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
   expect(envelope.message).toContain("config parse error");
+  expect(envelope.result.repairAction).toContain(".rumdl.toml");
+});
+
+test("refuses exit 1 with empty stdout and stderr error as DOMAIN_NOTES_LINTER_FAILED instead of passing", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const silentFailRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+echo "scanner failed" >&2
+exit 1
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: silentFailRumdl,
+  });
+  expect(exitCode).toBe(3);
+  expect(envelope.result.outcome).toBe("refused");
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain("scanner failed");
+  expect(envelope.message).toContain("Repair:");
+  expect(envelope.result.repairAction).toContain(".rumdl.toml");
+});
+
+test("refuses exit 1 with empty JSON array or invalid JSON stdout as DOMAIN_NOTES_LINTER_FAILED", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const emptyArrayExit1 = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+printf '[]\\n'
+exit 1
+`);
+  const emptyArrayRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: emptyArrayExit1,
+  });
+  expect(emptyArrayRun.exitCode).toBe(3);
+  expect(emptyArrayRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LINTER_FAILED",
+  );
+  expect(emptyArrayRun.envelope.message).toContain("Repair:");
+  expect(emptyArrayRun.envelope.result.repairAction).toContain(".rumdl.toml");
+
+  const invalidJsonExit1 = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+printf 'not-json\\n'
+exit 1
+`);
+  const invalidJsonRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: invalidJsonExit1,
+  });
+  expect(invalidJsonRun.exitCode).toBe(3);
+  expect(invalidJsonRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LINTER_FAILED",
+  );
+  expect(invalidJsonRun.envelope.message).toContain("Repair:");
+  expect(invalidJsonRun.envelope.result.repairAction).toContain(".rumdl.toml");
+});
+
+test("refuses exit 0 with empty stdout or non-empty findings as DOMAIN_NOTES_LINTER_FAILED", () => {
+  const folder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+  });
+  const emptyExit0 = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+exit 0
+`);
+  const emptyRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: emptyExit0,
+  });
+  expect(emptyRun.exitCode).toBe(3);
+  expect(emptyRun.envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(emptyRun.envelope.message).toContain("Repair:");
+  expect(emptyRun.envelope.result.repairAction).toContain(".rumdl.toml");
+
+  const notePath = join(folder, "wiki/people/ada-lovelace.md");
+  const findingsExit0 = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+printf '[{"file":%s,"line":1,"column":1,"rule":"MD009","message":"Trailing spaces","severity":"warning","fixable":true}]\\n' '${JSON.stringify(notePath)}'
+exit 0
+`);
+  const findingsRun = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: findingsExit0,
+  });
+  expect(findingsRun.exitCode).toBe(3);
+  expect(findingsRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LINTER_FAILED",
+  );
+  expect(findingsRun.envelope.message).toContain("Repair:");
+  expect(findingsRun.envelope.result.repairAction).toContain(".rumdl.toml");
 });
 
 test("refuses a path that is not a wiki root with DOMAIN_PRECONDITION_UNMET", () => {
@@ -116,6 +220,7 @@ test("effective rumdl configuration from .rumdl.toml inherits the pinned agent-g
   expect(stdout).toContain("cache = false");
   expect(stdout).toContain("respect_gitignore = true");
   expect(stdout).toContain('include = ["wiki/**/*.md", "templates/**/*.md"]');
+  expect(stdout).toContain('exclude = ["**/wiki/inbox/**"]');
   expect(stdout).toContain("front-matter-title = false");
   expect(stdout).toContain('front-matter-title = ""');
   expect(stdout).toContain('"MD001"');

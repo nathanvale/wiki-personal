@@ -99,17 +99,40 @@ function isExecutableFile(path: string): boolean {
   }
 }
 
-export function markdownTargets(wikiRoot: string): {
+function excludeGlobsFromConfig(configPath: string | undefined): Bun.Glob[] {
+  if (configPath === undefined || !isFile(configPath)) return [];
+  try {
+    const parsedConfig = fieldsOf(
+      Bun.TOML.parse(readFileSync(configPath, "utf8")),
+    );
+    const globalSection = fieldsOf(parsedConfig?.["global"]);
+    return texts(globalSection?.["exclude"]).map(
+      (pattern) => new Bun.Glob(pattern),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function markdownTargets(
+  wikiRoot: string,
+  configPath?: string,
+): {
   readonly targets: readonly string[];
   readonly filesChecked: number;
 } {
   const targets = [join(wikiRoot, "wiki")];
   const templatesFolder = join(wikiRoot, "templates");
   if (isDirectory(templatesFolder)) targets.push(templatesFolder);
+  const excludeGlobs = excludeGlobsFromConfig(configPath);
   const filesChecked = targets.reduce(
     (count, folder) =>
       count +
-      filesUnder(folder).filter((filePath) => filePath.endsWith(".md")).length,
+      filesUnder(folder).filter((filePath) => {
+        if (!filePath.endsWith(".md")) return false;
+        const rel = relative(wikiRoot, filePath).replaceAll("\\", "/");
+        return !excludeGlobs.some((glob) => glob.match(rel));
+      }).length,
     0,
   );
   return { targets, filesChecked };

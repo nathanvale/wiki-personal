@@ -54,6 +54,7 @@ export function runNotesCheck(
       },
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 4_000,
     },
   );
   const stdout = run.stdout.toString();

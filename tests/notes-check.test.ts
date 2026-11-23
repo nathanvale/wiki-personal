@@ -297,6 +297,44 @@ Filed from [old note](../../../old-vault/people/filed.md).
   });
 });
 
+test("ignores unfiled notes under wiki/inbox/ while catching the same planted problem once filed elsewhere", () => {
+  const brokenNote = `---
+title: "Copied Draft"
+---
+
+# Copied Draft
+
+- dash
+* star
+`;
+  const inboxFolder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "wiki/inbox/copied-draft.md": brokenNote,
+  });
+  const inboxRun = runNotesCheck(["--wiki", inboxFolder]);
+  expect(inboxRun.exitCode).toBe(0);
+  expect(inboxRun.envelope.result.causeCode).toBe("SUCCESS_UNCHANGED");
+  expect(inboxRun.envelope.result.data).toMatchObject({
+    filesChecked: 1,
+    findingCount: 0,
+    findings: [],
+  });
+
+  const filedFolder = wikiFixture({
+    "wiki/people/ada-lovelace.md": cleanTargetNote,
+    "wiki/people/copied-draft.md": brokenNote,
+  });
+  const filedRun = runNotesCheck(["--wiki", filedFolder]);
+  expect(filedRun.exitCode).toBe(3);
+  expect(filedRun.envelope.result.causeCode).toBe(
+    "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
+  );
+  expect(filedRun.envelope.message).toContain(
+    "[note] wiki/people/copied-draft.md:8",
+  );
+  expect(filedRun.envelope.message).toContain("MD004");
+});
+
 test("the real wiki-personal repository passes notes check with zero findings", () => {
   const { exitCode, envelope } = runNotesCheck(["--wiki", root]);
   expect(exitCode).toBe(0);

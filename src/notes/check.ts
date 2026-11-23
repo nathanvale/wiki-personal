@@ -154,14 +154,16 @@ async function executeRumdlCheck(
     shutdownMilliseconds: rumdlShutdownMilliseconds,
   });
   const durationMilliseconds = Math.round(performance.now() - started);
-  const validExit = checkRun.exitCode === 0 || checkRun.exitCode === 1;
-  const rawFindings =
-    validExit && !checkRun.outputTruncated
-      ? parseRumdlFindings(checkRun.stdout)
-      : null;
+  const parsedFindings = checkRun.outputTruncated
+    ? null
+    : parseRumdlFindings(checkRun.stdout);
+  const validRun =
+    parsedFindings !== null &&
+    ((checkRun.exitCode === 0 && parsedFindings.length === 0) ||
+      (checkRun.exitCode === 1 && parsedFindings.length > 0));
 
-  if (rawFindings !== null) {
-    return { ok: true, findings: rawFindings, durationMilliseconds };
+  if (validRun) {
+    return { ok: true, findings: parsedFindings, durationMilliseconds };
   }
 
   request.diagnostics.record(
@@ -178,14 +180,21 @@ async function executeRumdlCheck(
   );
   const detail =
     checkRun.stderr.trim() ||
-    checkRun.stdout.trim() ||
-    `exit ${String(checkRun.exitCode)}`;
+    (checkRun.exitCode === 1 &&
+    parsedFindings !== null &&
+    parsedFindings.length === 0
+      ? "exited 1 with no JSON findings"
+      : checkRun.exitCode === 0 &&
+          parsedFindings !== null &&
+          parsedFindings.length > 0
+        ? "exited 0 despite reporting JSON findings"
+        : checkRun.stdout.trim() || `exit ${String(checkRun.exitCode)}`);
   return {
     ok: false,
     outcome: {
       kind: "refused",
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}.`,
+      message: `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run notes check again.`,
     },
   };
 }
@@ -324,7 +333,10 @@ export async function runNotesCheck(
   const versionCheck = await verifyRumdlVersion(request, executable);
   if (!versionCheck.ok) return versionCheck.outcome;
 
-  const { targets, filesChecked } = markdownTargets(request.wikiRoot);
+  const { targets, filesChecked } = markdownTargets(
+    request.wikiRoot,
+    configPath,
+  );
   const executed = await executeRumdlCheck(
     request,
     executable,
