@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import { familyTable } from "../families/family-table.ts";
 import {
@@ -70,8 +70,13 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
           `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
         );
       }
-      const sourcePath = input["--record"].replace(/^\.\//, "");
-      if (folderOf(sourcePath) !== familyTable.unfiledFolder)
+      const sourcePath = posix.normalize(
+        input["--record"].replaceAll("\\", "/").replace(/^\.\//, ""),
+      );
+      if (
+        sourcePath.startsWith("/") ||
+        folderOf(sourcePath) !== familyTable.unfiledFolder
+      )
         return refuse(
           `The --record path must be an unfiled note inside ${familyTable.unfiledFolder}.`,
         );

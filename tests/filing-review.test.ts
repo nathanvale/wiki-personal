@@ -320,3 +320,35 @@ test("F5: filing plan keeps indented sub-bullets with their parent claim instead
   expect((data["borrowedDates"] as unknown[]).length).toBe(2);
   expect(data["findings"]).toEqual([]);
 });
+
+test("F6: filing plan normalizes --record and refuses path traversal outside wiki/inbox/", () => {
+  const folder = wikiFixture({
+    "wiki/inbox/.gitkeep": "",
+    "outside.md": [
+      "---",
+      'title: "Secret Note"',
+      "sources:",
+      "  - qmd://vault/context/people/secret.md",
+      "---",
+      "",
+      "# Secret Note",
+      "",
+    ].join("\n"),
+  });
+
+  const escaped = wiki(
+    "filing",
+    "plan",
+    "--wiki",
+    folder,
+    "--record",
+    "wiki/inbox/../../outside.md",
+    "--family",
+    "person",
+  );
+  expect([escaped.exitCode, escaped.envelope.result.outcome]).toEqual([
+    3,
+    "refused",
+  ]);
+  expect(escaped.envelope.message).toContain("wiki/inbox/");
+});
