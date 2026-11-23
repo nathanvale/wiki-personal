@@ -14,25 +14,28 @@ import {
   wikiStations,
 } from "../shared/wiki-command.ts";
 
-const checkIdentity = "wiki-personal.evidence.check";
+const evidenceCheckIdentity = "wiki-personal.evidence.check";
 
 export const evidenceCheck = command({
-  identity: checkIdentity,
+  identity: evidenceCheckIdentity,
   route: ["evidence", "check"],
   summary:
     "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
   input: wikiInput,
   capabilities: {},
-  stations: wikiStations(checkIdentity),
+  stations: wikiStations(evidenceCheckIdentity),
   run: (input, context) => {
     const wikiRoot = resolve(input["--wiki"]);
     if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(checkIdentity), noWikiRoot);
+      return context.result(
+        preconditionUnmet(evidenceCheckIdentity),
+        noWikiRoot,
+      );
     const found = recordFindings(wikiRoot, (kind) =>
       evidenceFindingKinds.has(kind),
     );
     return context.result(
-      succeeded(checkIdentity),
+      succeeded(evidenceCheckIdentity),
       report(
         `${found.findings.length} findings in ${found.notes} notes.`,
         found,

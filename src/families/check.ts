@@ -14,26 +14,29 @@ import {
   wikiStations,
 } from "../shared/wiki-command.ts";
 
-const checkIdentity = "wiki-personal.families.check";
+const familiesCheckIdentity = "wiki-personal.families.check";
 
 export const familiesCheck = command({
-  identity: checkIdentity,
+  identity: familiesCheckIdentity,
   route: ["families", "check"],
   summary:
     "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table.",
   input: wikiInput,
   capabilities: {},
-  stations: wikiStations(checkIdentity),
+  stations: wikiStations(familiesCheckIdentity),
   run: (input, context) => {
     const wikiRoot = resolve(input["--wiki"]);
     if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(checkIdentity), noWikiRoot);
+      return context.result(
+        preconditionUnmet(familiesCheckIdentity),
+        noWikiRoot,
+      );
     const found = recordFindings(
       wikiRoot,
       (kind) => !evidenceFindingKinds.has(kind),
     );
     return context.result(
-      succeeded(checkIdentity),
+      succeeded(familiesCheckIdentity),
       report(
         `${found.findings.length} findings in ${found.notes} notes.`,
         found,

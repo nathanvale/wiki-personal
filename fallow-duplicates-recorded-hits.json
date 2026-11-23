@@ -1,9 +1,8 @@
 {
   "kind": "dupes",
   "clone_groups": [
-    "src/commands/evidence.ts:161-168|src/commands/families.ts:94-101",
-    "src/wiki/markdown-files.ts:174-178|src/wiki/markdown-files.ts:185-190"
+    "src/shared/markdown-files.ts:399-403|src/shared/markdown-files.ts:473-478"
   ],
-  "clone_fingerprints": ["dup:1bae3fb8:2", "dup:d7d81527:2"],
-  "normalized_clone_fingerprints": ["dup:02dba106:2", "dup:56cf1cbc:2"]
+  "clone_fingerprints": ["dup:d7d81527:2"],
+  "normalized_clone_fingerprints": ["dup:56cf1cbc:2"]
 }
