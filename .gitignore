@@ -9,3 +9,8 @@ coverage/
 !.env.example
 
 .worktrees/
+
+/wiki/**
+!/wiki/**/
+!/wiki/README.md
+!/wiki/**/.gitkeep

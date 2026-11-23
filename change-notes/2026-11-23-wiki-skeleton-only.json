@@ -1,0 +1,7 @@
+{
+  "kind": "changed",
+  "breaking": false,
+  "affects": ["wiki", "check"],
+  "summary": "Stopped git from tracking notes under `wiki/`: `.gitignore` now admits only the folder skeleton (`wiki/README.md` and the `.gitkeep` placeholders), the one tracked note was untracked with its file kept on disk, and `tests/wiki-skeleton.test.ts` fails `bun run check` if git lists anything else under `wiki/`.",
+  "action": "After merging, before pulling main into the main checkout, copy every note under `wiki/` outside git; after pulling, restore any note the merge removed and compare it byte for byte with the copy."
+}

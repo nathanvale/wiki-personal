@@ -25,6 +25,7 @@ This repository is Nathan's private Personal home: its wiki, its CLI and its ins
 - Change code, templates and these instructions on a task branch in `.worktrees/` with a draft pull request.
 - File confirmed wiki content straight to `main` (Nathan's accepted rule). Ask Nathan before filing an interpretation he has not confirmed.
 - Keep personal content inside this repository and local tools; send none to an outside service.
+- Keep notes only in the main checkout's `wiki/`. Git tracks just its folder skeleton (`tests/wiki-skeleton.test.ts` refuses anything else), so a worktree or clone holds no note: give an outside model only a worktree or clone, never the main checkout.
 
 Repositories: this one is `~/code/wiki-personal`, remote `nathanvale/wiki-personal`. Its Linux path is not chosen yet. Reach any other repository only when a task names it.
 
