@@ -44,6 +44,28 @@ As recorded in source updated 2026-03-28:
 
 The actual preview also links the copied source. Key specifications, tips and extra source fields remain visible as unmapped content, including the multiline monitor connection. They are not silently lost or promoted into new claims. A human must review those fields before filing.
 
+## Dedicated unsupported-format diagnostic
+
+The separate [diagnostic](diagnostic.py) qualifies [MAG-190](https://linear.app/myagentdojo/issue/MAG-190) on both original inputs without converting either note. It runs the public planner for each copied source and accepts only the actual expected exit 3 and unsupported-format explanation. It combines both refusals into one actionable message. That message preserves the exact missing source feature:
+
+```text
+This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.
+```
+
+The same message gives both executable `find record --filed-only` invocations, then tells the reader to inspect any filed paths and review the copied sources locally before preparing a manual draft. Unresolved copies stay in the inbox. A fabricated source link, an empty lookup or a missing ledger does not establish filing authority or absence.
+
+Run its independent journey:
+
+```sh
+python3 pilot/overnight/products/diagnostic-journey.py \
+  --baseline-inputs "$HOME/.local/state/wiki-personal/intake-20261124/product/runs/20261124T-product/pilot/wiki/inbox" \
+  --output "$HOME/.local/state/wiki-personal/intake-overnight/products-diagnostic"
+```
+
+The observed receipt is `$HOME/.local/state/wiki-personal/intake-overnight/products-diagnostic/refusal-diagnostic-0q9phbdg/receipt.json`. Both original SHA-256 pins match. The wrapper exits 3 and records two actual planner refusals; its journey then executes both suggested lookups, each exiting 0 with `SUCCESS_UNCHANGED`. This disposable root contains only the two inbox copies, so both lookups return none with a missing ledger. The diagnostic explicitly avoids interpreting that as proof of absence. All source-copy and original-input hashes remain unchanged, no extra file appears in the disposable root, and no draft or record is created.
+
+Three disposable faults were detected: losing the exact format explanation, omitting the project refusal and mutating an input. The unmodified journey then passed again. Raw fault receipts are in `sensitivity.json` beside the run roots. The existing preview and twelve-case comparison remain unchanged; this diagnostic qualifies guidance for the two known format refusals, not a converter or an arbitrary failure handler.
+
 ## Fictional regression comparison
 
 Eight further comparisons use only the fixture strings in `journey.py`. Every public baseline either refuses its missing family (exit 2) or its unsupported source format (exit 3). These cases test behavior that Luna's refusal-only baseline did not reach.
