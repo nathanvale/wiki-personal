@@ -1,65 +1,104 @@
 import { expect, test } from "bun:test";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
+const phone = ["phone-in-body"];
+const email = ["email-in-body"];
+const phoneAndEmail = ["phone-in-body", "email-in-body"];
+const none: readonly string[] = [];
+
 const contactRuleRows: readonly {
   readonly written: string;
   readonly kinds: readonly string[];
 }[] = [
-  { written: "0412 345678", kinds: ["phone-in-body"] },
-  { written: "04 1234 5678", kinds: ["phone-in-body"] },
-  { written: "0412345678", kinds: ["phone-in-body"] },
-  { written: "0412-345-678", kinds: ["phone-in-body"] },
-  { written: "+61 412 345 678", kinds: ["phone-in-body"] },
-  { written: "apple:+61412345678", kinds: ["phone-in-body"] },
-  { written: "0412\u00a0345\u00a0678", kinds: ["phone-in-body"] },
-  { written: "0412  345  678", kinds: ["phone-in-body"] },
-  { written: "0412\t345\t678", kinds: ["phone-in-body"] },
-  { written: "04 12-34 56.78", kinds: ["phone-in-body"] },
-  { written: "(04) 1234 5678", kinds: ["phone-in-body"] },
-  {
-    written: "google:0412345678@example.com",
-    kinds: ["phone-in-body", "email-in-body"],
-  },
-  { written: "my-google:0412345678", kinds: ["phone-in-body"] },
-  { written: "outlook:jane@example.com", kinds: ["email-in-body"] },
-  { written: "jane@example.com", kinds: ["email-in-body"] },
-  { written: "2026-11-23", kinds: [] },
-  { written: "23/11/2026", kinds: [] },
-  { written: "23-11-2026", kinds: [] },
-  { written: "23.11.2026", kinds: [] },
-  { written: "2026/11/23", kinds: [] },
-  { written: "04-08-2026 12", kinds: [] },
-  { written: "ABN 51 824 753 556", kinds: [] },
-  { written: "ACN 123 456 789", kinds: [] },
-  { written: "426e5dbdb09fada8950f3aaea3b5204f1da40907", kinds: [] },
-  { written: "57414e5", kinds: [] },
-  { written: "9877816", kinds: [] },
-  { written: "google:people/c123456789", kinds: [] },
-  { written: "google:0412345678", kinds: [] },
-  { written: "[notes](notes.md)", kinds: [] },
+  { written: "0412 345678", kinds: phone },
+  { written: "04 1234 5678", kinds: phone },
+  { written: "0412345678", kinds: phone },
+  { written: "0412-345-678", kinds: phone },
+  { written: "+61 412 345 678", kinds: phone },
+  { written: "0412 345 678", kinds: phone },
+  { written: "0412 345 678", kinds: phone },
+  { written: "0412 345 678", kinds: phone },
+  { written: "0412  345  678", kinds: phone },
+  { written: "0412\t345\t678", kinds: phone },
+  { written: "04 12-34 56.78", kinds: phone },
+  { written: "(04) 1234 5678", kinds: phone },
+  { written: "(04) 12 345 678", kinds: phone },
+  { written: "04 12 345-678", kinds: phone },
+  { written: "0412\n345 678", kinds: phone },
+  { written: "0061 412 345 678", kinds: phone },
+  { written: "0011 61 412 345 678", kinds: phone },
+  { written: "(03) 9876 5432", kinds: phone },
+  { written: "1300 123 456", kinds: phone },
+  { written: "1800 123 456", kinds: phone },
+  { written: "07700 900123", kinds: phone },
+  { written: "(212) 555-1234", kinds: phone },
+  { written: "212-555-1234", kinds: phone },
+  { written: "apple:+61412345678", kinds: phone },
+  { written: "[call](tel:0412345678)", kinds: phone },
+  { written: "my-google:0412345678", kinds: phone },
+  { written: "google:0412-345-678", kinds: phone },
+  { written: "google:0412 345 678", kinds: phone },
+  { written: "google:0412345678@example.com", kinds: phoneAndEmail },
+  { written: "google:0412345678.smith@example.com", kinds: phoneAndEmail },
+  { written: "outlook:jane@example.com", kinds: email },
+  { written: "jane@example.com", kinds: email },
+  { written: "2026-11-23", kinds: none },
+  { written: "23/11/2026", kinds: none },
+  { written: "23-11-2026", kinds: none },
+  { written: "23.11.2026", kinds: none },
+  { written: "2026/11/23", kinds: none },
+  { written: "04-08-2026 12", kinds: none },
+  { written: "04 08 2026 10:30", kinds: none },
+  { written: "10:30", kinds: none },
+  { written: "ABN 51 824 753 556", kinds: none },
+  { written: "ACN 123 456 789", kinds: none },
+  { written: "426e5dbdb09fada8950f3aaea3b5204f1da40907", kinds: none },
+  { written: "57414e5", kinds: none },
+  { written: "9877816", kinds: none },
+  { written: "google:people/c123456789", kinds: none },
+  { written: "google:0412345678", kinds: none },
+  { written: "google:0412345678.", kinds: none },
+  { written: "[link](google:0412345678)", kinds: none },
+  { written: "[notes](notes.md)", kinds: none },
+  { written: "[receipt](../../evidence/2026-11-23-receipt.pdf)", kinds: none },
+  { written: "https://example.com/orders/0412345678", kinds: none },
 ];
 
-function personWith(written: string): string {
+const contactFamilies: readonly {
+  readonly family: string;
+  readonly folder: string;
+  readonly title: string;
+}[] = [
+  { family: "person", folder: "wiki/people", title: "Sam Patel" },
+  { family: "me", folder: "wiki/me", title: "Alex Invented" },
+  {
+    family: "organization",
+    folder: "wiki/organizations",
+    title: "Garden Club",
+  },
+];
+
+function recordWith(family: string, title: string, written: string): string {
   return [
     "---",
     "type: entity",
-    'title: "Sam Patel"',
+    `title: "${title}"`,
     "status: active",
     'created: "2026-11-22"',
     'updated: "2026-11-22"',
     "tags: [vault-pilot]",
-    "record_id: person_sam_patel",
-    "family: person",
+    `record_id: ${family}_invented`,
+    `family: ${family}`,
     "aliases: []",
     "contact_sources: []",
-    'summary: "Invented neighbour who helps water the garden."',
+    'summary: "Invented record that helps water the garden."',
     "---",
     "",
-    "# Sam Patel",
+    `# ${title}`,
     "",
     "## Context",
     "",
-    `Sam Patel left this in the garden shed: ${written} for later.`,
+    `${title} left this in the garden shed: ${written} for later.`,
     "",
     "## Evidence",
     "",
@@ -68,30 +107,35 @@ function personWith(written: string): string {
   ].join("\n");
 }
 
-test("families check flags common ways of writing a phone number or email in a person body, however it is spaced, and leaves dates, business numbers, commit IDs and whole contact IDs alone", () => {
-  expect(contactRuleRows).toHaveLength(29);
+test("families check flags a phone number or email in a person, me or organization body however its digits are separated, and leaves dates, times, business numbers, commit IDs, file links, plain URLs and whole Google contact IDs alone", () => {
+  expect(contactRuleRows).toHaveLength(52);
+  const paths = contactFamilies.flatMap(({ family, folder, title }) =>
+    contactRuleRows.map((row, index) => ({
+      path: `${folder}/row-${index}.md`,
+      family,
+      text: recordWith(family, title, row.written),
+      row,
+    })),
+  );
   const folder = wikiFixture(
-    Object.fromEntries(
-      contactRuleRows.map((row, index) => [
-        `wiki/people/row-${index}.md`,
-        personWith(row.written),
-      ]),
-    ),
+    Object.fromEntries(paths.map(({ path, text }) => [path, text])),
   );
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
   const findings = envelope.result.data["findings"] as {
     path: string;
     kind: string;
   }[];
-  const outcomes = contactRuleRows.map((row, index) => ({
+  const outcomes = paths.map(({ path, family, row }) => ({
+    family,
     written: row.written,
     kinds: findings
-      .filter((finding) => finding.path === `wiki/people/row-${index}.md`)
+      .filter((finding) => finding.path === path)
       .map((finding) => finding.kind),
   }));
   expect({ exitCode, outcomes }).toEqual({
     exitCode: 0,
-    outcomes: contactRuleRows.map((row) => ({
+    outcomes: paths.map(({ family, row }) => ({
+      family,
       written: row.written,
       kinds: [...row.kinds],
     })),

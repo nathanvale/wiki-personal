@@ -7,6 +7,7 @@ import {
   sectionsOf,
 } from "../wiki/markdown-files.ts";
 import type { Note } from "../wiki/markdown-files.ts";
+import { emailMatches, phoneMatches } from "./contact-rule.ts";
 
 type FamilyFindingKind =
   | "outside-family-folder"
@@ -59,37 +60,6 @@ export const evidenceFindingKinds: ReadonlySet<FindingKind> = new Set([
 const link = /\]\([^)]+\)|\[\[[^\]]+\]\]/;
 const guarded = ["context", "facts", "current relationship context"];
 const nameWord = /^(?=.*\p{L})[\p{L}\p{M}'\u2019.-]+$/u;
-const emailPattern =
-  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.([A-Za-z]{2,})(?![A-Za-z0-9_-])/g;
-const nonEmailExtensions = new Set([
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "webp",
-  "svg",
-  "pdf",
-  "md",
-  "txt",
-  "json",
-  "ts",
-  "js",
-  "css",
-  "html",
-]);
-const phonePatterns: readonly RegExp[] = [
-  /(?<![A-Za-z0-9+])\+[1-9](?:[ \t().-]*\d){7,14}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])00(?:11)?[ .-][1-9](?:[ .-]*\d){7,14}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])04\d{2}(?:[ .-]\d{3}[ .-]\d{3}|[ .-]\d{2}[ .-]\d{2}[ .-]\d{2}|\d{6})(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])04(?:(?: ?\d){8}|(?:-?\d){8}|(?:\.?\d){8})(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])04(?:[ .-]\d{4}[ .-]\d{4}|(?:[ .-]\d{2}){4})(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])(?:\(0[23478]\)[ .-]?|0[2378][ .-]?)\d{4}[ .-]?\d{4}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])1[38]00(?:[ .-]\d{3}[ .-]\d{3}|\d{6})(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9-])07\d{3}[ .-]?\d{6}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])\([2-9]\d{2}\)[ .-]?\d{3}[ .-]\d{4}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9.-])[2-9]\d{2}([-.])\d{3}\1\d{4}(?![A-Za-z0-9.-])/g,
-];
-
 function effectiveFamily(
   note: Note,
   folder: string | null,
@@ -377,61 +347,6 @@ function requiredSectionFindings(
           : `required section "${heading.name}" holds nothing beyond its hint comment`;
       return [{ path: note.path, kind: "required-section-empty", detail }];
     });
-}
-
-type Span = {
-  readonly start: number;
-  readonly end: number;
-  readonly text: string;
-};
-
-const contactSourceToken =
-  /\b(?<![A-Za-z0-9-])google:(?:people\/c\d+|\d+)(?![A-Za-z0-9@])/gi;
-
-function singleSpaced(text: string): string {
-  return text.replace(/[\p{Zs}\t]+/gu, " ");
-}
-
-function blankTokens(text: string, pattern: RegExp): string {
-  return text.replace(pattern, (token) => " ".repeat(token.length));
-}
-
-function phoneMatches(body: string): string[] {
-  const cleaned = blankTokens(
-    blankTokens(singleSpaced(body), /https?:\/\/[^\s)]+/g),
-    contactSourceToken,
-  );
-  const raw: Span[] = [];
-  for (const pattern of phonePatterns) {
-    for (const match of cleaned.matchAll(pattern)) {
-      const text = match[0];
-      const start = match.index;
-      if (
-        text.startsWith("+") &&
-        (/--|\.\./.test(text) ||
-          (/\(\d*\)/.test(text) === false && /[()]/.test(text)))
-      )
-        continue;
-      raw.push({ start, end: start + text.length, text });
-    }
-  }
-  raw.sort((left, right) => left.start - right.start || right.end - left.end);
-  const kept: Span[] = [];
-  for (const span of raw) {
-    const previous = kept.at(-1);
-    if (previous === undefined || span.start >= previous.end) kept.push(span);
-  }
-  return kept.map((span) => span.text);
-}
-
-function emailMatches(body: string): string[] {
-  const cleaned = blankTokens(body, contactSourceToken);
-  const found: string[] = [];
-  for (const match of cleaned.matchAll(emailPattern)) {
-    const tld = (match[1] ?? "").toLowerCase();
-    if (!nonEmailExtensions.has(tld)) found.push(match[0]);
-  }
-  return found;
 }
 
 function contactBodyFindings(
