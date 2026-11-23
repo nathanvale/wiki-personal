@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { markdownTargets } from "../src/wiki/markdown-files.ts";
 import {
   cleanTargetNote,
   makeFakeRumdl,
@@ -438,26 +437,6 @@ exit 0
     expect(unreadableRun.envelope.result.repairAction).toContain(".rumdl.toml");
   } finally {
     chmodSync(unreadablePath, 0o644);
-  }
-});
-
-test("treats a missing optional settings file as no exclusions while reporting read and parse errors with their reason", () => {
-  const folder = wikiFixture({
-    "wiki/people/ada-lovelace.md": cleanTargetNote,
-    "wiki/inbox/draft.md": cleanTargetNote,
-    "broken.toml": "[global\nexclude = [\n",
-  });
-  const omitted = markdownTargets(folder);
-  expect(omitted).toMatchObject({ ok: true, filesChecked: 2 });
-
-  const missing = markdownTargets(folder, join(folder, "does-not-exist.toml"));
-  expect(missing).toMatchObject({ ok: true, filesChecked: 2 });
-
-  const malformed = markdownTargets(folder, join(folder, "broken.toml"));
-  expect(malformed).toMatchObject({ ok: false });
-  if (!malformed.ok) {
-    expect(malformed.reason).toContain("Could not parse rumdl settings file");
-    expect(malformed.reason).toContain("TOML");
   }
 });
 

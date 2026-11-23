@@ -248,7 +248,7 @@ export function parseRumdlFindings(
   return findings;
 }
 
-export function relativeNotePath(wikiRoot: string, filePath: string): string {
+function relativeNotePath(wikiRoot: string, filePath: string): string {
   const rel = relative(wikiRoot, resolve(wikiRoot, filePath));
   return rel.replaceAll("\\", "/");
 }
