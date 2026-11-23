@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rumdlFileBatches } from "../src/notes/rumdl-runs.ts";
 import {
+  makeFakeRumdl,
   pathsGivenToRumdl,
   recordingRumdl,
   rumdlCheckRuns,
@@ -59,3 +60,37 @@ test(
   },
   largeWikiMilliseconds,
 );
+
+test("refuses when rumdl output across several runs passes the output limit, even though no single run does", () => {
+  const folder = wikiFixture({});
+  const people = join(folder, "wiki/people");
+  mkdirSync(people, { recursive: true });
+  const longName = "n".repeat(200);
+  for (let index = 1; index <= 1_000; index += 1) {
+    writeFileSync(
+      join(people, `${longName}-${String(index)}.md`),
+      "# Clean\n\nNothing to fix here.\n",
+    );
+  }
+  const logPath = join(wikiFixture({}), "rumdl-arguments.log");
+  const paddedRumdl = makeFakeRumdl(`
+if [ "$1" = "--version" ]; then
+  echo "rumdl 0.3.5"
+  exit 0
+fi
+printf 'check\\n' >> ${JSON.stringify(logPath)}
+printf '['
+head -c 4500000 /dev/zero | tr '\\0' ' '
+printf ']\\n'
+exit 0
+`);
+  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    WIKI_RUMDL_PATH: paddedRumdl,
+  });
+  expect(rumdlCheckRuns(logPath)).toBe(2);
+  expect(exitCode).toBe(3);
+  expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LINTER_FAILED");
+  expect(envelope.message).toContain(
+    "rumdl check output exceeded the 8000000-byte limit and was cut",
+  );
+});
