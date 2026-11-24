@@ -1,5 +1,6 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command } from "agent-cli-kernel";
+import { contactsCheckCommand } from "./contacts/check.ts";
 import { duplicatesCheck } from "./duplicates/check.ts";
 import { evidenceCheck } from "./evidence/check.ts";
 import { familiesCheck } from "./families/check.ts";
@@ -67,4 +68,5 @@ export const commands = [
   sectionsHistory,
   inboxShortlistCommand,
   notesCheck,
+  contactsCheckCommand,
 ] as const;
