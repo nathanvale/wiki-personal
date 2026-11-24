@@ -197,3 +197,15 @@ test("every object-returning JSON reader preserves unlisted fields so exact equa
     expect(entry.actual).toEqual(entry.withExtra);
   }
 });
+
+test("readEnvelope preserves null result.data instead of replacing it with an empty object", () => {
+  const stdout = JSON.stringify({
+    contractVersion: "3.0.0",
+    message: "refused",
+    result: {
+      outcome: "refused",
+      data: null,
+    },
+  });
+  expect(readEnvelope(stdout).result.data).toBeNull();
+});
