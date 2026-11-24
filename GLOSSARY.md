@@ -249,7 +249,9 @@ no longer has the contact. A note without one is searched by the first word
 of its title: attach names the one contact with the same name, ask lists
 every candidate when several have the same name or any shares the first or
 last name, and none means no contact matched. A one-word title is never
-attach: when any contact matches, it is ask with every candidate. It never
+attach: it is ask with every contact whose first or last name is that word.
+It refuses with `DOMAIN_CONTACTS_LOOKUP_FAILED` when gog answers with a field
+of the wrong type, and reads a contact without a name as unnamed. It never
 attaches a Contact source; filing does that after review.
 Its refusal causes `DOMAIN_CONTACTS_GOG_MISSING`,
 `DOMAIN_CONTACTS_CREDENTIALS_MISSING` and `DOMAIN_CONTACTS_LOOKUP_FAILED` are

@@ -33,7 +33,9 @@ export type GogAnswer<Value> =
 
 export type Gog = {
   readonly get: (resource: string) => Promise<GogAnswer<string | null>>;
-  readonly search: (query: string) => Promise<GogAnswer<ContactName[]>>;
+  readonly search: (
+    query: string,
+  ) => Promise<GogAnswer<readonly ContactName[]>>;
 };
 
 export function resolveGog(): GogAnswer<string> {
@@ -73,32 +75,42 @@ function parsedOutput(result: ProgramResult): Record<string, unknown> | null {
   }
 }
 
-type GogError = { readonly code: number | null; readonly message: string };
+type GogError = {
+  readonly codes: readonly number[];
+  readonly message: string;
+  readonly text: string;
+};
 
 function gogError(result: ProgramResult): GogError {
-  const text = nonBlank(result.stderr) ?? nonBlank(result.stdout) ?? "";
-  const fallback = text.trim().slice(0, 1000);
+  const text = [result.stderr, result.stdout]
+    .map((stream) => stream.trim())
+    .filter((stream) => stream !== "")
+    .join("\n");
   const error = fieldsOf(parsedOutput(result)?.["error"]);
   const code = error?.["code"];
   return {
-    code: typeof code === "number" ? code : result.exitCode,
-    message: nonBlank(error?.["message"]) ?? fallback,
+    codes: [result.exitCode, code].filter(
+      (value): value is number => typeof value === "number",
+    ),
+    message: nonBlank(error?.["message"]) ?? text.slice(0, 1000),
+    text,
   };
 }
 
-const notFoundCode = 5;
-const credentialCodes: ReadonlySet<number> = new Set([4, 10]);
+const notFoundCodes: ReadonlySet<number> = new Set([5, 404]);
+const credentialCodes: ReadonlySet<number> = new Set([4, 10, 401]);
 const transientCodes: ReadonlySet<number> = new Set([7, 8]);
+
+const coded = (error: GogError, codes: ReadonlySet<number>) =>
+  error.codes.some((code) => codes.has(code));
 
 function refusalFor(result: ProgramResult, error: GogError): GogRefusal {
   const detail = `gog exited with ${String(result.exitCode)}: ${error.message}`;
   if (programDetails(result)?.timedOut === true)
     return { kind: "network-failed", detail: "gog did not answer in time." };
-  const coded = (codes: ReadonlySet<number>) =>
-    error.code !== null && codes.has(error.code);
-  if (coded(credentialCodes) || error.message.includes("missing --account"))
+  if (coded(error, credentialCodes) || error.text.includes("missing --account"))
     return { kind: "credentials-missing", detail };
-  if (coded(transientCodes) || networkFault.test(error.message))
+  if (coded(error, transientCodes) || networkFault.test(error.text))
     return { kind: "network-failed", detail };
   return { kind: "lookup-failed", detail };
 }
@@ -108,30 +120,80 @@ const unreadable = (what: string): GogRefusal => ({
   detail: `gog answered ${what} with output that is not the JSON it documents.`,
 });
 
-function primaryName(contact: Record<string, unknown>): string {
+const wrongShape = Symbol("wrong shape");
+
+type Shaped<Value> = Value | typeof wrongShape;
+
+function allShaped<Value>(
+  items: readonly Shaped<Value>[],
+): Shaped<readonly Value[]> {
+  const shaped = items.filter((item): item is Value => item !== wrongShape);
+  return shaped.length === items.length ? shaped : wrongShape;
+}
+
+function optionalText(
+  fields: Record<string, unknown>,
+  key: string,
+): Shaped<string> {
+  const value = fields[key];
+  if (value === undefined) return "";
+  return typeof value === "string" ? (nonBlank(value) ?? "") : wrongShape;
+}
+
+function optionalBoolean(
+  fields: Record<string, unknown>,
+  key: string,
+): Shaped<boolean> {
+  const value = fields[key];
+  if (value === undefined) return false;
+  return typeof value === "boolean" ? value : wrongShape;
+}
+
+type NameEntry = { readonly displayName: string; readonly primary: boolean };
+
+function nameEntry(item: unknown): Shaped<NameEntry> {
+  const fields = fieldsOf(item);
+  if (fields === null) return wrongShape;
+  const displayName = optionalText(fields, "displayName");
+  const rawMetadata = fields["metadata"];
+  const metadata = rawMetadata === undefined ? {} : fieldsOf(rawMetadata);
+  if (displayName === wrongShape || metadata === null) return wrongShape;
+  const primary = optionalBoolean(metadata, "primary");
+  return primary === wrongShape ? wrongShape : { displayName, primary };
+}
+
+function gotName(
+  output: Record<string, unknown> | null,
+  resource: string,
+): Shaped<string> {
+  const contact = fieldsOf(output?.["contact"]);
+  if (contact?.["resourceName"] !== resource) return wrongShape;
   const names = contact["names"];
-  if (!Array.isArray(names)) return "";
-  const fields = names.map((name: unknown) => fieldsOf(name) ?? {});
-  const primary =
-    fields.find((name) => fieldsOf(name["metadata"])?.["primary"] === true) ??
-    fields[0];
-  return nonBlank(primary?.["displayName"]) ?? "";
+  if (names === undefined) return "";
+  if (!Array.isArray(names)) return wrongShape;
+  const entries = allShaped(names.map(nameEntry));
+  if (entries === wrongShape) return wrongShape;
+  const primary = entries.find((entry) => entry.primary) ?? entries[0];
+  return primary?.displayName ?? "";
 }
 
 const contactResource = /^people\/c[0-9]+$/;
 
-function searchedContact(item: unknown): ContactName | null {
+function searchedContact(item: unknown): Shaped<ContactName> {
   const contact = fieldsOf(item);
-  const id = contact?.["resource"];
-  if (typeof id !== "string" || !contactResource.test(id)) return null;
-  return { id, name: nonBlank(contact?.["name"]) ?? "" };
+  if (contact === null) return wrongShape;
+  const id = contact["resource"];
+  const name = optionalText(contact, "name");
+  if (typeof id !== "string" || !contactResource.test(id)) return wrongShape;
+  return name === wrongShape ? wrongShape : { id, name };
 }
 
-function searchContacts(output: Record<string, unknown>): ContactName[] | null {
-  const contacts = output["contacts"];
-  if (!Array.isArray(contacts)) return null;
-  const found = contacts.map(searchedContact);
-  return found.every((contact) => contact !== null) ? found : null;
+function foundContacts(
+  output: Record<string, unknown> | null,
+): Shaped<readonly ContactName[]> {
+  const contacts = output?.["contacts"];
+  if (!Array.isArray(contacts)) return wrongShape;
+  return allShaped(contacts.map(searchedContact));
 }
 
 function gogArguments(
@@ -192,14 +254,15 @@ export function gogFor(options: {
       const result = started.value;
       if (result.exitCode !== 0) {
         const error = gogError(result);
-        return error.code === notFoundCode
+        const refusal = refusalFor(result, error);
+        return refusal.kind === "lookup-failed" && coded(error, notFoundCodes)
           ? { ok: true, value: null }
-          : { ok: false, refusal: refusalFor(result, error) };
+          : { ok: false, refusal };
       }
-      const contact = fieldsOf(parsedOutput(result)?.["contact"]);
-      return contact === null
+      const name = gotName(parsedOutput(result), resource);
+      return name === wrongShape
         ? { ok: false, refusal: unreadable(`contacts get ${resource}`) }
-        : { ok: true, value: primaryName(contact) };
+        : { ok: true, value: name };
     },
     search: async (query) => {
       const started = await run("search", query);
@@ -207,9 +270,8 @@ export function gogFor(options: {
       const result = started.value;
       if (result.exitCode !== 0)
         return { ok: false, refusal: refusalFor(result, gogError(result)) };
-      const output = parsedOutput(result);
-      const contacts = output === null ? null : searchContacts(output);
-      return contacts === null
+      const contacts = foundContacts(parsedOutput(result));
+      return contacts === wrongShape
         ? { ok: false, refusal: unreadable("contacts search") }
         : { ok: true, value: contacts };
     },

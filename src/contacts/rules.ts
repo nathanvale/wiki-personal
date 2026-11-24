@@ -19,7 +19,7 @@ export function contactSourceOf(resource: string): string {
 
 function nameWords(name: string): string[] {
   return name
-    .normalize("NFKC")
+    .normalize("NFC")
     .toLowerCase()
     .split(/\s+/)
     .filter((word) => word !== "");
@@ -35,13 +35,12 @@ function sameName(left: string, right: string): boolean {
 function sharesFirstOrLastName(left: string, right: string): boolean {
   const leftWords = nameWords(left);
   const rightWords = nameWords(right);
-  if (leftWords.length === 0 || rightWords.length === 0) return false;
-  if (leftWords[0] === rightWords[0]) return true;
-  return (
-    leftWords.length > 1 &&
-    rightWords.length > 1 &&
-    leftWords.at(-1) === rightWords.at(-1)
-  );
+  const [first] = leftWords;
+  if (first === undefined || rightWords.length === 0) return false;
+  if (leftWords.length === 1)
+    return first === rightWords[0] || first === rightWords.at(-1);
+  if (first === rightWords[0]) return true;
+  return rightWords.length > 1 && leftWords.at(-1) === rightWords.at(-1);
 }
 
 export function searchQuery(title: string): string | null {

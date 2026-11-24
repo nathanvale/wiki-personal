@@ -5,7 +5,12 @@ type FakeFailure = {
   readonly exitCode: number;
   readonly errorClass: string;
   readonly message: string;
-  readonly output?: "json" | "stdout-text" | "stderr-text";
+  readonly output?:
+    | "json"
+    | "stdout-text"
+    | "stderr-text"
+    | "warning-then-stdout-text";
+  readonly jsonCode?: number;
 };
 type FakeAnswers = {
   readonly contacts: readonly FakeContact[];
@@ -33,9 +38,15 @@ function refuse(failure: FakeFailure): never {
     finish(failure.exitCode, `${failure.message}\n`);
   if (failure.output === "stderr-text")
     finish(failure.exitCode, "", `${failure.message}\n`);
+  if (failure.output === "warning-then-stdout-text")
+    finish(
+      failure.exitCode,
+      `${failure.message}\n`,
+      "WARN: falling back to the default config\n",
+    );
   const error = {
     class: failure.errorClass,
-    code: failure.exitCode,
+    code: failure.jsonCode ?? failure.exitCode,
     message: failure.message,
   };
   finish(

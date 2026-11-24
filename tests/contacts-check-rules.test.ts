@@ -13,6 +13,9 @@ const withSourceRows = [
   ["Ada Lovelace", "Augusta Lovelace", "partly"],
   ["Ada Lovelace", "Ada Augusta Lovelace", "partly"],
   ["Melanie", "Melanie Strang", "partly"],
+  ["Strang", "Melanie Strang", "partly"],
+  ["Nora", "Tessa Nora", "partly"],
+  ["O\u00b4Brien", "O\u00b4Brien", "agree"],
   ["Ada Lovelace", "Lovelace Ada", "differs"],
   ["Ada Lovelace", "Someone Else", "differs"],
   ["Ada Lovelace", "", "differs"],
@@ -67,34 +70,70 @@ const melanie = { id: "people/c11", name: "Melanie" };
 const melanieStrang = { id: "people/c12", name: "Melanie Strang" };
 const melanieAgain = { id: "people/c13", name: "melanie" };
 const mel = { id: "people/c14", name: "Mel Strang" };
+const nora = { id: "people/c15", name: "Nora" };
+const tessaNora = { id: "people/c16", name: "Tessa Nora" };
+const oBrien = { id: "people/c17", name: "O\u00b4Brien" };
 
 const oneWordRows = [
   [
+    "Melanie",
     "one contact with exactly that name",
     [melanie],
     { group: "ask", candidates: [melanie] },
   ],
   [
+    "Melanie",
     "that name beside a longer name sharing it",
     [melanie, melanieStrang],
     { group: "ask", candidates: [melanie, melanieStrang] },
   ],
   [
+    "Melanie",
     "two contacts with exactly that name",
     [melanie, melanieAgain],
     { group: "ask", candidates: [melanie, melanieAgain] },
   ],
   [
+    "Melanie",
     "only a longer name sharing it",
     [melanieStrang],
     { group: "ask", candidates: [melanieStrang] },
   ],
-  ["only a contact whose name starts the same", [mel], { group: "none" }],
+  [
+    "Melanie",
+    "only a contact whose name starts the same",
+    [mel],
+    { group: "none" },
+  ],
+  [
+    "O\u00b4Brien",
+    "one contact with exactly that name, spelt with a spacing acute",
+    [oBrien],
+    { group: "ask", candidates: [oBrien] },
+  ],
+  [
+    "Nora",
+    "that name beside a longer name ending in it",
+    [nora, tessaNora],
+    { group: "ask", candidates: [nora, tessaNora] },
+  ],
+  [
+    "Nora",
+    "only a longer name ending in it",
+    [tessaNora],
+    { group: "ask", candidates: [tessaNora] },
+  ],
+  [
+    "Strang",
+    "contacts whose last name it is",
+    [melanieStrang, mel, melanie],
+    { group: "ask", candidates: [melanieStrang, mel] },
+  ],
 ] as const;
 
-for (const [found, contacts, answer] of oneWordRows) {
-  test(`a one-word title "Melanie" without a contact source, with ${found}, is ${answer.group}, never attach`, () => {
-    expect(groupWithoutSource("Melanie", contacts)).toEqual(answer);
+for (const [title, found, contacts, answer] of oneWordRows) {
+  test(`a one-word title ${JSON.stringify(title)} without a contact source, with ${found}, is ${answer.group}, never attach`, () => {
+    expect(groupWithoutSource(title, contacts)).toEqual(answer);
   });
 }
 

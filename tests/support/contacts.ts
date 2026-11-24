@@ -18,7 +18,12 @@ export function fakeGog(
       readonly exitCode: number;
       readonly errorClass: string;
       readonly message: string;
-      readonly output?: "json" | "stdout-text" | "stderr-text";
+      readonly output?:
+        | "json"
+        | "stdout-text"
+        | "stderr-text"
+        | "warning-then-stdout-text";
+      readonly jsonCode?: number;
     };
     readonly stdout?: string;
   } = {},
