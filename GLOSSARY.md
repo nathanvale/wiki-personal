@@ -108,6 +108,15 @@ The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
 
+**Already filed**:
+Said of an unfiled note whose fingerprint equals a source that a filed record
+already holds: a file the record cites through a relative link or image, read
+the way the Markdown renderer reads it, or a source ledger row that lists the
+record. A citation into the unfiled folder, including one of the note itself,
+does not count. Filing plan names that record and proposes
+zero edits. A matching record ID names the record to update, but does not by
+itself make a note already filed.
+
 **Shortlist**:
 What the `inbox shortlist` command reports: the unfiled notes in the inbox
 folder, grouped into Ready for review and Hold by the filed people each note
@@ -238,6 +247,17 @@ A relative link in a checked file whose target lies outside the wiki root,
 such as a link back to an old vault. The notes check does not report it as a
 Markdown finding. It lists the link under `externalLinksSkipped` instead.
 _Avoid_: external link (for the skipped link: any web link is external)
+
+**Absolute link**:
+A link or image in a filed record whose target does not move with the wiki: a
+`file:` URL in any letter case, or a path that starts with `/`, `\`, `~` or a
+Windows drive letter. The families check reads each target the way the
+Markdown renderer does, after it decodes entities: Markdown links and images,
+and raw HTML `<a href>` and `<img src>`. It reports each absolute one and asks
+for a path relative to the record's folder. Web links, mail links, in-page
+anchors, and text inside code or HTML comments are not absolute links. The
+inbox folder is not checked.
+_Avoid_: broken link (the target can exist on this Mac), external link
 
 **Contacts check**:
 The read-only check of each person note's Contact source against Google

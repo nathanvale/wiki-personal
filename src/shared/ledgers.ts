@@ -105,6 +105,11 @@ function ledgerClaimOf([id, row]: [
   };
 }
 
+export function readSourceLedger(wikiRoot: string): readonly Source[] {
+  const sources = rowsOf(wikiRoot, "source-ledger.json", "sources");
+  return sources.ok ? sources.rows.map(sourceOf) : [];
+}
+
 export function readLedgers(wikiRoot: string): Ledgers {
   const sources = rowsOf(wikiRoot, "source-ledger.json", "sources");
   if (!sources.ok) return sources.ledger;

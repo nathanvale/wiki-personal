@@ -10,6 +10,7 @@ import {
 } from "./markdown-files.ts";
 import type { Note } from "./markdown-files.ts";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
+import { absoluteLinkTargets } from "./link-targets.ts";
 
 type FamilyFindingKind =
   | "outside-family-folder"
@@ -36,7 +37,8 @@ type RecordRuleFindingKind =
   | "person-title-incomplete"
   | "required-section-empty"
   | "phone-in-body"
-  | "email-in-body";
+  | "email-in-body"
+  | "absolute-link";
 
 export type FindingKind =
   | FamilyFindingKind
@@ -376,6 +378,15 @@ function contactBodyFindings(
   return [...phones, ...emails];
 }
 
+function absoluteLinkFindings(note: Note): Finding[] {
+  const folder = note.path.slice(0, note.path.lastIndexOf("/") + 1);
+  return absoluteLinkTargets(bodyOf(note)).map((target) => ({
+    path: note.path,
+    kind: "absolute-link",
+    detail: `${target} is not a relative link; cite it with a path relative to ${folder}`,
+  }));
+}
+
 export function checkRecord(note: Note, table: FamilyTable): Finding[] {
   const folder = folderOf(note.path);
   if (folder === table.unfiledFolder)
@@ -388,6 +399,7 @@ export function checkRecord(note: Note, table: FamilyTable): Finding[] {
     ...personTitleFindings(note, family),
     ...requiredSectionFindings(note, family),
     ...contactBodyFindings(note, family, table),
+    ...absoluteLinkFindings(note),
   ];
 }
 
