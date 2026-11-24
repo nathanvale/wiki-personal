@@ -47,3 +47,15 @@ function isAbsolute(target: string): boolean {
 export function absoluteLinkTargets(markdown: string): string[] {
   return renderedTargets(markdown).filter(isAbsolute).map(percentDecoded);
 }
+
+export type LinkTarget = {
+  readonly target: string;
+  readonly pathBeforeAnchor: string;
+};
+
+export function linkTargets(markdown: string): LinkTarget[] {
+  return renderedTargets(markdown).map((target) => ({
+    target: percentDecoded(target),
+    pathBeforeAnchor: percentDecoded(target.replace(/[#?].*$/s, "")),
+  }));
+}

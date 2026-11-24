@@ -54,6 +54,7 @@ type FilingPlanInput = {
   readonly sourceText: string;
   readonly family: Family;
   readonly explicitTitle: string | null;
+  readonly canonicalPath: string | null;
   readonly today: string;
 };
 
@@ -377,7 +378,7 @@ export function planPlaygroundFiling<RecordFinding>(
   const sectionBlocks = renderSectionBlocks(input.family, state.mapped);
   const record = `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
   const slug = slugOf(title, input.sourcePath);
-  const targetPath = `${input.family.folder}${slug}.md`;
+  const targetPath = input.canonicalPath ?? `${input.family.folder}${slug}.md`;
   const unmappedProperties = collectUnmappedProperties(properties, {
     properties: parseHeader(record).properties,
     text: record,

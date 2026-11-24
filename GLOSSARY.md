@@ -108,6 +108,15 @@ The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
 
+**Already filed**:
+Said of an unfiled note whose fingerprint equals a source that a filed record
+already holds: a file the record cites through a relative link or image, read
+the way the Markdown renderer reads it, or a source ledger row that lists the
+record. A citation into the unfiled folder, including one of the note itself,
+does not count. Filing plan names that record and proposes
+zero edits. A matching record ID names the record to update, but does not by
+itself make a note already filed.
+
 **Shortlist**:
 What the `inbox shortlist` command reports: the unfiled notes in the inbox
 folder, grouped into Ready for review and Hold by the filed people each note
