@@ -388,7 +388,7 @@ export function readRenameInputs(wikiRoot: string): RenameInputs {
   };
 }
 
-export function withoutCode(markdown: string): string {
+function withoutCode(markdown: string): string {
   return markdown
     .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
     .replace(/`[^`\n]*`/g, "");

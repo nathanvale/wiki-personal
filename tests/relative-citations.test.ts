@@ -139,6 +139,127 @@ const citationRows: readonly CitationRow[] = [
     absoluteTarget: null,
   },
   {
+    form: "an HTML anchor to a file URL",
+    path: filed("html-anchor"),
+    lines: ['- <a href="file:///garden/evidence/shed.txt">receipt</a>'],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "an HTML image with an absolute path",
+    path: filed("html-image"),
+    lines: ['- <img src="/garden/evidence/shed.png">'],
+    absoluteTarget: "/garden/evidence/shed.png",
+  },
+  {
+    form: "an HTML anchor with an entity-encoded scheme",
+    path: filed("html-entity"),
+    lines: ["- <a href='&#102;ile:///garden/evidence/shed.txt'>receipt</a>"],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a link whose target sits on the next line",
+    path: filed("split-link"),
+    lines: ["", "[receipt](", "  file:///garden/evidence/shed.txt", ")"],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a reference definition whose target sits on the next line",
+    path: filed("split-reference"),
+    lines: [
+      "",
+      "[receipt][shed]",
+      "",
+      "[shed]:",
+      "  file:///garden/evidence/shed.txt",
+    ],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a link with an entity-encoded scheme",
+    path: filed("entity-scheme"),
+    lines: ["- [receipt](&#102;ile:///garden/evidence/shed.txt)"],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a reference label with escaped brackets",
+    path: filed("escaped-label"),
+    lines: [
+      "",
+      "[receipt][shed \\[1\\]]",
+      "",
+      "[shed \\[1\\]]: file:///garden/evidence/shed.txt",
+    ],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a reference definition in a blockquote",
+    path: filed("quoted-reference"),
+    lines: [
+      "",
+      "> [receipt][shed]",
+      ">",
+      "> [shed]: file:///garden/evidence/shed.txt",
+    ],
+    absoluteTarget: "file:///garden/evidence/shed.txt",
+  },
+  {
+    form: "a Windows network path",
+    path: filed("network-path"),
+    lines: ["- [receipt](\\\\server\\share\\shed.txt)"],
+    absoluteTarget: "\\server\\share\\shed.txt",
+  },
+  {
+    form: "a file URL inside a double-backtick code span",
+    path: filed("double-backtick"),
+    lines: ["- Example: ``[receipt](file:///garden/evidence/shed.txt)``"],
+    absoluteTarget: null,
+  },
+  {
+    form: "a file URL inside a code span over two lines",
+    path: filed("multi-line-span"),
+    lines: [
+      "- Example: `see",
+      "  [receipt](file:///garden/evidence/shed.txt)`",
+    ],
+    absoluteTarget: null,
+  },
+  {
+    form: "a file URL inside a fence indented under a list item",
+    path: filed("list-fence"),
+    lines: [
+      "- Example:",
+      "",
+      "  ```md",
+      "  [receipt](file:///garden/evidence/shed.txt)",
+      "  ```",
+    ],
+    absoluteTarget: null,
+  },
+  {
+    form: "a file URL inside a four-backtick fence",
+    path: filed("four-backticks"),
+    lines: [
+      "",
+      "````md",
+      "```",
+      "[receipt](file:///garden/evidence/shed.txt)",
+      "````",
+    ],
+    absoluteTarget: null,
+  },
+  {
+    form: "a file URL inside an HTML comment",
+    path: filed("html-comment"),
+    lines: ["", "<!-- [receipt](file:///garden/evidence/shed.txt) -->"],
+    absoluteTarget: null,
+  },
+  {
+    form: "bracket and parenthesis text that is not a link",
+    path: filed("not-a-link"),
+    lines: ["- See section 1](/2) or note](~10)"],
+    absoluteTarget: null,
+  },
+  {
     form: "a file URL in an unfiled inbox note",
     path: "wiki/inbox/alex-river.md",
     lines: ["- [receipt](file:///garden/evidence/shed.txt)"],
@@ -161,27 +282,31 @@ function citationFixture(): string {
   });
 }
 
-test("families check reports each absolute citation in a filed record with a relative repair, and nothing for allowed links, code or the inbox", () => {
-  expect(citationRows.length).toBe(17);
-  const reported = findings("families", citationFixture()).filter(
-    (row) => row.kind === "absolute-link",
+let familiesFindings: Finding[] | undefined;
+
+function absoluteFindingsAt(path: string): Finding[] {
+  familiesFindings ??= findings("families", citationFixture());
+  return familiesFindings.filter(
+    (row) => row.kind === "absolute-link" && row.path === path,
   );
-  const expected = citationRows.flatMap((row): Finding[] =>
-    row.absoluteTarget === null
-      ? []
-      : [
-          {
-            path: row.path,
-            kind: "absolute-link",
-            detail: `${row.absoluteTarget} is not a relative link; cite it with a path relative to wiki/people/`,
-          },
-        ],
-  );
-  expect(expected.length).toBe(10);
-  const byPath = (left: Finding, right: Finding) =>
-    left.path < right.path ? -1 : left.path > right.path ? 1 : 0;
-  expect([...reported].sort(byPath)).toEqual([...expected].sort(byPath));
-});
+}
+
+test.each(citationRows)(
+  "families check reads $form the way the Markdown renderer does",
+  (row) => {
+    expect(absoluteFindingsAt(row.path)).toEqual(
+      row.absoluteTarget === null
+        ? []
+        : [
+            {
+              path: row.path,
+              kind: "absolute-link",
+              detail: `${row.absoluteTarget} is not a relative link; cite it with a path relative to wiki/people/`,
+            },
+          ],
+    );
+  },
+);
 
 test("evidence check leaves absolute citations to the families check", () => {
   const reported = findings("evidence", citationFixture());

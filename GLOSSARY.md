@@ -241,10 +241,13 @@ _Avoid_: external link (for the skipped link: any web link is external)
 
 **Absolute link**:
 A link or image in a filed record whose target does not move with the wiki: a
-`file:` URL in any letter case, or a path that starts with `/`, `~` or a
-Windows drive letter. The families check reports each one and asks for a path
-relative to the record's folder. Web links, mail links, in-page anchors and
-links inside code are not absolute links. The inbox folder is not checked.
+`file:` URL in any letter case, or a path that starts with `/`, `\`, `~` or a
+Windows drive letter. The families check reads each target the way the
+Markdown renderer does, after it decodes entities: Markdown links and images,
+and raw HTML `<a href>` and `<img src>`. It reports each absolute one and asks
+for a path relative to the record's folder. Web links, mail links, in-page
+anchors, and text inside code or HTML comments are not absolute links. The
+inbox folder is not checked.
 _Avoid_: broken link (the target can exist on this Mac), external link
 
 **Drift**:
