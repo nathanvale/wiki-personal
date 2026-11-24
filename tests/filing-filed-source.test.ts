@@ -297,3 +297,171 @@ test("evidence that points at two different filed records is refused and propose
     })),
   );
 });
+
+const playground = "../../playground/people";
+
+function citingRecord(title: string, recordId: string, body: string): string {
+  return `${record("person", title, recordId)}\n## Evidence\n\n${body}\n`;
+}
+
+const citedCases: readonly {
+  readonly name: string;
+  readonly source: string;
+  readonly body: string;
+}[] = [
+  {
+    name: "an angle-bracket destination with a space",
+    source: "playground/people/robin vance.md",
+    body: `- Filed from the [playground note](<${playground}/robin vance.md>).`,
+  },
+  {
+    name: "a destination with a link title",
+    source: sourcePath,
+    body: `- Filed from the [playground note](${citation} "Robin card").`,
+  },
+  {
+    name: "balanced parentheses in the file name",
+    source: "playground/people/robin_(2).md",
+    body: `- Filed from the [playground note](${playground}/robin_(2).md).`,
+  },
+  {
+    name: "percent-encoded segments and an anchor",
+    source: "playground/people/robin #1.md",
+    body: `- Filed from the [playground note](${playground}/robin%20%231.md#card).`,
+  },
+  {
+    name: "a reference-style link",
+    source: sourcePath,
+    body: `- Filed from the [playground note][src].\n\n[src]: ${citation}`,
+  },
+];
+
+test.each(citedCases)(
+  "a citation written as $name is read as the renderer reads it, so the copy is already filed",
+  ({ source, body }) => {
+    const run = plan(
+      {
+        [source]: card(null),
+        "wiki/people/robin-vance.md": citingRecord(
+          "Robin Vance",
+          "person_robin",
+          body,
+        ),
+        "wiki/inbox/robin.md": card(null),
+      },
+      "wiki/inbox/robin.md",
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.unchanged).toBe(true);
+    expect(run.data["targetPath"]).toBe("wiki/people/robin-vance.md");
+    expect(run.data["filedSource"]).toMatchObject({
+      recordPath: "wiki/people/robin-vance.md",
+      matchedBy: ["cited source"],
+    });
+  },
+);
+
+const notCitedCases: readonly {
+  readonly name: string;
+  readonly files: Record<string, string>;
+}[] = [
+  {
+    name: "a link inside a fenced code block",
+    files: {
+      [sourcePath]: card(null),
+      "wiki/people/robin-vance.md": citingRecord(
+        "Robin Vance",
+        "person_robin",
+        `\`\`\`\n[playground note](${citation})\n\`\`\``,
+      ),
+    },
+  },
+  {
+    name: "a filed record citing the inbox note being planned",
+    files: {
+      "wiki/people/sam.md": filedRecord("Sam Lee", "person_sam", [
+        "../inbox/robin.md",
+      ]),
+    },
+  },
+];
+
+test.each(notCitedCases)(
+  "$name is not a citation, so the note is not filed and nothing conflicts",
+  ({ files }) => {
+    const run = plan(
+      { ...files, "wiki/inbox/robin.md": card(null) },
+      "wiki/inbox/robin.md",
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.unchanged).toBe(true);
+    expect(run.data["filedSource"]).toBeNull();
+    expect(run.data["targetFrom"]).toBe("title");
+  },
+);
+
+test("a filed record citing another inbox copy is ignored, so the record citing the real source owns the note", () => {
+  const run = plan(
+    {
+      [sourcePath]: card(null),
+      "wiki/people/robin-vance.md": filedRecord("Robin Vance", "person_a", [
+        citation,
+      ]),
+      "wiki/people/sam.md": filedRecord("Sam Lee", "person_sam", [
+        "../inbox/robin%20copy.md",
+      ]),
+      "wiki/inbox/robin copy.md": card(null),
+      "wiki/inbox/robin.md": card(null),
+    },
+    "wiki/inbox/robin.md",
+  );
+
+  expect(run.exitCode).toBe(0);
+  expect(run.data["targetPath"]).toBe("wiki/people/robin-vance.md");
+  expect(run.data["filedSource"]).toMatchObject({
+    recordPath: "wiki/people/robin-vance.md",
+    citations: [citation],
+  });
+});
+
+const claimLedgerCases: readonly {
+  readonly name: string;
+  readonly claimLedger: Record<string, string>;
+}[] = [
+  { name: "no claim ledger", claimLedger: {} },
+  {
+    name: "a claim ledger that is not valid JSON",
+    claimLedger: { "wiki/meta/ledgers/claim-ledger.json": "{ not json" },
+  },
+];
+
+test.each(claimLedgerCases)(
+  "a source ledger fingerprint still marks the note filed with $name",
+  ({ claimLedger }) => {
+    const run = plan(
+      {
+        "wiki/people/robin-vance.md": filedRecord(
+          "Robin Vance",
+          "person_robin",
+          [],
+        ),
+        "wiki/meta/ledgers/source-ledger.json": ledger(
+          ["wiki/people/robin-vance.md"],
+          sha256Of(card(null)),
+        ),
+        ...claimLedger,
+        "wiki/inbox/robin-card.md": card(null),
+      },
+      "wiki/inbox/robin-card.md",
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.data["targetPath"]).toBe("wiki/people/robin-vance.md");
+    expect(run.data["filedSource"]).toMatchObject({
+      matchedBy: ["source ledger"],
+      ledgerSources: ["source-robin"],
+    });
+  },
+);

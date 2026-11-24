@@ -110,8 +110,9 @@ _Avoid_: proposal (the vault context's word)
 
 **Already filed**:
 Said of an unfiled note whose fingerprint equals a source that a filed record
-already holds: a file the record cites through a relative link, or a source
-ledger row that lists the record. Filing plan names that record and proposes
+already holds: a file the record cites through a relative link or image, read
+the way the Markdown renderer reads it, or a source ledger row that lists the
+record. Filing plan names that record and proposes
 zero edits. A matching record ID names the record to update, but does not by
 itself make a note already filed.
 

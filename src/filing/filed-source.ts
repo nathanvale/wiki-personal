@@ -1,5 +1,7 @@
 import { posix, resolve } from "node:path";
 import type { Ledgers } from "../shared/ledgers.ts";
+import { linkTargets } from "../shared/link-targets.ts";
+import { bodyOf } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";
 
 export type FiledEvidence = "cited source" | "source ledger" | "record ID";
@@ -38,22 +40,13 @@ type FiledSourceInput = {
   readonly fingerprintAt: (path: string) => string | null;
 };
 
-const relativeLink = /\]\((?![a-z][a-z0-9+.-]*:|#|\/)([^)\s]+)\)/gi;
+const notRelative = /^(?:[a-z][a-z0-9+.-]*:|[/\\~])/i;
 
 const evidenceOrder: readonly FiledEvidence[] = [
   "cited source",
   "source ledger",
   "record ID",
 ];
-
-function linkPath(target: string): string {
-  const bare = target.replace(/[#?].*$/, "");
-  try {
-    return decodeURI(bare);
-  } catch {
-    return bare;
-  }
-}
 
 function citationPointers(input: FiledSourceInput, sha: string): Pointer[] {
   const hashes = new Map<string, string | null>();
@@ -65,15 +58,16 @@ function citationPointers(input: FiledSourceInput, sha: string): Pointer[] {
     return hash;
   };
   return input.filedRecords.flatMap((note) =>
-    [...note.text.matchAll(relativeLink)]
-      .map((link) => link[1] ?? "")
+    linkTargets(bodyOf(note))
       .filter(
-        (target) =>
+        ({ pathBeforeAnchor }) =>
+          pathBeforeAnchor !== "" &&
+          !notRelative.test(pathBeforeAnchor) &&
           hashOf(
-            resolve(input.wikiRoot, posix.dirname(note.path), linkPath(target)),
+            resolve(input.wikiRoot, posix.dirname(note.path), pathBeforeAnchor),
           ) === sha,
       )
-      .map((target) => ({
+      .map(({ target }) => ({
         recordPath: note.path,
         evidence: "cited source" as const,
         detail: target,
