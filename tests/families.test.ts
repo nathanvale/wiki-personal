@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import {
+  readBoolean,
+  readNumber,
+  readObjectArray,
+  readRecordArray,
+  readString,
+  readStringRecord,
+} from "./support/json.ts";
+import {
   addedFamilyRules,
   addedFamilyTemplates,
   approved,
+  envelopeData,
   fingerprint,
   note,
   personTemplate,
@@ -16,10 +25,10 @@ test("render reproduces the approved family templates with the accepted family n
   const { exitCode, envelope } = wiki("families", "render");
   expect(exitCode).toBe(0);
   expect(envelope.contractVersion).toBe("3.0.0");
-  const templates = envelope.result.data["familyTemplates"] as Record<
-    string,
-    string
-  >;
+  const templates = readStringRecord(
+    envelopeData(envelope)["familyTemplates"],
+    "data.familyTemplates",
+  );
   expect(Object.keys(templates).sort()).toEqual([
     "templates/me.md",
     "templates/organization.md",
@@ -40,7 +49,7 @@ test("render reproduces the approved family templates with the accepted family n
 
 test("render gives one gate heading rule per family folder, under the gate policy's key", () => {
   expect(
-    wiki("families", "render").envelope.result.data["heading_templates"],
+    envelopeData(wiki("families", "render").envelope)["heading_templates"],
   ).toEqual({
     "wiki/projects/": {
       family: "project",
@@ -95,12 +104,22 @@ test("render gives one gate heading rule per family folder, under the gate polic
 });
 
 test("list reports the families, the tag rules and a table whose rows cannot collide", () => {
-  const data = wiki("families", "list").envelope.result.data;
-  const rows = data["families"] as {
-    family: string;
-    folder: string;
-    headings: { name: string }[];
-  }[];
+  const data = envelopeData(wiki("families", "list").envelope);
+  const rows = readObjectArray(
+    data["families"],
+    "data.families",
+    (row, path) => ({
+      family: readString(row["family"], `${path}.family`),
+      folder: readString(row["folder"], `${path}.folder`),
+      headings: readObjectArray(
+        row["headings"],
+        `${path}.headings`,
+        (heading, headingPath) => ({
+          name: readString(heading["name"], `${headingPath}.name`),
+        }),
+      ),
+    }),
+  );
   expect(rows.map((row) => `${row.family} ${row.folder}`)).toEqual([
     "project wiki/projects/",
     "product wiki/products/",
@@ -113,12 +132,14 @@ test("list reports the families, the tag rules and a table whose rows cannot col
   expect(data["baseTag"]).toBe("vault-pilot");
   expect(data["discoveryTags"]).toEqual(["home", "travel"]);
   expect(data["discoveryTagLimit"]).toBe(2);
-  expect(
-    (data["reservedFamilies"] as Record<string, string>)["wiki/systems/"],
-  ).toBe("system");
+  const reservedFamilies = readStringRecord(
+    data["reservedFamilies"],
+    "data.reservedFamilies",
+  );
+  expect(reservedFamilies["wiki/systems/"]).toBe("system");
   const folders = [
     ...rows.map((row) => row.folder),
-    ...Object.keys(data["reservedFamilies"] as object),
+    ...Object.keys(reservedFamilies),
   ];
   expect(new Set(folders).size).toBe(folders.length);
   expect(folders.every((folder) => /^wiki\/[a-z-]+\/$/.test(folder))).toBe(
@@ -182,13 +203,15 @@ test("check reports each folder, family and tag defect and nothing else", () => 
   });
   const before = fingerprint(folder);
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
-  const findings = (
-    envelope.result.data["findings"] as { path: string; kind: string }[]
-  )
-    .map((f) => `${f.path} ${f.kind}`)
-    .sort();
+  const data = envelopeData(envelope);
+  const findings = readRecordArray(
+    data["findings"],
+    "data.findings",
+    (f, path) =>
+      `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
+  ).sort();
   expect(exitCode).toBe(0);
-  expect(envelope.result.data["notes"]).toBe(10);
+  expect(data["notes"]).toBe(10);
   expect(findings).toEqual([
     "wiki/entities/old-folder.md unknown-folder",
     "wiki/people/block.md unapproved-tag",
@@ -222,21 +245,15 @@ test("renames plan lists every accepted rename, flags collisions and changes not
     "templates/product.md": "---\nfamily: purchase\n---\n",
   });
   const before = fingerprint(folder);
-  const data = wiki("renames", "plan", "--wiki", folder).envelope.result.data;
-  const changes = (
-    data["changes"] as {
-      path: string;
-      kind: string;
-      to: string;
-      occurrences: number;
-      collision: boolean;
-    }[]
-  )
-    .map(
-      (c) =>
-        `${c.path} ${c.kind} -> ${c.to} x${c.occurrences}${c.collision ? " COLLISION" : ""}`,
-    )
-    .sort();
+  const data = envelopeData(wiki("renames", "plan", "--wiki", folder).envelope);
+  const changes = readRecordArray(
+    data["changes"],
+    "data.changes",
+    (c, path) => {
+      const collision = readBoolean(c["collision"], `${path}.collision`);
+      return `${readString(c["path"], `${path}.path`)} ${readString(c["kind"], `${path}.kind`)} -> ${readString(c["to"], `${path}.to`)} x${readNumber(c["occurrences"], `${path}.occurrences`)}${collision ? " COLLISION" : ""}`;
+    },
+  ).sort();
   expect(changes).toEqual([
     "templates/product.md family-property -> product x1",
     "templates/trip.md family-property -> project x1",
@@ -300,12 +317,14 @@ test("families drift reports each family template and gate rule that differs fro
   });
   const before = fingerprint(folder);
   const drift = (...extra: string[]) =>
-    (
-      wiki("families", "drift", "--wiki", folder, ...extra).envelope.result
-        .data["findings"] as { path: string; kind: string }[]
-    )
-      .map((f) => `${f.path} ${f.kind}`)
-      .sort();
+    readRecordArray(
+      envelopeData(
+        wiki("families", "drift", "--wiki", folder, ...extra).envelope,
+      )["findings"],
+      "data.findings",
+      (f, path) =>
+        `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
+    ).sort();
   const templates = [
     "templates/person.md template-missing",
     "templates/product.md template-differs",
@@ -353,7 +372,7 @@ test("families drift is silent once the family templates carry the accepted fami
     ...addedFamilyTemplates(),
   });
   expect(
-    wiki("families", "drift", "--wiki", folder).envelope.result.data[
+    envelopeData(wiki("families", "drift", "--wiki", folder).envelope)[
       "findings"
     ],
   ).toEqual([]);
@@ -394,15 +413,17 @@ test("families drift ignores key order and names what is wrong with an unusable 
     }),
   });
   const drift = (...extra: string[]) => {
-    const data = wiki("families", "drift", "--wiki", folder, ...extra).envelope
-      .result.data;
+    const data = envelopeData(
+      wiki("families", "drift", "--wiki", folder, ...extra).envelope,
+    );
     return {
       compared: data["gatePolicyCompared"],
-      findings: (
-        data["findings"] as { path: string; kind: string; detail: string }[]
-      )
-        .map((f) => `${f.path} ${f.kind}: ${f.detail}`)
-        .sort(),
+      findings: readRecordArray(
+        data["findings"],
+        "data.findings",
+        (f, path) =>
+          `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}: ${readString(f["detail"], `${path}.detail`)}`,
+      ).sort(),
     };
   };
   const templates = [

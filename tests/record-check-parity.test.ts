@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { readObjectArray, readString } from "./support/json.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 type Finding = { path: string; kind: string; detail: string };
 
@@ -124,8 +125,12 @@ const plantedFaults: readonly PlantedFault[] = [
 ];
 
 function findings(check: string, folder: string): Finding[] {
-  const data = wiki(check, "check", "--wiki", folder).envelope.result.data;
-  return data["findings"] as Finding[];
+  const data = envelopeData(wiki(check, "check", "--wiki", folder).envelope);
+  return readObjectArray(data["findings"], "data.findings", (item, path) => ({
+    path: readString(item["path"], `${path}.path`),
+    kind: readString(item["kind"], `${path}.kind`),
+    detail: readString(item["detail"], `${path}.detail`),
+  }));
 }
 
 test("the record checks give the finding main gave for every planted evidence fault", () => {

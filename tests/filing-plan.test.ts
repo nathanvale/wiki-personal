@@ -1,7 +1,20 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { fingerprint, root, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  parseJsonRecord,
+  readOptionalString,
+  readRecord,
+  readRecordArray,
+  readString,
+} from "./support/json.ts";
+import {
+  envelopeData,
+  fingerprint,
+  root,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -73,7 +86,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
   expect(exitCode).toBe(0);
   expect(fingerprint(folder)).toBe(before);
 
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["source"]).toBe("wiki/inbox/robin.md");
   expect(data["targetPath"]).toBe("wiki/people/robin-vance.md");
   expect(data["family"]).toBe("person");
@@ -181,7 +194,7 @@ test("filing plan lists unmapped headings, skips flagging explicit dates and rep
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["targetPath"]).toBe("wiki/people/sam.md");
   expect(data["unmappedHeadings"]).toEqual([
     "Relationship Profile > Communication Style",
@@ -195,9 +208,11 @@ test("filing plan lists unmapped headings, skips flagging explicit dates and rep
       detail: "Prefers quiet cafes.",
     },
   ]);
-  const findingKinds = (data["findings"] as { kind: string }[])
-    .map((finding) => finding.kind)
-    .sort();
+  const findingKinds = readRecordArray(
+    data["findings"],
+    "data.findings",
+    (finding, path) => readString(finding["kind"], `${path}.kind`),
+  ).sort();
   expect(findingKinds).toEqual([
     "person-title-incomplete",
     "phone-in-body",
@@ -338,7 +353,7 @@ test("filing plan maps organization notes and reports sections that the chosen f
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["targetPath"]).toBe("wiki/organizations/harbour-press.md");
   expect(data["unmappedHeadings"]).toEqual(["Nathan told us"]);
   expect(data["findings"]).toEqual([]);
@@ -421,14 +436,15 @@ test("filing plan refuses a note reached through a symlink in the inbox path and
       { cwd: root, env: process.env },
     );
     const output = run.stdout.toString() + run.stderr.toString();
+    const parsed = parseJsonRecord(run.stdout.toString(), "envelope");
+    const result = readRecord(parsed["result"], "envelope.result");
     return {
       name: placement.name,
       exitCode: run.exitCode,
-      causeCode: (
-        JSON.parse(run.stdout.toString()) as {
-          result: { causeCode?: string };
-        }
-      ).result.causeCode,
+      causeCode: readOptionalString(
+        result["causeCode"],
+        "envelope.result.causeCode",
+      ),
       namesRepair: output.includes("Repair:"),
       showsSentinel: output.includes(outsideSentinel),
     };

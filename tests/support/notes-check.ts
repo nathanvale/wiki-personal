@@ -1,6 +1,13 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { root, wikiFixture } from "./wiki.ts";
+import {
+  parseJson,
+  parseJsonRecord,
+  readNullableString,
+  readObject,
+  readString,
+} from "./json.ts";
+import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
 export type NotesCheckEnvelope = {
   readonly contractVersion: string;
@@ -38,6 +45,42 @@ contact_sources: []
 Ada Lovelace is a clean fixture note with prose intentionally longer than eighty characters so MD013 stays disabled on real wiki prose.
 `;
 
+export function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
+  return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) => {
+    const result = readObject(
+      envelope["result"],
+      "envelope.result",
+      (record, path) => ({
+        commandIdentity: readString(
+          record["commandIdentity"],
+          `${path}.commandIdentity`,
+        ),
+        ...readResultFields(record, path),
+      }),
+    );
+    const checked = {
+      contractVersion: readString(
+        envelope["contractVersion"],
+        "envelope.contractVersion",
+      ),
+      message: readString(envelope["message"], "envelope.message"),
+      result,
+    };
+    if (envelope["diagnostics"] === undefined) return checked;
+    return {
+      ...checked,
+      diagnostics: readObject(
+        envelope["diagnostics"],
+        "envelope.diagnostics",
+        (record, path) => ({
+          status: readString(record["status"], `${path}.status`),
+          file: readNullableString(record["file"], `${path}.file`),
+        }),
+      ),
+    };
+  });
+}
+
 export function runNotesCheck(
   args: readonly string[],
   extraEnv: Readonly<Record<string, string>> = {},
@@ -67,7 +110,7 @@ export function runNotesCheck(
   }
   return {
     exitCode: run.exitCode,
-    envelope: JSON.parse(stdout) as NotesCheckEnvelope,
+    envelope: readNotesCheckEnvelope(stdout),
   };
 }
 
@@ -115,5 +158,5 @@ export function readDiagnosticsEvents(
     .trim()
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
+    .map((line, index) => parseJsonRecord(line, `diagnostics[${index}]`));
 }

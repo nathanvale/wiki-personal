@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  record,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 const lyra = "wiki/people/lyra-quill.md";
 const orin = "wiki/people/orin-shade.md";
@@ -22,7 +28,7 @@ function shortlist(files: Record<string, string>, ...flags: string[]) {
   const run = wiki("inbox", "shortlist", "--wiki", folder, ...flags);
   expect(run.exitCode).toBe(0);
   expect(fingerprint(folder)).toBe(before);
-  return run.envelope.result.data;
+  return envelopeData(run.envelope);
 }
 
 test.each([[[]], [["--person-cards"]]])(

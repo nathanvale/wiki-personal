@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { readObjectArray, readString } from "./support/json.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 type Finding = { path: string; kind: string; detail: string };
 
@@ -270,7 +271,15 @@ const citationRows: readonly CitationRow[] = [
 function findings(check: string, folder: string): Finding[] {
   const run = wiki(check, "check", "--wiki", folder);
   expect(run.exitCode).toBe(0);
-  return run.envelope.result.data["findings"] as Finding[];
+  return readObjectArray(
+    envelopeData(run.envelope)["findings"],
+    "data.findings",
+    (item, path) => ({
+      path: readString(item["path"], `${path}.path`),
+      kind: readString(item["kind"], `${path}.kind`),
+      detail: readString(item["detail"], `${path}.detail`),
+    }),
+  );
 }
 
 function citationFixture(): string {

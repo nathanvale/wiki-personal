@@ -1,15 +1,25 @@
 import { appendFileSync, readFileSync } from "node:fs";
+import {
+  parseJson,
+  readNullableString,
+  readNumber,
+  readObject,
+  readObjectArray,
+  readOptionalString,
+  readString,
+} from "../support/json.ts";
 
 type FakeContact = { readonly id: string; readonly name: string };
+type FakeFailureOutput =
+  | "json"
+  | "stdout-text"
+  | "stderr-text"
+  | "warning-then-stdout-text";
 type FakeFailure = {
   readonly exitCode: number;
   readonly errorClass: string;
   readonly message: string;
-  readonly output?:
-    | "json"
-    | "stdout-text"
-    | "stderr-text"
-    | "warning-then-stdout-text";
+  readonly output?: FakeFailureOutput;
   readonly jsonCode?: number;
 };
 type FakeAnswers = {
@@ -18,14 +28,64 @@ type FakeAnswers = {
   readonly stdout: string | null;
 };
 
+function readFailureOutput(
+  value: unknown,
+  path: string,
+): FakeFailureOutput | undefined {
+  const output = readOptionalString(value, path);
+  if (
+    output === undefined ||
+    output === "json" ||
+    output === "stdout-text" ||
+    output === "stderr-text" ||
+    output === "warning-then-stdout-text"
+  )
+    return output;
+  throw new Error(`Unexpected failure output at ${path}: ${output}`);
+}
+
+function readFailure(value: unknown, path: string): FakeFailure | null {
+  if (value === null) return null;
+  return readObject(value, path, (record, recordPath) => {
+    const output = readFailureOutput(record["output"], `${recordPath}.output`);
+    const jsonCode =
+      record["jsonCode"] === undefined
+        ? undefined
+        : readNumber(record["jsonCode"], `${recordPath}.jsonCode`);
+    return {
+      exitCode: readNumber(record["exitCode"], `${recordPath}.exitCode`),
+      errorClass: readString(record["errorClass"], `${recordPath}.errorClass`),
+      message: readString(record["message"], `${recordPath}.message`),
+      ...(output === undefined ? {} : { output }),
+      ...(jsonCode === undefined ? {} : { jsonCode }),
+    };
+  });
+}
+
 const argv = process.argv.slice(2);
 appendFileSync(
   process.env["FAKE_GOG_ARGV_LOG"] ?? "",
   `${JSON.stringify(argv)}\n`,
 );
-const answers = JSON.parse(
-  readFileSync(process.env["FAKE_GOG_ANSWERS"] ?? "", "utf8"),
-) as FakeAnswers;
+const answers: FakeAnswers = readObject(
+  parseJson(
+    readFileSync(process.env["FAKE_GOG_ANSWERS"] ?? "", "utf8"),
+    "answers",
+  ),
+  "answers",
+  (record, path) => ({
+    contacts: readObjectArray(
+      record["contacts"],
+      `${path}.contacts`,
+      (contact, contactPath) => ({
+        id: readString(contact["id"], `${contactPath}.id`),
+        name: readString(contact["name"], `${contactPath}.name`),
+      }),
+    ),
+    failure: readFailure(record["failure"], `${path}.failure`),
+    stdout: readNullableString(record["stdout"], `${path}.stdout`),
+  }),
+);
 
 function finish(exitCode: number, stdout: string, stderr = ""): never {
   process.stdout.write(stdout);

@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { wiki, wikiFixture, wikiText } from "./support/wiki.ts";
+import {
+  readObject,
+  readObjectArray,
+  readRecordArray,
+  readString,
+  readStringArray,
+} from "./support/json.ts";
+import { envelopeData, wiki, wikiFixture, wikiText } from "./support/wiki.ts";
 
 type Option = { readonly name: string; readonly summary: string };
 type Described = {
@@ -18,16 +25,51 @@ const kernelOwned = [
   "wiki-personal.help",
 ];
 
+function readDescribed(value: unknown, path: string): Described {
+  return readObject(value, path, (data, dataPath) => ({
+    command: readObject(
+      data["command"],
+      `${dataPath}.command`,
+      (command, commandPath) => ({
+        commandIdentity: readString(
+          command["commandIdentity"],
+          `${commandPath}.commandIdentity`,
+        ),
+        route: readStringArray(command["route"], `${commandPath}.route`),
+        summary: readString(command["summary"], `${commandPath}.summary`),
+      }),
+    ),
+    input: readObject(
+      data["input"],
+      `${dataPath}.input`,
+      (input, inputPath) => ({
+        options: readObjectArray(
+          input["options"],
+          `${inputPath}.options`,
+          (option, optionPath) => ({
+            name: readString(option["name"], `${optionPath}.name`),
+            summary: readString(option["summary"], `${optionPath}.summary`),
+          }),
+        ),
+      }),
+    ),
+  }));
+}
+
 function described(): Described[] {
-  const listed = wiki("--discover").envelope.result.data["commands"] as {
-    commandIdentity: string;
-  }[];
+  const listed = readRecordArray(
+    envelopeData(wiki("--discover").envelope)["commands"],
+    "data.commands",
+    (command, path) =>
+      readString(command["commandIdentity"], `${path}.commandIdentity`),
+  );
   return listed
-    .map((command) => command.commandIdentity)
     .filter((identity) => !kernelOwned.includes(identity))
-    .map(
-      (identity) =>
-        wiki("--discover-command", identity).envelope.result.data as Described,
+    .map((identity) =>
+      readDescribed(
+        wiki("--discover-command", identity).envelope.result.data,
+        `discoverCommand(${identity})`,
+      ),
     );
 }
 

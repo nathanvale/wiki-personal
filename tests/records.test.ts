@@ -1,7 +1,19 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fingerprint, record, wikiFixture, wiki } from "./support/wiki.ts";
+import {
+  readNullableString,
+  readRecordArray,
+  readString,
+  readStringArray,
+} from "./support/json.ts";
+import {
+  envelopeData,
+  fingerprint,
+  record,
+  wikiFixture,
+  wiki,
+} from "./support/wiki.ts";
 
 const ledger = (sources: Record<string, unknown>) =>
   JSON.stringify({ sources });
@@ -25,20 +37,14 @@ const people = {
 };
 
 function duplicates(folder: string): string[] {
-  const data = wiki("duplicates", "check", "--wiki", folder).envelope.result
-    .data;
-  return (
-    data["duplicates"] as {
-      kind: string;
-      family: string | null;
-      value: string;
-      paths: string[];
-    }[]
-  )
-    .map(
-      (d) => `${d.kind} ${d.family ?? "-"} "${d.value}": ${d.paths.join(",")}`,
-    )
-    .sort();
+  const data = envelopeData(
+    wiki("duplicates", "check", "--wiki", folder).envelope,
+  );
+  return readRecordArray(data["duplicates"], "data.duplicates", (d, path) => {
+    const family = readNullableString(d["family"], `${path}.family`);
+    const paths = readStringArray(d["paths"], `${path}.paths`);
+    return `${readString(d["kind"], `${path}.kind`)} ${family ?? "-"} "${readString(d["value"], `${path}.value`)}": ${paths.join(",")}`;
+  }).sort();
 }
 
 test("duplicates check groups a shared record ID, title or alias, and keeps families apart", () => {
@@ -72,11 +78,15 @@ test("duplicates check ignores blank names and unrelated folders, and reads IDs 
 });
 
 function find(folder: string, query: string): string {
-  const data = wiki("find", "record", "--wiki", folder, "--query", query)
-    .envelope.result.data;
-  const matches = (
-    data["matches"] as { path: string; matchedOn: string[] }[]
-  ).map((m) => `${m.path}:${m.matchedOn.join("+")}`);
+  const data = envelopeData(
+    wiki("find", "record", "--wiki", folder, "--query", query).envelope,
+  );
+  const matches = readRecordArray(
+    data["matches"],
+    "data.matches",
+    (m, path) =>
+      `${readString(m["path"], `${path}.path`)}:${readStringArray(m["matchedOn"], `${path}.matchedOn`).join("+")}`,
+  );
   return `${String(data["answer"])} ${matches.join(" ")}`.trim();
 }
 
@@ -91,7 +101,7 @@ function filed(folder: string, query: string) {
     "--filed-only",
   );
   expect(result.exitCode).toBe(0);
-  return result.envelope.result.data;
+  return envelopeData(result.envelope);
 }
 
 test("filed-only finds the new filed record while its inbox copy remains an exact match", () => {
@@ -250,8 +260,9 @@ test("find record reports a note the source ledger names that no longer exists a
       s: { ...stopSource, pages: ["wiki/projects/gone.md"] },
     }),
   });
-  const data = wiki("find", "record", "--wiki", gone, "--query", "abc123")
-    .envelope.result.data;
+  const data = envelopeData(
+    wiki("find", "record", "--wiki", gone, "--query", "abc123").envelope,
+  );
   expect([
     data["answer"],
     data["matches"],
@@ -270,9 +281,10 @@ test("find record reports a note the source ledger names that no longer exists a
     "--query",
     "Alex",
   );
-  expect([
-    exitCode,
-    envelope.result.data["answer"],
-    envelope.result.data["sourceLedger"],
-  ]).toEqual([0, "one", "invalid"]);
+  const brokenData = envelopeData(envelope);
+  expect([exitCode, brokenData["answer"], brokenData["sourceLedger"]]).toEqual([
+    0,
+    "one",
+    "invalid",
+  ]);
 });

@@ -14,7 +14,10 @@ export function nonBlank(value: unknown): string | null {
 
 export function texts(value: unknown): string[] {
   const items: unknown[] = Array.isArray(value) ? value : [value];
-  return items.map(nonBlank).filter((item): item is string => item !== null);
+  return items.flatMap((item) => {
+    const text = nonBlank(item);
+    return text === null ? [] : [text];
+  });
 }
 
 export function unixLineEndings(text: string): string {
