@@ -24,7 +24,7 @@ This repository is Nathan's private Personal home: its wiki, its CLI and its ins
 - Plans, decisions and open work live in Linear: team myagentdojo, project "Agent ecosystem", epic MAG-90.
 - Change code, templates and these instructions on a task branch in `.worktrees/` with a draft pull request.
 - File confirmed wiki content straight to `main` (Nathan's accepted rule). Ask Nathan before filing an interpretation he has not confirmed.
-- Keep personal content inside this repository and local tools; send none to an outside service.
+- Keep personal content inside this repository and local tools; send none to an outside service. One exception: `startup.md`, which every agent session loads at startup.
 
 Repositories: this one is `~/code/wiki-personal`, remote `nathanvale/wiki-personal`. Its Linux path is not chosen yet. Reach any other repository only when a task names it.
 
