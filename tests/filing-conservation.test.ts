@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/rules.ts";
+import { readRecordArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 const everyFamilyName = [
@@ -105,16 +106,30 @@ test("filing plan carries every source front matter value, a differing first hea
       "--title",
       "Zinnia Planned",
     );
-    const data = (envelope.result.data as Record<string, unknown> | null) ?? {};
+    const data = envelope.result.data;
     const recordText = String(data["record"]);
-    const unmappedProperties = (data["unmappedProperties"] ?? []) as {
-      key: string;
-      value: string;
-    }[];
-    const unmappedText = (data["unmappedText"] ?? []) as {
-      section: string;
-      text: string;
-    }[];
+    const unmappedProperties =
+      data["unmappedProperties"] === undefined
+        ? []
+        : readRecordArray(
+            data["unmappedProperties"],
+            "data.unmappedProperties",
+            (entry, path) => ({
+              key: readString(entry["key"], `${path}.key`),
+              value: readString(entry["value"], `${path}.value`),
+            }),
+          );
+    const unmappedText =
+      data["unmappedText"] === undefined
+        ? []
+        : readRecordArray(
+            data["unmappedText"],
+            "data.unmappedText",
+            (entry, path) => ({
+              section: readString(entry["section"], `${path}.section`),
+              text: readString(entry["text"], `${path}.text`),
+            }),
+          );
     const lost = conservedSourceValues
       .filter(
         (item) =>

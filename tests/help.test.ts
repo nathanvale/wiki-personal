@@ -1,4 +1,10 @@
 import { expect, test } from "bun:test";
+import {
+  readRecord,
+  readRecordArray,
+  readString,
+  readStringArray,
+} from "./support/json.ts";
 import { wiki, wikiFixture, wikiText } from "./support/wiki.ts";
 
 type Option = { readonly name: string; readonly summary: string };
@@ -18,16 +24,46 @@ const kernelOwned = [
   "wiki-personal.help",
 ];
 
+function readDescribed(value: unknown, path: string): Described {
+  const data = readRecord(value, path);
+  const command = readRecord(data["command"], `${path}.command`);
+  const input = readRecord(data["input"], `${path}.input`);
+  return {
+    command: {
+      commandIdentity: readString(
+        command["commandIdentity"],
+        `${path}.command.commandIdentity`,
+      ),
+      route: readStringArray(command["route"], `${path}.command.route`),
+      summary: readString(command["summary"], `${path}.command.summary`),
+    },
+    input: {
+      options: readRecordArray(
+        input["options"],
+        `${path}.input.options`,
+        (option, optionPath) => ({
+          name: readString(option["name"], `${optionPath}.name`),
+          summary: readString(option["summary"], `${optionPath}.summary`),
+        }),
+      ),
+    },
+  };
+}
+
 function described(): Described[] {
-  const listed = wiki("--discover").envelope.result.data["commands"] as {
-    commandIdentity: string;
-  }[];
+  const listed = readRecordArray(
+    wiki("--discover").envelope.result.data["commands"],
+    "data.commands",
+    (command, path) =>
+      readString(command["commandIdentity"], `${path}.commandIdentity`),
+  );
   return listed
-    .map((command) => command.commandIdentity)
     .filter((identity) => !kernelOwned.includes(identity))
-    .map(
-      (identity) =>
-        wiki("--discover-command", identity).envelope.result.data as Described,
+    .map((identity) =>
+      readDescribed(
+        wiki("--discover-command", identity).envelope.result.data,
+        `discoverCommand(${identity})`,
+      ),
     );
 }
 

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readRecordArray, readString } from "./support/json.ts";
 import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
 
 const notePath = "wiki/inbox/workshop-update.md";
@@ -174,15 +175,30 @@ test("can identify a filed person from the source ID alone", () => {
 
 type Row = { reason: string; candidates: { name: string }[] };
 
+function readRows(value: unknown, path: string): Row[] {
+  return readRecordArray(value, path, (row, rowPath) => ({
+    reason: readString(row["reason"], `${rowPath}.reason`),
+    candidates: readRecordArray(
+      row["candidates"],
+      `${rowPath}.candidates`,
+      (candidate, candidatePath) => ({
+        name: readString(candidate["name"], `${candidatePath}.name`),
+      }),
+    ),
+  }));
+}
+
 function verdict(files: Record<string, string>) {
-  const data = shortlist(wikiFixture(files)) as {
-    readyForReview: Row[];
-    hold: Row[];
-  };
+  const data = shortlist(wikiFixture(files));
+  const readyForReview = readRows(
+    data["readyForReview"],
+    "data.readyForReview",
+  );
+  const hold = readRows(data["hold"], "data.hold");
   const names = (row: Row) => row.candidates.map(({ name }) => name);
   return {
-    ready: data.readyForReview.map(names),
-    hold: data.hold.map((row) => ({
+    ready: readyForReview.map(names),
+    hold: hold.map((row) => ({
       candidates: names(row),
       reason: row.reason,
     })),

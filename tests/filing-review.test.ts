@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readList, readRecordArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 test("F1: filing plan rebases relative Markdown links in carried sections while leaving URLs, schemes and anchors intact", () => {
@@ -320,11 +321,11 @@ test("F5: filing plan keeps indented sub-bullets with their parent claim, and th
       "  - Collects parcels. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
     ].join("\n"),
   );
-  expect((data["borrowedDates"] as unknown[]).length).toBe(2);
+  expect(readList(data["borrowedDates"], "data.borrowedDates").length).toBe(2);
+  const findingLine = (f: Record<string, unknown>, p: string) =>
+    `${readString(f["kind"], `${p}.kind`)}: ${readString(f["detail"], `${p}.detail`)}`;
   expect(
-    (data["findings"] as { kind: string; detail: string }[]).map(
-      (finding) => `${finding.kind}: ${finding.detail}`,
-    ),
+    readRecordArray(data["findings"], "data.findings", findingLine),
   ).toEqual([
     "too-many-relationship-claims: 6 claims, limit 3",
     "relationship-claim-without-link: - As of 2026-08-06, Nathan's report: Enjoys weekend rowing:",

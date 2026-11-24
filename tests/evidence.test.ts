@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import {
+  readNullableString,
+  readRecordArray,
+  readString,
+} from "./support/json.ts";
 import { fingerprint, root, wikiFixture, wiki } from "./support/wiki.ts";
 
 const engine = join(root, "tests/fixtures/fake-engine.py");
@@ -52,18 +57,18 @@ function report(folder: string, asOf: string, within: string) {
     asked: data["datesAsked"],
     first: data["firstFailingDay"],
     message: envelope.message,
-    sources: (data["sources"] as { id: string; due: string }[])
-      .map((s) => `${s.id} ${s.due}`)
-      .sort(),
-    claims: (
-      data["ledgerClaims"] as {
-        id: string;
-        state: string;
-        firstFailingDay: string | null;
-      }[]
-    )
-      .map((c) => `${c.id} ${c.state} ${c.firstFailingDay}`)
-      .sort(),
+    sources: readRecordArray(
+      data["sources"],
+      "data.sources",
+      (s, path) =>
+        `${readString(s["id"], `${path}.id`)} ${readString(s["due"], `${path}.due`)}`,
+    ).sort(),
+    claims: readRecordArray(
+      data["ledgerClaims"],
+      "data.ledgerClaims",
+      (c, path) =>
+        `${readString(c["id"], `${path}.id`)} ${readString(c["state"], `${path}.state`)} ${readNullableString(c["firstFailingDay"], `${path}.firstFailingDay`)}`,
+    ).sort(),
   };
 }
 
@@ -150,9 +155,12 @@ const head = (family: string) =>
 
 function evidence(folder: string): string[] {
   const data = wiki("evidence", "check", "--wiki", folder).envelope.result.data;
-  return (data["findings"] as { path: string; kind: string }[])
-    .map((f) => `${f.path} ${f.kind}`)
-    .sort();
+  return readRecordArray(
+    data["findings"],
+    "data.findings",
+    (f, path) =>
+      `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
+  ).sort();
 }
 
 test("evidence check reports unlinked fact lines, malformed relationship claims and assessment wording", () => {

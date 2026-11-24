@@ -2,6 +2,14 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { groupFindings } from "../src/notes/rules.ts";
 import {
+  parseJson,
+  parseJsonRecord,
+  readOptionalRecord,
+  readRecordArray,
+  readString,
+  readStringArray,
+} from "./support/json.ts";
+import {
   cleanTargetNote,
   readDiagnosticsEvents,
   runNotesCheck,
@@ -62,11 +70,11 @@ test("passes on clean notes with long prose, valid relative links, and records d
     filesChecked: 2,
     findingCount: 0,
   });
-  expect(
-    typeof (completed?.["facts"] as Record<string, unknown> | undefined)?.[
-      "durationMilliseconds"
-    ],
-  ).toBe("number");
+  const completedFacts = readOptionalRecord(
+    completed?.["facts"],
+    "completed.facts",
+  );
+  expect(typeof completedFacts?.["durationMilliseconds"]).toBe("number");
 });
 
 test("passes on a properties-block title paired with a # {{title}} heading and family templates with {{title}} values", () => {
@@ -380,18 +388,26 @@ test("every rule enabled in the effective rumdl configuration is known to rumdl 
   );
   expect(configRun.exitCode).toBe(0);
   expect(configRun.stderr.toString().trim()).toBe("");
-  const effectiveConfig = JSON.parse(configRun.stdout.toString()) as {
-    readonly global?: {
-      readonly enable?: readonly string[];
-      readonly "extend-enable"?: readonly string[];
-    };
-  };
-  const enabledRules = [
-    ...new Set([
-      ...(effectiveConfig.global?.enable ?? []),
-      ...(effectiveConfig.global?.["extend-enable"] ?? []),
-    ]),
-  ];
+  const effectiveConfig = parseJsonRecord(
+    configRun.stdout.toString(),
+    "rumdl.config",
+  );
+  const globalConfig = readOptionalRecord(
+    effectiveConfig["global"],
+    "rumdl.config.global",
+  );
+  const enable =
+    globalConfig?.["enable"] === undefined
+      ? []
+      : readStringArray(globalConfig["enable"], "rumdl.config.global.enable");
+  const extendEnable =
+    globalConfig?.["extend-enable"] === undefined
+      ? []
+      : readStringArray(
+          globalConfig["extend-enable"],
+          "rumdl.config.global.extend-enable",
+        );
+  const enabledRules = [...new Set([...enable, ...extendEnable])];
   expect(enabledRules.length).toBeGreaterThan(0);
 
   const rulesRun = Bun.spawnSync([rumdl, "rule", "--output-format", "json"], {
@@ -403,11 +419,11 @@ test("every rule enabled in the effective rumdl configuration is known to rumdl 
   expect(rulesRun.exitCode).toBe(0);
   expect(rulesRun.stderr.toString().trim()).toBe("");
   const knownRules = new Set(
-    (
-      JSON.parse(rulesRun.stdout.toString()) as readonly {
-        readonly code: string;
-      }[]
-    ).map((entry) => entry.code),
+    readRecordArray(
+      parseJson(rulesRun.stdout.toString(), "rumdl.rules"),
+      "rumdl.rules",
+      (entry, path) => readString(entry["code"], `${path}.code`),
+    ),
   );
   const unknownEnabled = enabledRules.filter((code) => !knownRules.has(code));
   expect(unknownEnabled).toEqual([]);

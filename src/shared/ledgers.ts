@@ -46,7 +46,10 @@ export function isoDate(value: unknown): string | null {
 }
 
 function dates(...values: unknown[]): string[] {
-  return values.map(isoDate).filter((date): date is string => date !== null);
+  return values.flatMap((value) => {
+    const date = isoDate(value);
+    return date === null ? [] : [date];
+  });
 }
 
 function rowsOf(wikiRoot: string, name: string, key: string): Rows {
@@ -84,9 +87,10 @@ function sourceOf([id, row]: [string, Record<string, unknown>]): Source {
     locator: nonEmpty(fields(row["origin"])["locator"]) ?? "",
     fingerprint: nonEmpty(row["content_sha256"]),
     refreshDue: isoDate(row["refresh_due"]),
-    notePaths: listed
-      .map(nonEmpty)
-      .filter((path): path is string => path !== null),
+    notePaths: listed.flatMap((item) => {
+      const path = nonEmpty(item);
+      return path === null ? [] : [path];
+    }),
     dates: dates(row["refresh_due"], row["retrieved_at"], row["ingested_at"]),
   };
 }

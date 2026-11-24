@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { contractFor, runInProcess } from "agent-cli-kernel";
 import { filingCommandsFor } from "../src/filing/plan.ts";
+import { readRecord } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan carries source summary and claim text across word for word without special-case rewrites", () => {
@@ -301,7 +302,7 @@ test("filing plan stamps created, updated and Filed on with the Australia/Melbou
   ]);
   if (ran.kind !== "envelope")
     throw new Error(`Expected envelope, got ${ran.kind}.`);
-  const data = ran.envelope.result.data as Record<string, unknown>;
+  const data = readRecord(ran.envelope.result.data, "envelope.result.data");
   const recordText = String(data["record"]);
   expect(recordText).toContain('created: "2026-11-23"');
   expect(recordText).toContain('updated: "2026-11-23"');

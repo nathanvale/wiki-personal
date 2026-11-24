@@ -7,6 +7,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  parseJsonRecord,
+  readNullableRecord,
+  readRecord,
+  readString,
+  readStringRecord,
+} from "./json.ts";
 import { testFolder } from "./test-folder.ts";
 
 export const root = join(import.meta.dir, "../..");
@@ -20,6 +27,22 @@ export type Envelope = {
   };
 };
 
+function readEnvelope(stdout: string): Envelope {
+  const envelope = parseJsonRecord(stdout, "envelope");
+  const result = readRecord(envelope["result"], "envelope.result");
+  return {
+    contractVersion: readString(
+      envelope["contractVersion"],
+      "envelope.contractVersion",
+    ),
+    message: readString(envelope["message"], "envelope.message"),
+    result: {
+      outcome: readString(result["outcome"], "envelope.result.outcome"),
+      data: readNullableRecord(result["data"], "envelope.result.data") ?? {},
+    },
+  };
+}
+
 export function wiki(...args: string[]): {
   exitCode: number;
   envelope: Envelope;
@@ -30,7 +53,7 @@ export function wiki(...args: string[]): {
   });
   return {
     exitCode: run.exitCode,
-    envelope: JSON.parse(run.stdout.toString()) as Envelope,
+    envelope: readEnvelope(run.stdout.toString()),
   };
 }
 
@@ -142,7 +165,10 @@ function rendered(): Record<string, unknown> {
 }
 
 export function addedFamilyTemplates(): Record<string, string> {
-  const templates = rendered()["familyTemplates"] as Record<string, string>;
+  const templates = readStringRecord(
+    rendered()["familyTemplates"],
+    "data.familyTemplates",
+  );
   return Object.fromEntries(
     addedFamilies.map((family) => {
       const path = `templates/${family}.md`;
@@ -152,13 +178,18 @@ export function addedFamilyTemplates(): Record<string, string> {
 }
 
 export function addedFamilyRules(): Record<string, unknown> {
-  const rules = rendered()["heading_templates"] as Record<
-    string,
-    { family: string }
-  >;
+  const rules = readRecord(
+    rendered()["heading_templates"],
+    "data.heading_templates",
+  );
   return Object.fromEntries(
-    Object.entries(rules).filter(([, rule]) =>
-      addedFamilies.includes(rule.family),
-    ),
+    Object.entries(rules).filter(([key, value]) => {
+      const rule = readRecord(value, `data.heading_templates.${key}`);
+      const family = readString(
+        rule["family"],
+        `data.heading_templates.${key}.family`,
+      );
+      return addedFamilies.includes(family);
+    }),
   );
 }

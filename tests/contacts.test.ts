@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test";
+import {
+  readRecordArray,
+  readString,
+  readStringRecord,
+} from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 const contactBaseLines = ["aliases: []", "contact_sources: []"];
@@ -24,9 +29,10 @@ const meSections = [
 ];
 
 function templates(): Record<string, string> {
-  return wiki("families", "render").envelope.result.data[
-    "familyTemplates"
-  ] as Record<string, string>;
+  return readStringRecord(
+    wiki("families", "render").envelope.result.data["familyTemplates"],
+    "data.familyTemplates",
+  );
 }
 
 const headingsOf = (template: string) =>
@@ -160,7 +166,14 @@ test("an archive note still needs the base tag, because only the inbox is unfile
       "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n",
     ),
   });
-  const findings = wiki("families", "check", "--wiki", folder).envelope.result
-    .data["findings"] as { kind: string }[];
+  const findings = readRecordArray(
+    wiki("families", "check", "--wiki", folder).envelope.result.data[
+      "findings"
+    ],
+    "data.findings",
+    (finding, path) => ({
+      kind: readString(finding["kind"], `${path}.kind`),
+    }),
+  );
   expect(findings.map((finding) => finding.kind)).toEqual(["base-tag-missing"]);
 });

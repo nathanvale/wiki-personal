@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/rules.ts";
 import { checkRecord } from "../src/shared/check-record.ts";
 import { parseNote } from "../src/shared/markdown-files.ts";
+import { readRecordArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 function filedPerson(options: {
@@ -476,11 +477,12 @@ test("families check reports all four record rules from the CLI", () => {
 
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
   expect(exitCode).toBe(0);
-  const findings = (
-    envelope.result.data["findings"] as { path: string; kind: string }[]
-  )
-    .map((finding) => `${finding.path} ${finding.kind}`)
-    .sort();
+  const findings = readRecordArray(
+    envelope.result.data["findings"],
+    "data.findings",
+    (finding, path) =>
+      `${readString(finding["path"], `${path}.path`)} ${readString(finding["kind"], `${path}.kind`)}`,
+  ).sort();
   expect(findings).toEqual([
     "wiki/organizations/harbour-bakery.md email-in-body",
     "wiki/organizations/harbour-bakery.md phone-in-body",

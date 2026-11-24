@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  readNullableString,
+  readRecordArray,
+  readString,
+  readStringArray,
+} from "./support/json.ts";
 import { fingerprint, record, wikiFixture, wiki } from "./support/wiki.ts";
 
 const ledger = (sources: Record<string, unknown>) =>
@@ -27,18 +33,11 @@ const people = {
 function duplicates(folder: string): string[] {
   const data = wiki("duplicates", "check", "--wiki", folder).envelope.result
     .data;
-  return (
-    data["duplicates"] as {
-      kind: string;
-      family: string | null;
-      value: string;
-      paths: string[];
-    }[]
-  )
-    .map(
-      (d) => `${d.kind} ${d.family ?? "-"} "${d.value}": ${d.paths.join(",")}`,
-    )
-    .sort();
+  return readRecordArray(data["duplicates"], "data.duplicates", (d, path) => {
+    const family = readNullableString(d["family"], `${path}.family`);
+    const paths = readStringArray(d["paths"], `${path}.paths`);
+    return `${readString(d["kind"], `${path}.kind`)} ${family ?? "-"} "${readString(d["value"], `${path}.value`)}": ${paths.join(",")}`;
+  }).sort();
 }
 
 test("duplicates check groups a shared record ID, title or alias, and keeps families apart", () => {
@@ -74,9 +73,12 @@ test("duplicates check ignores blank names and unrelated folders, and reads IDs 
 function find(folder: string, query: string): string {
   const data = wiki("find", "record", "--wiki", folder, "--query", query)
     .envelope.result.data;
-  const matches = (
-    data["matches"] as { path: string; matchedOn: string[] }[]
-  ).map((m) => `${m.path}:${m.matchedOn.join("+")}`);
+  const matches = readRecordArray(
+    data["matches"],
+    "data.matches",
+    (m, path) =>
+      `${readString(m["path"], `${path}.path`)}:${readStringArray(m["matchedOn"], `${path}.matchedOn`).join("+")}`,
+  );
   return `${String(data["answer"])} ${matches.join(" ")}`.trim();
 }
 

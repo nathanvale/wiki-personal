@@ -28,9 +28,10 @@ function propertyText(value: unknown): string | null {
 
 function propertyValues(value: unknown): string[] {
   const items: unknown[] = Array.isArray(value) ? value : [value];
-  return items
-    .map(propertyText)
-    .filter((item): item is string => item !== null);
+  return items.flatMap((item) => {
+    const text = propertyText(item);
+    return text === null ? [] : [text];
+  });
 }
 
 function ownProperty(

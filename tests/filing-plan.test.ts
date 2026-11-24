@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import {
+  parseJsonRecord,
+  readOptionalString,
+  readRecord,
+  readRecordArray,
+  readString,
+} from "./support/json.ts";
 import { fingerprint, root, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
@@ -195,9 +202,11 @@ test("filing plan lists unmapped headings, skips flagging explicit dates and rep
       detail: "Prefers quiet cafes.",
     },
   ]);
-  const findingKinds = (data["findings"] as { kind: string }[])
-    .map((finding) => finding.kind)
-    .sort();
+  const findingKinds = readRecordArray(
+    data["findings"],
+    "data.findings",
+    (finding, path) => readString(finding["kind"], `${path}.kind`),
+  ).sort();
   expect(findingKinds).toEqual([
     "person-title-incomplete",
     "phone-in-body",
@@ -421,14 +430,15 @@ test("filing plan refuses a note reached through a symlink in the inbox path and
       { cwd: root, env: process.env },
     );
     const output = run.stdout.toString() + run.stderr.toString();
+    const parsed = parseJsonRecord(run.stdout.toString(), "envelope");
+    const result = readRecord(parsed["result"], "envelope.result");
     return {
       name: placement.name,
       exitCode: run.exitCode,
-      causeCode: (
-        JSON.parse(run.stdout.toString()) as {
-          result: { causeCode?: string };
-        }
-      ).result.causeCode,
+      causeCode: readOptionalString(
+        result["causeCode"],
+        "envelope.result.causeCode",
+      ),
       namesRepair: output.includes("Repair:"),
       showsSentinel: output.includes(outsideSentinel),
     };
