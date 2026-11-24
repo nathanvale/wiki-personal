@@ -1,10 +1,8 @@
-import { afterAll } from "bun:test";
 import { createHash } from "node:crypto";
 import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -70,15 +68,8 @@ export function record(
   return `---\ntitle: "${title}"\n${familyLine}record_id: ${recordId}\naliases: ${JSON.stringify(aliases)}\n${sourcesLine}tags: [vault-pilot]\n---\n\n# ${title}\n`;
 }
 
-const created: string[] = [];
-afterAll(() => {
-  for (const folder of created)
-    rmSync(folder, { recursive: true, force: true });
-});
-
 export function wikiFixture(files: Record<string, string>): string {
   const folder = testFolder("wiki-cli-test-");
-  created.push(folder);
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
