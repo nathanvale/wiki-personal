@@ -26,6 +26,7 @@ export function wiki(...args: string[]): {
 } {
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
     cwd: root,
+    env: process.env,
   });
   return {
     exitCode: run.exitCode,
@@ -37,7 +38,10 @@ export function wikiText(...args: string[]): {
   exitCode: number;
   text: string;
 } {
-  const run = Bun.spawnSync(["bun", "src/cli.ts", ...args], { cwd: root });
+  const run = Bun.spawnSync(["bun", "src/cli.ts", ...args], {
+    cwd: root,
+    env: process.env,
+  });
   return {
     exitCode: run.exitCode,
     text: run.stdout.toString() + run.stderr.toString(),

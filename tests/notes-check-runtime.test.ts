@@ -212,7 +212,7 @@ test("effective rumdl configuration from .rumdl.toml inherits the pinned agent-g
       "--config",
       join(root, ".rumdl.toml"),
     ],
-    { cwd: root, stdout: "pipe", stderr: "pipe" },
+    { cwd: root, env: process.env, stdout: "pipe", stderr: "pipe" },
   );
   expect(effective.exitCode).toBe(0);
   const stdout = effective.stdout.toString();

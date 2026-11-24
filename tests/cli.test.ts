@@ -10,7 +10,7 @@ test("status reports that the command-line tool runs, from any folder", () => {
   try {
     const child = Bun.spawnSync(
       [process.execPath, "run", cli, "status", "--json"],
-      { cwd: elsewhere, stdout: "pipe", stderr: "pipe" },
+      { cwd: elsewhere, env: process.env, stdout: "pipe", stderr: "pipe" },
     );
     expect({
       exitCode: child.exitCode,
