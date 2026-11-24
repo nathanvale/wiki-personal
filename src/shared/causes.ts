@@ -23,7 +23,14 @@ const notesCauses = {
   DOMAIN_NOTES_UNMAPPED_RULE: domainRefusal,
 } as const satisfies CauseTable;
 
+const contactsCauses = {
+  DOMAIN_CONTACTS_GOG_MISSING: domainRefusal,
+  DOMAIN_CONTACTS_CREDENTIALS_MISSING: domainRefusal,
+  DOMAIN_CONTACTS_LOOKUP_FAILED: domainRefusal,
+} as const satisfies CauseTable;
+
 export const wikiCauses = {
   ...commonCauses,
   ...notesCauses,
+  ...contactsCauses,
 } as const satisfies CauseTable;

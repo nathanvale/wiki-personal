@@ -239,6 +239,19 @@ such as a link back to an old vault. The notes check does not report it as a
 Markdown finding. It lists the link under `externalLinksSkipped` instead.
 _Avoid_: external link (for the skipped link: any web link is external)
 
+**Contacts check**:
+The read-only check of each person note's Contact source against Google
+contacts, through gog. It reads filed records in `wiki/people/` and person
+cards in the inbox folder. A note with a Google contact source is agree when
+Google's name for that contact matches the note's title, partly when only the
+first or last name matches, differs when neither does, and stale when Google
+no longer has the contact. A note without one is searched by the first word
+of its title: attach names the one contact with the same name, ask lists
+every candidate when several have the same name or any shares the first or
+last name, and none means no contact matched. It never attaches a Contact
+source; filing does that after review.
+_Avoid_: contact sync (for the check: it writes nothing)
+
 **Drift**:
 A finding that an installed family template or heading rule differs from the
 family table.
