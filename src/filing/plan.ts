@@ -21,7 +21,7 @@ import {
 } from "./contained-note.ts";
 import { lookUpFiledSource, severalRecordsMessage } from "./filed-source.ts";
 import type { FiledSource } from "./filed-source.ts";
-import { readLedgers } from "../shared/ledgers.ts";
+import { readSourceLedger } from "../shared/ledgers.ts";
 import { melbourneDay } from "../shared/values.ts";
 import {
   noInput,
@@ -148,7 +148,7 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         filedRecords: existing.filter(
           (record) => folderOf(record.path) !== familyTable.unfiledFolder,
         ),
-        ledgers: readLedgers(wikiRoot),
+        ledgerSources: readSourceLedger(wikiRoot),
       });
       if (lookup.kind === "several")
         return refuse(severalRecordsMessage(lookup.pointers));

@@ -1,5 +1,5 @@
 import { posix, resolve } from "node:path";
-import type { Ledgers } from "../shared/ledgers.ts";
+import type { Source } from "../shared/ledgers.ts";
 import { linkTargets } from "../shared/link-targets.ts";
 import { bodyOf } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";
@@ -35,7 +35,7 @@ type FiledSourceInput = {
   readonly wikiRoot: string;
   readonly recordId: string | null;
   readonly filedRecords: readonly Note[];
-  readonly ledgers: Ledgers;
+  readonly ledgerSources: readonly Source[];
   readonly contentSha256: string;
   readonly fingerprintAt: (path: string) => string | null;
   readonly citable: (path: string) => boolean;
@@ -79,9 +79,8 @@ function citationPointers(input: FiledSourceInput, sha: string): Pointer[] {
 }
 
 function ledgerPointers(input: FiledSourceInput, sha: string): Pointer[] {
-  if (input.ledgers.status !== "read") return [];
   const filedPaths = new Set(input.filedRecords.map((note) => note.path));
-  return input.ledgers.sources
+  return input.ledgerSources
     .filter((source) => source.fingerprint?.toLowerCase() === sha)
     .flatMap((source) =>
       source.notePaths
