@@ -418,7 +418,7 @@ test("filing plan refuses a note reached through a symlink in the inbox path and
         "person",
         "--json",
       ],
-      { cwd: root },
+      { cwd: root, env: process.env },
     );
     const output = run.stdout.toString() + run.stderr.toString();
     return {

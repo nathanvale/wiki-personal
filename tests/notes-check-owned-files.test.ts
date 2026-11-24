@@ -27,7 +27,7 @@ function git(folder: string, ...args: string[]): void {
       "commit.gpgsign=false",
       ...args,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { env: process.env, stdout: "pipe", stderr: "pipe" },
   );
   if (run.exitCode !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${run.stderr.toString()}`);

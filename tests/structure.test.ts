@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { root } from "./support/wiki.ts";
 
 function sourceFiles(folder: string): string[] {
@@ -49,4 +50,48 @@ test("no file or folder name uses a word the glossary says to avoid", () => {
       .some((word) => avoided.includes(word)),
   );
   expect(offending).toEqual([]);
+});
+
+function childProcessCalls(path: string): { place: string; hasEnv: boolean }[] {
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(join(root, path), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const calls: { place: string; hasEnv: boolean }[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === "Bun" &&
+      ["spawn", "spawnSync"].includes(node.expression.name.text)
+    ) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart()).line;
+      calls.push({
+        place: `${path}:${String(line + 1)}`,
+        hasEnv: node.arguments.some(
+          (argument) =>
+            ts.isObjectLiteralExpression(argument) &&
+            argument.properties.some(
+              (property) => property.name?.getText(source) === "env",
+            ),
+        ),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return calls;
+}
+
+test("every child process a test starts is given env, so it writes inside the test run folder", () => {
+  const calls = sourceFiles("tests")
+    .filter((path) => path.endsWith(".ts"))
+    .flatMap(childProcessCalls);
+  expect(calls.length).toBeGreaterThan(0);
+  expect(
+    calls.filter((call) => !call.hasEnv).map((call) => call.place),
+  ).toEqual([]);
 });

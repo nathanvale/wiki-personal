@@ -376,7 +376,7 @@ test("every rule enabled in the effective rumdl configuration is known to rumdl 
       "--output",
       "json",
     ],
-    { cwd: root, stdout: "pipe", stderr: "pipe" },
+    { cwd: root, env: process.env, stdout: "pipe", stderr: "pipe" },
   );
   expect(configRun.exitCode).toBe(0);
   expect(configRun.stderr.toString().trim()).toBe("");
@@ -396,6 +396,7 @@ test("every rule enabled in the effective rumdl configuration is known to rumdl 
 
   const rulesRun = Bun.spawnSync([rumdl, "rule", "--output-format", "json"], {
     cwd: root,
+    env: process.env,
     stdout: "pipe",
     stderr: "pipe",
   });
