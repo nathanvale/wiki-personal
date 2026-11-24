@@ -248,8 +248,14 @@ first or last name matches, differs when neither does, and stale when Google
 no longer has the contact. A note without one is searched by the first word
 of its title: attach names the one contact with the same name, ask lists
 every candidate when several have the same name or any shares the first or
-last name, and none means no contact matched. It never attaches a Contact
-source; filing does that after review.
+last name, and none means no contact matched. A one-word title is never
+attach: when any contact matches, it is ask with every candidate. It never
+attaches a Contact source; filing does that after review.
+Its refusal causes `DOMAIN_CONTACTS_GOG_MISSING`,
+`DOMAIN_CONTACTS_CREDENTIALS_MISSING` and `DOMAIN_CONTACTS_LOOKUP_FAILED` are
+narrower than the Google Contacts skill's single
+`DOMAIN_CONTACTS_GOG_UNAVAILABLE` on purpose: each carries its own repair, so
+do not align them.
 _Avoid_: contact sync (for the check: it writes nothing)
 
 **Drift**:

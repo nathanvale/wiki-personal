@@ -17,6 +17,8 @@ import type { ContactsCheck } from "./lookups.ts";
 
 const identity = "wiki-personal.contacts.check";
 
+const clientNamePattern = "[A-Za-z0-9][A-Za-z0-9._-]*";
+
 const stationWords = {
   retryDelayPolicy: { kind: "none" },
   reachability: "required",
@@ -73,9 +75,10 @@ export const contactsCheckCommand = command({
       ...wikiInput.options,
       stringOption(
         "--client",
-        "The gog OAuth client name, as gog's own --client takes it. Defaults to personal.",
+        "The gog OAuth client name, as gog's own --client takes it: letters, digits, dots, underscores and hyphens, starting with a letter or digit. Defaults to personal.",
         false,
         128,
+        clientNamePattern,
       ),
     ],
   },

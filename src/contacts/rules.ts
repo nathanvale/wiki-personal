@@ -78,7 +78,8 @@ export function groupWithoutSource(
   const contacts = uniqueById(found);
   const same = contacts.filter((contact) => sameName(title, contact.name));
   const [only, ...others] = same;
-  if (only !== undefined && others.length === 0)
+  const fullTitle = nameWords(title).length > 1;
+  if (fullTitle && only !== undefined && others.length === 0)
     return { group: "attach", contact: only };
   const candidates = contacts.filter((contact) =>
     sharesFirstOrLastName(title, contact.name),

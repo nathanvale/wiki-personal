@@ -20,7 +20,13 @@ export const noInput = {
 export function stringOption<
   const Name extends string,
   const Required extends boolean,
->(name: Name, summary: string, required: Required, maxLength = 4096) {
+>(
+  name: Name,
+  summary: string,
+  required: Required,
+  maxLength = 4096,
+  pattern: string | null = null,
+) {
   return {
     name,
     aliases: [],
@@ -32,7 +38,7 @@ export function stringOption<
       minLength: 1,
       maxLength,
       choices: null,
-      pattern: null,
+      pattern,
     },
   } as const;
 }

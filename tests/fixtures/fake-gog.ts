@@ -5,6 +5,7 @@ type FakeFailure = {
   readonly exitCode: number;
   readonly errorClass: string;
   readonly message: string;
+  readonly output?: "json" | "stdout-text" | "stderr-text";
 };
 type FakeAnswers = {
   readonly contacts: readonly FakeContact[];
@@ -28,6 +29,10 @@ function finish(exitCode: number, stdout: string, stderr = ""): never {
 }
 
 function refuse(failure: FakeFailure): never {
+  if (failure.output === "stdout-text")
+    finish(failure.exitCode, `${failure.message}\n`);
+  if (failure.output === "stderr-text")
+    finish(failure.exitCode, "", `${failure.message}\n`);
   const error = {
     class: failure.errorClass,
     code: failure.exitCode,

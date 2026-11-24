@@ -76,13 +76,13 @@ function parsedOutput(result: ProgramResult): Record<string, unknown> | null {
 type GogError = { readonly code: number | null; readonly message: string };
 
 function gogError(result: ProgramResult): GogError {
-  const fallback = result.stderr.trim().slice(0, 1000);
+  const text = nonBlank(result.stderr) ?? nonBlank(result.stdout) ?? "";
+  const fallback = text.trim().slice(0, 1000);
   const error = fieldsOf(parsedOutput(result)?.["error"]);
-  if (error === null) return { code: null, message: fallback };
-  const code = error["code"];
+  const code = error?.["code"];
   return {
-    code: typeof code === "number" ? code : null,
-    message: nonBlank(error["message"]) ?? fallback,
+    code: typeof code === "number" ? code : result.exitCode,
+    message: nonBlank(error?.["message"]) ?? fallback,
   };
 }
 
@@ -94,15 +94,11 @@ function refusalFor(result: ProgramResult, error: GogError): GogRefusal {
   const detail = `gog exited with ${String(result.exitCode)}: ${error.message}`;
   if (programDetails(result)?.timedOut === true)
     return { kind: "network-failed", detail: "gog did not answer in time." };
-  if (
-    (error.code !== null && credentialCodes.has(error.code)) ||
-    error.message.includes("missing --account")
-  )
+  const coded = (codes: ReadonlySet<number>) =>
+    error.code !== null && codes.has(error.code);
+  if (coded(credentialCodes) || error.message.includes("missing --account"))
     return { kind: "credentials-missing", detail };
-  if (
-    (error.code !== null && transientCodes.has(error.code)) ||
-    networkFault.test(error.message)
-  )
+  if (coded(transientCodes) || networkFault.test(error.message))
     return { kind: "network-failed", detail };
   return { kind: "lookup-failed", detail };
 }
@@ -122,14 +118,20 @@ function primaryName(contact: Record<string, unknown>): string {
   return nonBlank(primary?.["displayName"]) ?? "";
 }
 
+const contactResource = /^people\/c[0-9]+$/;
+
+function searchedContact(item: unknown): ContactName | null {
+  const contact = fieldsOf(item);
+  const id = contact?.["resource"];
+  if (typeof id !== "string" || !contactResource.test(id)) return null;
+  return { id, name: nonBlank(contact?.["name"]) ?? "" };
+}
+
 function searchContacts(output: Record<string, unknown>): ContactName[] | null {
   const contacts = output["contacts"];
   if (!Array.isArray(contacts)) return null;
-  return contacts.flatMap((item: unknown) => {
-    const contact = fieldsOf(item);
-    const id = nonBlank(contact?.["resource"]);
-    return id === null ? [] : [{ id, name: nonBlank(contact?.["name"]) ?? "" }];
-  });
+  const found = contacts.map(searchedContact);
+  return found.every((contact) => contact !== null) ? found : null;
 }
 
 function gogArguments(

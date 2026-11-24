@@ -63,6 +63,41 @@ for (const [found, contacts, answer] of withoutSourceRows) {
   });
 }
 
+const melanie = { id: "people/c11", name: "Melanie" };
+const melanieStrang = { id: "people/c12", name: "Melanie Strang" };
+const melanieAgain = { id: "people/c13", name: "melanie" };
+const mel = { id: "people/c14", name: "Mel Strang" };
+
+const oneWordRows = [
+  [
+    "one contact with exactly that name",
+    [melanie],
+    { group: "ask", candidates: [melanie] },
+  ],
+  [
+    "that name beside a longer name sharing it",
+    [melanie, melanieStrang],
+    { group: "ask", candidates: [melanie, melanieStrang] },
+  ],
+  [
+    "two contacts with exactly that name",
+    [melanie, melanieAgain],
+    { group: "ask", candidates: [melanie, melanieAgain] },
+  ],
+  [
+    "only a longer name sharing it",
+    [melanieStrang],
+    { group: "ask", candidates: [melanieStrang] },
+  ],
+  ["only a contact whose name starts the same", [mel], { group: "none" }],
+] as const;
+
+for (const [found, contacts, answer] of oneWordRows) {
+  test(`a one-word title "Melanie" without a contact source, with ${found}, is ${answer.group}, never attach`, () => {
+    expect(groupWithoutSource("Melanie", contacts)).toEqual(answer);
+  });
+}
+
 const sourceRows = [
   ["google:people/c123", "people/c123"],
   ["  google:people/c123 ", "people/c123"],
