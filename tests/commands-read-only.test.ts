@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { commands } from "../src/commands.ts";
 import { cleanTargetNote } from "./support/notes-check.ts";
@@ -136,6 +136,15 @@ test.each(["empty", "people/empty"])(
     expect(fingerprint(folder)).not.toBe(before);
   },
 );
+
+test("the fingerprint sees a new symlink and a retargeted symlink", () => {
+  const folder = wikiFixture({ "people/ada.md": "# Ada\n" });
+  const before = fingerprint(folder);
+  symlinkSync("missing-a.md", join(folder, "link.md"));
+  const withLink = fingerprint(folder);
+  expect(withLink).not.toBe(before);
+  expect(withLink).toContain("link.md -> missing-a.md");
+});
 
 const routes = commands.map((command) => command.route.join(" "));
 
