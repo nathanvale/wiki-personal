@@ -6,12 +6,21 @@ import type { FilingPlan } from "./playground.ts";
 import { checkRecord } from "../shared/check-record.ts";
 import { findDuplicates } from "../shared/duplicate-groups.ts";
 import {
+  asWritten,
   folderOf,
   isWikiRoot,
+  parseHeader,
   parseNote,
   readRecords,
 } from "../shared/markdown-files.ts";
-import { readContainedNote } from "./contained-note.ts";
+import {
+  fingerprintAt,
+  readContainedNote,
+  sha256Of,
+} from "./contained-note.ts";
+import { lookUpFiledSource, severalRecordsMessage } from "./filed-source.ts";
+import type { FiledSource } from "./filed-source.ts";
+import { readLedgers } from "../shared/ledgers.ts";
 import { melbourneDay } from "../shared/values.ts";
 import {
   noInput,
@@ -46,6 +55,10 @@ const titleOption = stringOption(
   false,
   256,
 );
+
+function filedMessage(filed: FiledSource): string {
+  return `Already filed as ${filed.recordPath}, matched by ${filed.matchedBy.join(", ")}: this note's fingerprint equals a source that record already holds. Filing it again would add nothing, so the plan proposes zero edits.`;
+}
 
 function planMessage(
   planned: FilingPlan<unknown>,
@@ -118,18 +131,33 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         return refuse(
           "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.",
         );
+      const existing = readRecords(wikiRoot);
+      const { block } = parseHeader(sourceText);
+      const lookup = lookUpFiledSource({
+        wikiRoot,
+        contentSha256: sha256Of(note.bytes),
+        fingerprintAt: (path) => fingerprintAt(path, note.bytes.byteLength),
+        recordId:
+          asWritten(block, "person_id") ?? asWritten(block, "record_id"),
+        filedRecords: existing.filter(
+          (record) => folderOf(record.path) !== familyTable.unfiledFolder,
+        ),
+        ledgers: readLedgers(wikiRoot),
+      });
+      if (lookup.kind === "several")
+        return refuse(severalRecordsMessage(lookup.pointers));
       const planned = planPlaygroundFiling(
         {
           sourcePath,
           sourceText,
           family: chosenFamily,
           explicitTitle: input["--title"] ?? null,
+          canonicalPath: lookup.canonicalPath,
           today: melbourneDay(now()),
         },
         familyTable,
         (note) => checkRecord(note, familyTable),
       );
-      const existing = readRecords(wikiRoot);
       const targetExists = existing.some(
         (note) => note.path === planned.targetPath,
       );
@@ -141,10 +169,20 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         ),
         parseNote(planned.targetPath, planned.record),
       ]).duplicates.filter((group) => group.paths.includes(planned.targetPath));
-      const message = planMessage(planned, targetExists, duplicates.length);
+      const { filedSource, targetFrom } = lookup;
+      const message =
+        filedSource === null
+          ? planMessage(planned, targetExists, duplicates.length)
+          : filedMessage(filedSource);
       return context.result(
         succeeded(planIdentity),
-        report(message, { ...planned, targetExists, duplicates }),
+        report(message, {
+          ...planned,
+          targetExists,
+          duplicates,
+          targetFrom,
+          filedSource,
+        }),
       );
     },
   });

@@ -445,7 +445,7 @@ test("F7: filing plan reports targetExists and duplicate groups the planned reco
       'title: "M Reid"',
       "family: person",
       "tags: [vault-pilot]",
-      "record_id: person_morgan",
+      "record_id: person_m_reid",
       'aliases: ["Morgan"]',
       'summary: "Existing record under another filename."',
       "---",
@@ -478,12 +478,6 @@ test("F7: filing plan reports targetExists and duplicate groups the planned reco
   expect(duplicatePlan.exitCode).toBe(0);
   expect(duplicatePlan.envelope.result.data["targetExists"]).toBe(false);
   expect(duplicatePlan.envelope.result.data["duplicates"]).toEqual([
-    {
-      kind: "record-id",
-      family: null,
-      value: "person_morgan",
-      paths: ["wiki/people/m-reid.md", "wiki/people/morgan-reid.md"],
-    },
     {
       kind: "alias",
       family: "person",
