@@ -108,6 +108,15 @@ The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
 
+**Already filed**:
+Said of an unfiled note whose fingerprint equals a source that a filed record
+already holds: a file the record cites through a relative link or image, read
+the way the Markdown renderer reads it, or a source ledger row that lists the
+record. A citation into the unfiled folder, including one of the note itself,
+does not count. Filing plan names that record and proposes
+zero edits. A matching record ID names the record to update, but does not by
+itself make a note already filed.
+
 **Shortlist**:
 What the `inbox shortlist` command reports: the unfiled notes in the inbox
 folder, grouped into Ready for review and Hold by the filed people each note
@@ -238,6 +247,38 @@ A relative link in a checked file whose target lies outside the wiki root,
 such as a link back to an old vault. The notes check does not report it as a
 Markdown finding. It lists the link under `externalLinksSkipped` instead.
 _Avoid_: external link (for the skipped link: any web link is external)
+
+**Absolute link**:
+A link or image in a filed record whose target does not move with the wiki: a
+`file:` URL in any letter case, or a path that starts with `/`, `\`, `~` or a
+Windows drive letter. The families check reads each target the way the
+Markdown renderer does, after it decodes entities: Markdown links and images,
+and raw HTML `<a href>` and `<img src>`. It reports each absolute one and asks
+for a path relative to the record's folder. Web links, mail links, in-page
+anchors, and text inside code or HTML comments are not absolute links. The
+inbox folder is not checked.
+_Avoid_: broken link (the target can exist on this Mac), external link
+
+**Contacts check**:
+The read-only check of each person note's Contact source against Google
+contacts, through gog. It reads filed records in `wiki/people/` and person
+cards in the inbox folder. A note with a Google contact source is agree when
+Google's name for that contact matches the note's title, partly when only the
+first or last name matches, differs when neither does, and stale when Google
+no longer has the contact. A note without one is searched by the first word
+of its title: attach names the one contact with the same name, ask lists
+every candidate when several have the same name or any shares the first or
+last name, and none means no contact matched. A one-word title is never
+attach: it is ask with every contact whose first or last name is that word.
+It refuses with `DOMAIN_CONTACTS_LOOKUP_FAILED` when gog answers with a field
+of the wrong type, and reads a contact without a name as unnamed. It never
+attaches a Contact source; filing does that after review.
+Its refusal causes `DOMAIN_CONTACTS_GOG_MISSING`,
+`DOMAIN_CONTACTS_CREDENTIALS_MISSING` and `DOMAIN_CONTACTS_LOOKUP_FAILED` are
+narrower than the Google Contacts skill's single
+`DOMAIN_CONTACTS_GOG_UNAVAILABLE` on purpose: each carries its own repair, so
+do not align them.
+_Avoid_: contact sync (for the check: it writes nothing)
 
 **Drift**:
 A finding that an installed family template or heading rule differs from the

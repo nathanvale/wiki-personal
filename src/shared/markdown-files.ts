@@ -114,7 +114,7 @@ export function hasLinkedTemplatesFolder(wikiRoot: string): boolean {
   );
 }
 
-function isExecutableFile(path: string): boolean {
+export function isExecutableFile(path: string): boolean {
   const info = statSync(path, { throwIfNoEntry: false });
   if (info === undefined || !info.isFile()) return false;
   try {
