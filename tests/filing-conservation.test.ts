@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/rules.ts";
-import { readRecordArray, readString } from "./support/json.ts";
+import { readObjectArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 const everyFamilyName = [
@@ -111,7 +111,7 @@ test("filing plan carries every source front matter value, a differing first hea
     const unmappedProperties =
       data["unmappedProperties"] === undefined
         ? []
-        : readRecordArray(
+        : readObjectArray(
             data["unmappedProperties"],
             "data.unmappedProperties",
             (entry, path) => ({
@@ -122,7 +122,7 @@ test("filing plan carries every source front matter value, a differing first hea
     const unmappedText =
       data["unmappedText"] === undefined
         ? []
-        : readRecordArray(
+        : readObjectArray(
             data["unmappedText"],
             "data.unmappedText",
             (entry, path) => ({

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  readRecordArray,
+  readObjectArray,
   readString,
   readStringRecord,
 } from "./support/json.ts";
@@ -166,7 +166,7 @@ test("an archive note still needs the base tag, because only the inbox is unfile
       "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n",
     ),
   });
-  const findings = readRecordArray(
+  const findings = readObjectArray(
     wiki("families", "check", "--wiki", folder).envelope.result.data[
       "findings"
     ],

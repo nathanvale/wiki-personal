@@ -105,11 +105,30 @@ function readArray<T>(
   );
 }
 
-export function readRecordArray<T>(
+export function readObject<T extends Readonly<Record<string, unknown>>>(
   value: unknown,
   path: string,
-  readEntry: (entry: Record<string, unknown>, entryPath: string) => T,
-): T[] {
+  readFields: (record: Record<string, unknown>, recordPath: string) => T,
+): Record<string, unknown> & T {
+  const record = readRecord(value, path);
+  return { ...record, ...readFields(record, path) };
+}
+
+export function readObjectArray<T extends Readonly<Record<string, unknown>>>(
+  value: unknown,
+  path: string,
+  readFields: (record: Record<string, unknown>, recordPath: string) => T,
+): (Record<string, unknown> & T)[] {
+  return readArray(value, path, (item, itemPath) =>
+    readObject(item, itemPath, readFields),
+  );
+}
+
+export function readRecordArray(
+  value: unknown,
+  path: string,
+  readEntry: (entry: Record<string, unknown>, entryPath: string) => string,
+): string[] {
   return readArray(value, path, (item, itemPath) =>
     readEntry(readRecord(item, itemPath), itemPath),
   );

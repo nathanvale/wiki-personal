@@ -1,11 +1,11 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  parseJson,
   parseJsonRecord,
   readNullableRecord,
   readNullableString,
-  readOptionalRecord,
-  readRecord,
+  readObject,
   readString,
 } from "./json.ts";
 import { root, wikiFixture } from "./wiki.ts";
@@ -46,47 +46,46 @@ contact_sources: []
 Ada Lovelace is a clean fixture note with prose intentionally longer than eighty characters so MD013 stays disabled on real wiki prose.
 `;
 
-function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
-  const envelope = parseJsonRecord(stdout, "envelope");
-  const result = readRecord(envelope["result"], "envelope.result");
-  const diagnosticsRecord = readOptionalRecord(
-    envelope["diagnostics"],
-    "envelope.diagnostics",
-  );
-  const base: NotesCheckEnvelope = {
-    contractVersion: readString(
-      envelope["contractVersion"],
-      "envelope.contractVersion",
-    ),
-    message: readString(envelope["message"], "envelope.message"),
-    result: {
-      commandIdentity: readString(
-        result["commandIdentity"],
-        "envelope.result.commandIdentity",
+export function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
+  return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) => {
+    const result = readObject(
+      envelope["result"],
+      "envelope.result",
+      (record, path) => ({
+        commandIdentity: readString(
+          record["commandIdentity"],
+          `${path}.commandIdentity`,
+        ),
+        causeCode: readString(record["causeCode"], `${path}.causeCode`),
+        outcome: readString(record["outcome"], `${path}.outcome`),
+        repairAction: readNullableString(
+          record["repairAction"],
+          `${path}.repairAction`,
+        ),
+        data: readNullableRecord(record["data"], `${path}.data`),
+      }),
+    );
+    const checked = {
+      contractVersion: readString(
+        envelope["contractVersion"],
+        "envelope.contractVersion",
       ),
-      causeCode: readString(result["causeCode"], "envelope.result.causeCode"),
-      outcome: readString(result["outcome"], "envelope.result.outcome"),
-      repairAction: readNullableString(
-        result["repairAction"],
-        "envelope.result.repairAction",
+      message: readString(envelope["message"], "envelope.message"),
+      result,
+    };
+    if (envelope["diagnostics"] === undefined) return checked;
+    return {
+      ...checked,
+      diagnostics: readObject(
+        envelope["diagnostics"],
+        "envelope.diagnostics",
+        (record, path) => ({
+          status: readString(record["status"], `${path}.status`),
+          file: readNullableString(record["file"], `${path}.file`),
+        }),
       ),
-      data: readNullableRecord(result["data"], "envelope.result.data"),
-    },
-  };
-  if (diagnosticsRecord === undefined) return base;
-  return {
-    ...base,
-    diagnostics: {
-      status: readString(
-        diagnosticsRecord["status"],
-        "envelope.diagnostics.status",
-      ),
-      file: readNullableString(
-        diagnosticsRecord["file"],
-        "envelope.diagnostics.file",
-      ),
-    },
-  };
+    };
+  });
 }
 
 export function runNotesCheck(

@@ -8,8 +8,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  parseJsonRecord,
+  parseJson,
   readNullableRecord,
+  readObject,
   readRecord,
   readString,
   readStringRecord,
@@ -27,20 +28,22 @@ export type Envelope = {
   };
 };
 
-function readEnvelope(stdout: string): Envelope {
-  const envelope = parseJsonRecord(stdout, "envelope");
-  const result = readRecord(envelope["result"], "envelope.result");
-  return {
+export function readEnvelope(stdout: string): Envelope {
+  return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) => ({
     contractVersion: readString(
       envelope["contractVersion"],
       "envelope.contractVersion",
     ),
     message: readString(envelope["message"], "envelope.message"),
-    result: {
-      outcome: readString(result["outcome"], "envelope.result.outcome"),
-      data: readNullableRecord(result["data"], "envelope.result.data") ?? {},
-    },
-  };
+    result: readObject(
+      envelope["result"],
+      "envelope.result",
+      (result, resultPath) => ({
+        outcome: readString(result["outcome"], `${resultPath}.outcome`),
+        data: readNullableRecord(result["data"], `${resultPath}.data`) ?? {},
+      }),
+    ),
+  }));
 }
 
 export function wiki(...args: string[]): {

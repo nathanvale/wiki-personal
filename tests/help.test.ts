@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-  readRecord,
+  readObject,
+  readObjectArray,
   readRecordArray,
   readString,
   readStringArray,
@@ -25,29 +26,34 @@ const kernelOwned = [
 ];
 
 function readDescribed(value: unknown, path: string): Described {
-  const data = readRecord(value, path);
-  const command = readRecord(data["command"], `${path}.command`);
-  const input = readRecord(data["input"], `${path}.input`);
-  return {
-    command: {
-      commandIdentity: readString(
-        command["commandIdentity"],
-        `${path}.command.commandIdentity`,
-      ),
-      route: readStringArray(command["route"], `${path}.command.route`),
-      summary: readString(command["summary"], `${path}.command.summary`),
-    },
-    input: {
-      options: readRecordArray(
-        input["options"],
-        `${path}.input.options`,
-        (option, optionPath) => ({
-          name: readString(option["name"], `${optionPath}.name`),
-          summary: readString(option["summary"], `${optionPath}.summary`),
-        }),
-      ),
-    },
-  };
+  return readObject(value, path, (data, dataPath) => ({
+    command: readObject(
+      data["command"],
+      `${dataPath}.command`,
+      (command, commandPath) => ({
+        commandIdentity: readString(
+          command["commandIdentity"],
+          `${commandPath}.commandIdentity`,
+        ),
+        route: readStringArray(command["route"], `${commandPath}.route`),
+        summary: readString(command["summary"], `${commandPath}.summary`),
+      }),
+    ),
+    input: readObject(
+      data["input"],
+      `${dataPath}.input`,
+      (input, inputPath) => ({
+        options: readObjectArray(
+          input["options"],
+          `${inputPath}.options`,
+          (option, optionPath) => ({
+            name: readString(option["name"], `${optionPath}.name`),
+            summary: readString(option["summary"], `${optionPath}.summary`),
+          }),
+        ),
+      }),
+    ),
+  }));
 }
 
 function described(): Described[] {

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   readBoolean,
   readNumber,
+  readObjectArray,
   readRecordArray,
   readString,
   readStringRecord,
@@ -103,13 +104,13 @@ test("render gives one gate heading rule per family folder, under the gate polic
 
 test("list reports the families, the tag rules and a table whose rows cannot collide", () => {
   const data = wiki("families", "list").envelope.result.data;
-  const rows = readRecordArray(
+  const rows = readObjectArray(
     data["families"],
     "data.families",
     (row, path) => ({
       family: readString(row["family"], `${path}.family`),
       folder: readString(row["folder"], `${path}.folder`),
-      headings: readRecordArray(
+      headings: readObjectArray(
         row["headings"],
         `${path}.headings`,
         (heading, headingPath) => ({

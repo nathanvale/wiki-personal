@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readRecordArray, readString } from "./support/json.ts";
+import { readObjectArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 const phone = ["phone-in-body"];
@@ -122,7 +122,7 @@ test("families check flags a phone number or email in a person, me or organizati
     Object.fromEntries(paths.map(({ path, text }) => [path, text])),
   );
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
-  const findings = readRecordArray(
+  const findings = readObjectArray(
     envelope.result.data["findings"],
     "data.findings",
     (finding, path) => ({

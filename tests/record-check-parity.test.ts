@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readRecordArray, readString } from "./support/json.ts";
+import { readObjectArray, readString } from "./support/json.ts";
 import { wiki, wikiFixture } from "./support/wiki.ts";
 
 type Finding = { path: string; kind: string; detail: string };
@@ -126,7 +126,7 @@ const plantedFaults: readonly PlantedFault[] = [
 
 function findings(check: string, folder: string): Finding[] {
   const data = wiki(check, "check", "--wiki", folder).envelope.result.data;
-  return readRecordArray(data["findings"], "data.findings", (item, path) => ({
+  return readObjectArray(data["findings"], "data.findings", (item, path) => ({
     path: readString(item["path"], `${path}.path`),
     kind: readString(item["kind"], `${path}.kind`),
     detail: readString(item["detail"], `${path}.detail`),

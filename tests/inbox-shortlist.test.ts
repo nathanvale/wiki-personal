@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readRecordArray, readString } from "./support/json.ts";
+import { readObjectArray, readString } from "./support/json.ts";
 import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
 
 const notePath = "wiki/inbox/workshop-update.md";
@@ -176,9 +176,9 @@ test("can identify a filed person from the source ID alone", () => {
 type Row = { reason: string; candidates: { name: string }[] };
 
 function readRows(value: unknown, path: string): Row[] {
-  return readRecordArray(value, path, (row, rowPath) => ({
+  return readObjectArray(value, path, (row, rowPath) => ({
     reason: readString(row["reason"], `${rowPath}.reason`),
-    candidates: readRecordArray(
+    candidates: readObjectArray(
       row["candidates"],
       `${rowPath}.candidates`,
       (candidate, candidatePath) => ({
