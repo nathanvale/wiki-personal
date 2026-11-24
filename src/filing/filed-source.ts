@@ -38,6 +38,7 @@ type FiledSourceInput = {
   readonly ledgers: Ledgers;
   readonly contentSha256: string;
   readonly fingerprintAt: (path: string) => string | null;
+  readonly citable: (path: string) => boolean;
 };
 
 const notRelative = /^(?:[a-z][a-z0-9+.-]*:|[/\\~])/i;
@@ -59,14 +60,16 @@ function citationPointers(input: FiledSourceInput, sha: string): Pointer[] {
   };
   return input.filedRecords.flatMap((note) =>
     linkTargets(bodyOf(note))
-      .filter(
-        ({ pathBeforeAnchor }) =>
-          pathBeforeAnchor !== "" &&
-          !notRelative.test(pathBeforeAnchor) &&
-          hashOf(
-            resolve(input.wikiRoot, posix.dirname(note.path), pathBeforeAnchor),
-          ) === sha,
-      )
+      .filter(({ pathBeforeAnchor }) => {
+        if (pathBeforeAnchor === "" || notRelative.test(pathBeforeAnchor))
+          return false;
+        const cited = resolve(
+          input.wikiRoot,
+          posix.dirname(note.path),
+          pathBeforeAnchor,
+        );
+        return input.citable(cited) && hashOf(cited) === sha;
+      })
       .map(({ target }) => ({
         recordPath: note.path,
         evidence: "cited source" as const,

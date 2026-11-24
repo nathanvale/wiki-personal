@@ -15,6 +15,7 @@ import {
 } from "../shared/markdown-files.ts";
 import {
   fingerprintAt,
+  outsideUnfiledFolder,
   readContainedNote,
   sha256Of,
 } from "./contained-note.ts";
@@ -137,6 +138,11 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         wikiRoot,
         contentSha256: sha256Of(note.bytes),
         fingerprintAt: (path) => fingerprintAt(path, note.bytes.byteLength),
+        citable: outsideUnfiledFolder(
+          wikiRoot,
+          familyTable.unfiledFolder,
+          sourcePath,
+        ),
         recordId:
           asWritten(block, "person_id") ?? asWritten(block, "record_id"),
         filedRecords: existing.filter(

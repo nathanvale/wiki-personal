@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isFile } from "../shared/markdown-files.ts";
 
 export type ContainedNote =
@@ -56,4 +56,31 @@ export function fingerprintAt(path: string, byteLength: number): string | null {
   } catch {
     return null;
   }
+}
+
+function realPathOf(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+export function outsideUnfiledFolder(
+  wikiRoot: string,
+  folder: string,
+  notePath: string,
+): (path: string) => boolean {
+  const realFolder = realPathOf(join(wikiRoot, folder));
+  const realNote = realPathOf(join(wikiRoot, notePath));
+  return (path) => {
+    const real = realPathOf(path);
+    const fromFolder = relative(realFolder, real);
+    const insideFolder =
+      fromFolder === "" ||
+      (fromFolder !== ".." &&
+        !fromFolder.startsWith(`..${sep}`) &&
+        !isAbsolute(fromFolder));
+    return real !== realNote && !insideFolder;
+  };
 }
