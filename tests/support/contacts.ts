@@ -1,7 +1,8 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseJson, readObject, readString, readStringArray } from "./json.ts";
 import { testFolder } from "./test-folder.ts";
-import { root } from "./wiki.ts";
+import { readResultFields, root } from "./wiki.ts";
 
 export type FakeContact = { readonly id: string; readonly name: string };
 
@@ -54,7 +55,12 @@ export function gogCalls(gog: FakeGog): string[][] {
     .trim()
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as string[]);
+    .map((line, index) =>
+      readStringArray(
+        parseJson(line, `argvLog[${index}]`),
+        `argvLog[${index}]`,
+      ),
+    );
 }
 
 export type ContactsEnvelope = {
@@ -66,6 +72,13 @@ export type ContactsEnvelope = {
     readonly data: Record<string, unknown> | null;
   };
 };
+
+function readContactsEnvelope(stdout: string): ContactsEnvelope {
+  return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) => ({
+    message: readString(envelope["message"], "envelope.message"),
+    result: readObject(envelope["result"], "envelope.result", readResultFields),
+  }));
+}
 
 export function contactsCheck(
   args: readonly string[],
@@ -98,6 +111,6 @@ export function contactsCheck(
     );
   return {
     exitCode: run.exitCode,
-    envelope: JSON.parse(stdout) as ContactsEnvelope,
+    envelope: readContactsEnvelope(stdout),
   };
 }

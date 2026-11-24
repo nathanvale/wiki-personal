@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { testFolder } from "./support/test-folder.ts";
-import { fingerprint, wiki } from "./support/wiki.ts";
+import { envelopeData, fingerprint, wiki } from "./support/wiki.ts";
 
 const record = "wiki/me/robin.md";
 
@@ -88,7 +88,7 @@ test("sections history dates each section's edits and carries a renamed section'
   const before = fingerprint(folder);
   const { exitCode, envelope } = history(folder);
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["enoughHistory"]).toBe(true);
   expect(data["sections"]).toEqual([
     {
@@ -130,7 +130,7 @@ test("sections history reports a removed section with the day it went", () => {
     ["2026-02-20", { Identity: "A2.", Routines: "R." }],
     ["2026-03-25", { Identity: "A2." }],
   ]);
-  expect(history(folder).envelope.result.data["removed"]).toEqual([
+  expect(envelopeData(history(folder).envelope)["removed"]).toEqual([
     { name: "Routines", lastChanged: "2026-01-05", removedOn: "2026-03-25" },
   ]);
 });
@@ -141,8 +141,9 @@ test("sections history says plainly when a record has too little history to judg
   ]);
   const { exitCode, envelope } = history(folder);
   expect(exitCode).toBe(0);
-  expect(envelope.result.data["enoughHistory"]).toBe(false);
-  expect(envelope.result.data["untouched"]).toEqual([]);
+  const data = envelopeData(envelope);
+  expect(data["enoughHistory"]).toBe(false);
+  expect(data["untouched"]).toEqual([]);
   expect(envelope.message).toContain("Too little history to judge");
 });
 

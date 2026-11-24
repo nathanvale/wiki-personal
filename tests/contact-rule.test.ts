@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readObjectArray, readString } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 const phone = ["phone-in-body"];
 const email = ["email-in-body"];
@@ -123,7 +123,7 @@ test("families check flags a phone number or email in a person, me or organizati
   );
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
   const findings = readObjectArray(
-    envelope.result.data["findings"],
+    envelopeData(envelope)["findings"],
     "data.findings",
     (finding, path) => ({
       path: readString(finding["path"], `${path}.path`),

@@ -89,8 +89,8 @@ function gogError(result: ProgramResult): GogError {
   const error = fieldsOf(parsedOutput(result)?.["error"]);
   const code = error?.["code"];
   return {
-    codes: [result.exitCode, code].filter(
-      (value): value is number => typeof value === "number",
+    codes: [result.exitCode, code].flatMap((value) =>
+      typeof value === "number" ? [value] : [],
     ),
     message: nonBlank(error?.["message"]) ?? text.slice(0, 1000),
     text,
@@ -127,7 +127,7 @@ type Shaped<Value> = Value | typeof wrongShape;
 function allShaped<Value>(
   items: readonly Shaped<Value>[],
 ): Shaped<readonly Value[]> {
-  const shaped = items.filter((item): item is Value => item !== wrongShape);
+  const shaped = items.flatMap((item) => (item === wrongShape ? [] : [item]));
   return shaped.length === items.length ? shaped : wrongShape;
 }
 

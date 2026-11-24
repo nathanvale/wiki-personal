@@ -6,7 +6,7 @@ import {
   familyFreeFolders,
   reservedFamilies,
 } from "../src/families/rules.ts";
-import { root, wiki } from "./support/wiki.ts";
+import { envelopeData, root, wiki } from "./support/wiki.ts";
 
 const homeFolders = [
   "me",
@@ -65,7 +65,7 @@ test("the empty home passes every wiki check with no findings", () => {
     ["notes", "check"],
   ] as const) {
     const { exitCode, envelope } = wiki(...command, "--wiki", root);
-    const data = envelope.result.data;
+    const data = envelopeData(envelope);
     const findings = data["findings"] ?? data["duplicates"];
     expect({ command, exitCode, findings }).toEqual({
       command,

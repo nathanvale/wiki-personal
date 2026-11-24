@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/rules.ts";
 import { readObjectArray, readString } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 const everyFamilyName = [
   "me",
@@ -106,7 +106,7 @@ test("filing plan carries every source front matter value, a differing first hea
       "--title",
       "Zinnia Planned",
     );
-    const data = envelope.result.data;
+    const data = envelopeData(envelope);
     const recordText = String(data["record"]);
     const unmappedProperties =
       data["unmappedProperties"] === undefined

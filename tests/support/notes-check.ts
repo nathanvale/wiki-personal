@@ -3,12 +3,11 @@ import { join } from "node:path";
 import {
   parseJson,
   parseJsonRecord,
-  readNullableRecord,
   readNullableString,
   readObject,
   readString,
 } from "./json.ts";
-import { root, wikiFixture } from "./wiki.ts";
+import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
 export type NotesCheckEnvelope = {
   readonly contractVersion: string;
@@ -56,13 +55,7 @@ export function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
           record["commandIdentity"],
           `${path}.commandIdentity`,
         ),
-        causeCode: readString(record["causeCode"], `${path}.causeCode`),
-        outcome: readString(record["outcome"], `${path}.outcome`),
-        repairAction: readNullableString(
-          record["repairAction"],
-          `${path}.repairAction`,
-        ),
-        data: readNullableRecord(record["data"], `${path}.data`),
+        ...readResultFields(record, path),
       }),
     );
     const checked = {

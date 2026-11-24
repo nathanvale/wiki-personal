@@ -6,7 +6,7 @@ import {
   readString,
   readStringArray,
 } from "./support/json.ts";
-import { wiki, wikiFixture, wikiText } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture, wikiText } from "./support/wiki.ts";
 
 type Option = { readonly name: string; readonly summary: string };
 type Described = {
@@ -58,7 +58,7 @@ function readDescribed(value: unknown, path: string): Described {
 
 function described(): Described[] {
   const listed = readRecordArray(
-    wiki("--discover").envelope.result.data["commands"],
+    envelopeData(wiki("--discover").envelope)["commands"],
     "data.commands",
     (command, path) =>
       readString(command["commandIdentity"], `${path}.commandIdentity`),

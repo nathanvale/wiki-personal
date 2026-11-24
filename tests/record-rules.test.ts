@@ -3,7 +3,7 @@ import { familyTable } from "../src/families/rules.ts";
 import { checkRecord } from "../src/shared/check-record.ts";
 import { parseNote } from "../src/shared/markdown-files.ts";
 import { readRecordArray, readString } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 function filedPerson(options: {
   path?: string;
@@ -478,7 +478,7 @@ test("families check reports all four record rules from the CLI", () => {
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
   expect(exitCode).toBe(0);
   const findings = readRecordArray(
-    envelope.result.data["findings"],
+    envelopeData(envelope)["findings"],
     "data.findings",
     (finding, path) =>
       `${readString(finding["path"], `${path}.path`)} ${readString(finding["kind"], `${path}.kind`)}`,

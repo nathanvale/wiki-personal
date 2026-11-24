@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { contractFor, runInProcess } from "agent-cli-kernel";
 import { filingCommandsFor } from "../src/filing/plan.ts";
 import { readRecord } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("filing plan carries source summary and claim text across word for word without special-case rewrites", () => {
   const sourceSummary =
@@ -50,7 +50,7 @@ test("filing plan carries source summary and claim text across word for word wit
   );
 
   expect(exitCode).toBe(0);
-  const recordText = String(envelope.result.data["record"]);
+  const recordText = String(envelopeData(envelope)["record"]);
   expect(recordText).toContain(`summary: ${JSON.stringify(sourceSummary)}`);
   expect(recordText).toContain(
     "- As of 2026-08-06, Nathan's report: This friendship started over a borrowed ladder. ([playground note](../../../my-second-brain-playground/people/morgan.md))",
@@ -106,7 +106,7 @@ test("filing plan keeps source Provenance wording word for word under Evidence a
   );
 
   expect(exitCode).toBe(0);
-  const recordText = String(envelope.result.data["record"]);
+  const recordText = String(envelopeData(envelope)["record"]);
   const expectedProvenance = provenanceText.replace(
     "](../../my-second-brain-vault-spike/",
     "](../../../my-second-brain-vault-spike/",
@@ -162,7 +162,7 @@ test("filing plan preserves bullet continuation lines and free prose verbatim, l
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   const recordText = String(data["record"]);
   expect(recordText).toContain(
     [
@@ -240,7 +240,7 @@ test("filing plan appends mapped sections in source order instead of overwriting
   );
 
   expect(exitCode).toBe(0);
-  const recordText = String(envelope.result.data["record"]);
+  const recordText = String(envelopeData(envelope)["record"]);
   expect(recordText).toContain(
     [
       "## Context",

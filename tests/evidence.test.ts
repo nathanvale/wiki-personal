@@ -5,7 +5,13 @@ import {
   readRecordArray,
   readString,
 } from "./support/json.ts";
-import { fingerprint, root, wikiFixture, wiki } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  root,
+  wikiFixture,
+  wiki,
+} from "./support/wiki.ts";
 
 const engine = join(root, "tests/fixtures/fake-engine.py");
 
@@ -51,7 +57,7 @@ function report(folder: string, asOf: string, within: string) {
     "--within",
     within,
   );
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   return {
     exitCode,
     asked: data["datesAsked"],
@@ -154,7 +160,9 @@ const head = (family: string) =>
   `---\ntitle: "T"\nfamily: ${family}\ntags: [vault-pilot]\n---\n\n# T\n\n`;
 
 function evidence(folder: string): string[] {
-  const data = wiki("evidence", "check", "--wiki", folder).envelope.result.data;
+  const data = envelopeData(
+    wiki("evidence", "check", "--wiki", folder).envelope,
+  );
   return readRecordArray(
     data["findings"],
     "data.findings",

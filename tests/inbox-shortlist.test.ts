@@ -2,7 +2,13 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readObjectArray, readString } from "./support/json.ts";
-import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  record,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 const notePath = "wiki/inbox/workshop-update.md";
 const moss = "wiki/people/ari-moss.md";
@@ -13,7 +19,7 @@ function shortlist(folder: string) {
   const run = wiki("inbox", "shortlist", "--wiki", folder);
   expect(run.exitCode).toBe(0);
   expect(fingerprint(folder)).toBe(before);
-  return run.envelope.result.data;
+  return envelopeData(run.envelope);
 }
 
 test("the unchanged workshop note moves from Ready for review to Hold when a second Ari is filed", () => {

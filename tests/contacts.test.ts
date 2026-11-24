@@ -4,7 +4,7 @@ import {
   readString,
   readStringRecord,
 } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 const contactBaseLines = ["aliases: []", "contact_sources: []"];
 
@@ -30,7 +30,7 @@ const meSections = [
 
 function templates(): Record<string, string> {
   return readStringRecord(
-    wiki("families", "render").envelope.result.data["familyTemplates"],
+    envelopeData(wiki("families", "render").envelope)["familyTemplates"],
     "data.familyTemplates",
   );
 }
@@ -90,14 +90,16 @@ test("find record finds a note by its contact source ID", () => {
       'contact_sources: ["google:people/c1000000002"]',
     ]),
   });
-  const data = wiki(
-    "find",
-    "record",
-    "--wiki",
-    folder,
-    "--query",
-    "google:people/c1000000001",
-  ).envelope.result.data;
+  const data = envelopeData(
+    wiki(
+      "find",
+      "record",
+      "--wiki",
+      folder,
+      "--query",
+      "google:people/c1000000001",
+    ).envelope,
+  );
   expect(data["answer"]).toBe("one");
   expect(data["matches"]).toEqual([
     { path: "wiki/people/robin.md", matchedOn: ["contact-source"] },
@@ -110,8 +112,9 @@ test("two notes with one contact source ID are reported as duplicates", () => {
     "wiki/people/robin.md": record("person", "Robin Invented", [shared]),
     "wiki/people/rob.md": record("person", "Rob Invented", [shared]),
   });
-  const groups = wiki("duplicates", "check", "--wiki", folder).envelope.result
-    .data["duplicates"];
+  const groups = envelopeData(
+    wiki("duplicates", "check", "--wiki", folder).envelope,
+  )["duplicates"];
   expect(groups).toEqual([
     {
       kind: "contact-source",
@@ -152,7 +155,9 @@ test("pet, place, inbox and archive notes pass the family check", () => {
       projectBody,
     ),
   });
-  const data = wiki("families", "check", "--wiki", folder).envelope.result.data;
+  const data = envelopeData(
+    wiki("families", "check", "--wiki", folder).envelope,
+  );
   expect(data["findings"]).toEqual([]);
 });
 
@@ -167,7 +172,7 @@ test("an archive note still needs the base tag, because only the inbox is unfile
     ),
   });
   const findings = readObjectArray(
-    wiki("families", "check", "--wiki", folder).envelope.result.data[
+    envelopeData(wiki("families", "check", "--wiki", folder).envelope)[
       "findings"
     ],
     "data.findings",

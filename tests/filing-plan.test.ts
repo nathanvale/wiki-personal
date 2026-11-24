@@ -8,7 +8,13 @@ import {
   readRecordArray,
   readString,
 } from "./support/json.ts";
-import { fingerprint, root, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  root,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 test("filing plan converts a playground-format person note, carries mapped sections and writes nothing", () => {
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -80,7 +86,7 @@ test("filing plan converts a playground-format person note, carries mapped secti
   expect(exitCode).toBe(0);
   expect(fingerprint(folder)).toBe(before);
 
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["source"]).toBe("wiki/inbox/robin.md");
   expect(data["targetPath"]).toBe("wiki/people/robin-vance.md");
   expect(data["family"]).toBe("person");
@@ -188,7 +194,7 @@ test("filing plan lists unmapped headings, skips flagging explicit dates and rep
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["targetPath"]).toBe("wiki/people/sam.md");
   expect(data["unmappedHeadings"]).toEqual([
     "Relationship Profile > Communication Style",
@@ -347,7 +353,7 @@ test("filing plan maps organization notes and reports sections that the chosen f
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   expect(data["targetPath"]).toBe("wiki/organizations/harbour-press.md");
   expect(data["unmappedHeadings"]).toEqual(["Nathan told us"]);
   expect(data["findings"]).toEqual([]);

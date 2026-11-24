@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readList, readRecordArray, readString } from "./support/json.ts";
-import { wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("F1: filing plan rebases relative Markdown links in carried sections while leaving URLs, schemes and anchors intact", () => {
   const folder = wikiFixture({
@@ -53,7 +53,7 @@ test("F1: filing plan rebases relative Markdown links in carried sections while 
   );
 
   expect(exitCode).toBe(0);
-  const recordText = String(envelope.result.data["record"]);
+  const recordText = String(envelopeData(envelope)["record"]);
   expect(recordText).toContain(
     "See [sibling](../../../my-second-brain-playground/people/other.md), [web](https://example.com/a), [anchor](#top) and [qmd](qmd://vault/x).",
   );
@@ -154,11 +154,12 @@ test("F3: filing plan lists bodies of unmapped sections and subsections in unmap
   );
 
   expect(exitCode).toBe(0);
-  expect(envelope.result.data["unmappedHeadings"]).toEqual([
+  const data = envelopeData(envelope);
+  expect(data["unmappedHeadings"]).toEqual([
     "Relationship Profile > History",
     "Hobbies",
   ]);
-  expect(envelope.result.data["unmappedText"]).toEqual([
+  expect(data["unmappedText"]).toEqual([
     { section: "(preamble)", text: "# Morgan" },
     {
       section: "Relationship Profile > History",
@@ -234,7 +235,7 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
     "Morgan Reid",
   );
   expect(noClaims.exitCode).toBe(0);
-  expect(noClaims.envelope.result.data["unmappedProperties"]).toEqual([
+  expect(envelopeData(noClaims.envelope)["unmappedProperties"]).toEqual([
     { key: "type", value: "person" },
     { key: "updated", value: "2026-08-06" },
     { key: "relationship_type", value: "neighbour" },
@@ -255,7 +256,7 @@ test("F4: filing plan reports unmapped front matter properties, dropped tags and
     "Taylor Brooks",
   );
   expect(withClaim.exitCode).toBe(0);
-  expect(withClaim.envelope.result.data["unmappedProperties"]).toEqual([
+  expect(envelopeData(withClaim.envelope)["unmappedProperties"]).toEqual([
     { key: "type", value: "person" },
     { key: "relationship_type", value: "colleague" },
   ]);
@@ -307,7 +308,7 @@ test("F5: filing plan keeps indented sub-bullets with their parent claim, and th
   );
 
   expect(exitCode).toBe(0);
-  const data = envelope.result.data;
+  const data = envelopeData(envelope);
   const recordText = String(data["record"]);
   expect(recordText).toContain(
     [
@@ -433,8 +434,9 @@ test("F7: filing plan reports targetExists and duplicate groups the planned reco
     "Morgan Reid",
   );
   expect(existingTarget.exitCode).toBe(0);
-  expect(existingTarget.envelope.result.data["targetExists"]).toBe(true);
-  expect(existingTarget.envelope.result.data["duplicates"]).toEqual([]);
+  const existingData = envelopeData(existingTarget.envelope);
+  expect(existingData["targetExists"]).toBe(true);
+  expect(existingData["duplicates"]).toEqual([]);
   expect(existingTarget.envelope.message).toContain(
     "The target already exists.",
   );
@@ -477,8 +479,9 @@ test("F7: filing plan reports targetExists and duplicate groups the planned reco
     "Morgan Reid",
   );
   expect(duplicatePlan.exitCode).toBe(0);
-  expect(duplicatePlan.envelope.result.data["targetExists"]).toBe(false);
-  expect(duplicatePlan.envelope.result.data["duplicates"]).toEqual([
+  const duplicateData = envelopeData(duplicatePlan.envelope);
+  expect(duplicateData["targetExists"]).toBe(false);
+  expect(duplicateData["duplicates"]).toEqual([
     {
       kind: "alias",
       family: "person",

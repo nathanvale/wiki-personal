@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import {
   parseJson,
   readNullableRecord,
+  readNullableString,
   readObject,
   readRecord,
   readString,
@@ -24,7 +25,7 @@ export type Envelope = {
   readonly message: string;
   readonly result: {
     readonly outcome: string;
-    readonly data: Record<string, unknown>;
+    readonly data: Record<string, unknown> | null;
   };
 };
 
@@ -40,10 +41,36 @@ export function readEnvelope(stdout: string): Envelope {
       "envelope.result",
       (result, resultPath) => ({
         outcome: readString(result["outcome"], `${resultPath}.outcome`),
-        data: readNullableRecord(result["data"], `${resultPath}.data`) ?? {},
+        data: readNullableRecord(result["data"], `${resultPath}.data`),
       }),
     ),
   }));
+}
+
+export function readResultFields(
+  record: Record<string, unknown>,
+  path: string,
+): {
+  readonly causeCode: string;
+  readonly outcome: string;
+  readonly repairAction: string | null;
+  readonly data: Record<string, unknown> | null;
+} {
+  return {
+    causeCode: readString(record["causeCode"], `${path}.causeCode`),
+    outcome: readString(record["outcome"], `${path}.outcome`),
+    repairAction: readNullableString(
+      record["repairAction"],
+      `${path}.repairAction`,
+    ),
+    data: readNullableRecord(record["data"], `${path}.data`),
+  };
+}
+
+export function envelopeData(envelope: Envelope): Record<string, unknown> {
+  if (envelope.result.data === null)
+    throw new Error("Expected record at envelope.result.data, got null");
+  return envelope.result.data;
 }
 
 export function wiki(...args: string[]): {
@@ -164,7 +191,7 @@ contact_sources: []
 const addedFamilies = ["me", "organization", "pet", "place"];
 
 function rendered(): Record<string, unknown> {
-  return wiki("families", "render").envelope.result.data;
+  return envelopeData(wiki("families", "render").envelope);
 }
 
 export function addedFamilyTemplates(): Record<string, string> {

@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { fingerprint, record, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  record,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 const sourcePath = "playground/people/robin.md";
 const citation = "../../playground/people/robin.md";
@@ -69,8 +75,15 @@ function plan(files: Record<string, string>, inboxPath: string) {
   );
   return {
     ...run,
-    data: run.envelope.result.data,
     unchanged: fingerprint(folder) === before,
+  };
+}
+
+function planned(files: Record<string, string>, inboxPath: string) {
+  const run = plan(files, inboxPath);
+  return {
+    ...run,
+    data: envelopeData(run.envelope),
   };
 }
 
@@ -82,7 +95,7 @@ const filedRobin = {
 };
 
 test("a byte-identical copy of a cited source is already filed: the plan names the record, the citation and zero edits", () => {
-  const run = plan(
+  const run = planned(
     { ...filedRobin, "wiki/inbox/robin.md": card("person_robin") },
     "wiki/inbox/robin.md",
   );
@@ -107,7 +120,7 @@ test("a byte-identical copy of a cited source is already filed: the plan names t
 });
 
 test("a renamed copy of a cited source is still recognised as the same filed source", () => {
-  const run = plan(
+  const run = planned(
     { ...filedRobin, "wiki/inbox/copy of robin (2).md": card("person_robin") },
     "wiki/inbox/copy of robin (2).md",
   );
@@ -124,7 +137,7 @@ test("a renamed copy of a cited source is still recognised as the same filed sou
 });
 
 test("a person ID that matches a filed record with a different title targets that record, not a path from the title", () => {
-  const run = plan(
+  const run = planned(
     {
       "wiki/people/robin-vance.md": filedRecord(
         "Robin Vance",
@@ -146,7 +159,7 @@ test("a person ID that matches a filed record with a different title targets tha
 });
 
 test("a source ledger fingerprint that lists a filed record marks the note as already filed", () => {
-  const run = plan(
+  const run = planned(
     {
       "wiki/people/robin-vance.md": filedRecord(
         "Robin Vance",
@@ -178,7 +191,7 @@ test("a source ledger fingerprint that lists a filed record marks the note as al
 });
 
 test("a copy with one changed word is not already filed, and its person ID still targets the filed record", () => {
-  const run = plan(
+  const run = planned(
     {
       ...filedRobin,
       "wiki/inbox/robin.md": card("person_robin", "Robin rows at the lake."),
@@ -195,7 +208,7 @@ test("a copy with one changed word is not already filed, and its person ID still
 });
 
 test("a copy whose line endings differ is not already filed: content is compared byte for byte", () => {
-  const run = plan(
+  const run = planned(
     {
       ...filedRobin,
       "wiki/inbox/robin.md": card("person_robin").replaceAll("\n", "\r\n"),
@@ -209,7 +222,7 @@ test("a copy whose line endings differ is not already filed: content is compared
 });
 
 test("a note with no matching ID or content keeps its title path and reports no filed source", () => {
-  const run = plan(
+  const run = planned(
     { ...filedRobin, "wiki/inbox/sam.md": card("person_sam", "Sam sails.") },
     "wiki/inbox/sam.md",
   );
@@ -339,7 +352,7 @@ const citedCases: readonly {
 test.each(citedCases)(
   "a citation written as $name is read as the renderer reads it, so the copy is already filed",
   ({ source, body }) => {
-    const run = plan(
+    const run = planned(
       {
         [source]: card(null),
         "wiki/people/robin-vance.md": citingRecord(
@@ -390,7 +403,7 @@ const notCitedCases: readonly {
 test.each(notCitedCases)(
   "$name is not a citation, so the note is not filed and nothing conflicts",
   ({ files }) => {
-    const run = plan(
+    const run = planned(
       { ...files, "wiki/inbox/robin.md": card(null) },
       "wiki/inbox/robin.md",
     );
@@ -403,7 +416,7 @@ test.each(notCitedCases)(
 );
 
 test("a filed record citing another inbox copy is ignored, so the record citing the real source owns the note", () => {
-  const run = plan(
+  const run = planned(
     {
       [sourcePath]: card(null),
       "wiki/people/robin-vance.md": filedRecord("Robin Vance", "person_a", [
@@ -440,7 +453,7 @@ const claimLedgerCases: readonly {
 test.each(claimLedgerCases)(
   "a source ledger fingerprint still marks the note filed with $name",
   ({ claimLedger }) => {
-    const run = plan(
+    const run = planned(
       {
         "wiki/people/robin-vance.md": filedRecord(
           "Robin Vance",
