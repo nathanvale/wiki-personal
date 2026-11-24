@@ -1,12 +1,13 @@
-const attribute = `\\s+[^\\s"'<>/=]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'=<>\`]+))?`;
+import {
+  decodeEntities,
+  htmlAttribute,
+  inertMarkup,
+} from "../shared/html-markup.ts";
 
 const hiddenMarkup = new RegExp(
   [
-    "<!--[\\s\\S]*?(?:-->|$)",
-    "<\\?[\\s\\S]*?(?:\\?>|$)",
-    "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|$)",
-    "<![\\s\\S]*?(?:>|$)",
-    `</?([A-Za-z][A-Za-z0-9-]*)(?:${attribute})*\\s*/?>`,
+    ...inertMarkup,
+    `</?([A-Za-z][A-Za-z0-9-]*)(?:${htmlAttribute})*\\s*/?>`,
   ].join("|"),
   "g",
 );
@@ -16,26 +17,6 @@ const blockElements = new Set(
     " ",
   ),
 );
-
-const namedEntities: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-};
-
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|([A-Za-z]+));/g,
-    (entity, hex?: string, decimal?: string, name?: string) => {
-      if (name !== undefined) return namedEntities[name] ?? entity;
-      const code = Number.parseInt(hex ?? decimal ?? "", hex ? 16 : 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-    },
-  );
-}
 
 function withoutWebAddressLabels(html: string): string {
   return html.replace(

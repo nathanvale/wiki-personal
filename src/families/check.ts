@@ -20,7 +20,7 @@ export const familiesCheck = command({
   identity: familiesCheckIdentity,
   route: ["families", "check"],
   summary:
-    "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table.",
+    "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table, or that cite with an absolute link.",
   input: wikiInput,
   capabilities: {},
   stations: wikiStations(familiesCheckIdentity),
