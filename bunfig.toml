@@ -2,4 +2,4 @@
 auto = "disable"
 
 [test]
-preload = ["./tests/support/test-run-root.ts"]
+preload = ["./tests/support/test-run-folder.ts", "./tests/support/test-run-root.ts"]
