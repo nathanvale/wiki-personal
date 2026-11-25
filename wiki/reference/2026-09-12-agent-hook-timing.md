@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-09-12"
 tags: [vault-pilot]
 summary: "Where should Biome, the Fallow changed-code audit and the TypeScript typecheck run inside Claude Code and Codex agent loops?"
 ---

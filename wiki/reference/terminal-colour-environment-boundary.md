@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-08-24"
 tags: [vault-pilot]
 summary: "The durable repair needs two boundaries: Frontier Runner must unset NO_COLOR before open -na Ghostty.app, and interactive .zshrc startup must clear an inherited NO_COLOR."
 ---

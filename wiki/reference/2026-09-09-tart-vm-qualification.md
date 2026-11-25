@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-09-09"
 tags: [vault-pilot]
 summary: "Use Tart for the reproducible-Mac clean qualification."
 ---

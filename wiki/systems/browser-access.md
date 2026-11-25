@@ -4,7 +4,7 @@ tags: [vault-pilot]
 summary: "Use the browser surface supplied by the active Harness."
 ---
 
-# Browser Automation
+# Browser Access
 
 Use the browser surface supplied by the active Harness. Browser Lanes and
 Browser Use are retired by

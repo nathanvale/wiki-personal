@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-08-27"
 tags: [vault-pilot]
 summary: "The Browser Use ADRs survive in the archived claude-code-config repository."
 ---

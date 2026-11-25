@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-09-09"
 tags: [vault-pilot]
 summary: "Herdr can be themed. Its default UI theme is catppuccin; the installed release is 0.9.0."
 ---

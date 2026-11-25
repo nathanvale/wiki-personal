@@ -1,5 +1,6 @@
 ---
-family: reference
+family: research
+created: "2026-09-08"
 tags: [vault-pilot]
 summary: "Set the Herdr prefix in the macOS configuration file to ctrl+g."
 ---
