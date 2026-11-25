@@ -69,7 +69,7 @@ test("every object-returning JSON reader preserves unlisted fields so exact equa
     message: "ok",
     envelopeExtra: "envelope-extra",
     result: {
-      commandIdentity: "wiki-personal.notes.check",
+      commandIdentity: "wiki-personal.note.check",
       causeCode: "OK",
       outcome: "ok",
       repairAction: null,
@@ -81,7 +81,7 @@ test("every object-returning JSON reader preserves unlisted fields so exact equa
     contractVersion: "3.0.0",
     message: "ok",
     result: {
-      commandIdentity: "wiki-personal.notes.check",
+      commandIdentity: "wiki-personal.note.check",
       causeCode: "OK",
       outcome: "ok",
       repairAction: null,

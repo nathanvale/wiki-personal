@@ -316,13 +316,13 @@ test("P1: note-name apply rewrites replaced_by with an inline YAML comment", () 
   );
   expect(earlierAfter).toContain('replaced_by: "moved-note.md" # successor');
   expect(
-    envelopeData(wiki("families", "check", "--wiki", fixture).envelope)[
+    envelopeData(wiki("family", "check", "--wiki", fixture).envelope)[
       "findings"
     ],
   ).toEqual([]);
 });
 
-test("P1: note-name apply rewrites links in wiki/meta and templates so notes check passes", () => {
+test("P1: note-name apply rewrites links in wiki/meta and templates so note check passes", () => {
   const fixture = wikiFixture({
     "wiki/reference/old.md": [
       "---",

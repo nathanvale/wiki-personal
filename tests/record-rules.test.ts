@@ -440,7 +440,7 @@ test("contact body rule catches emails, avoids common false positives and skips 
   expect(checkRecord(projectWithContact, familyTable)).toEqual([]);
 });
 
-test("families check reports all four record rules from the CLI", () => {
+test("family check reports all four record rules from the CLI", () => {
   const folder = wikiFixture({
     "wiki/people/sam.md": [
       "---",
@@ -481,7 +481,7 @@ test("families check reports all four record rules from the CLI", () => {
     ].join("\n"),
   });
 
-  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  const { exitCode, envelope } = wiki("family", "check", "--wiki", folder);
   expect(exitCode).toBe(0);
   const findings = readRecordArray(
     envelopeData(envelope)["findings"],

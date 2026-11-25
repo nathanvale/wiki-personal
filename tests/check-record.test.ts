@@ -149,7 +149,7 @@ test("checkRecord judges a record against the family table it receives", () => {
   expect(checkRecord(note, customTable)).toEqual([]);
 });
 
-test("system and reference notes with arbitrary headings pass families check, and missing front matter is reported", () => {
+test("system and reference notes with arbitrary headings pass family check, and missing front matter is reported", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
     "wiki/systems/calendar-sync.md": [
@@ -183,7 +183,7 @@ test("system and reference notes with arbitrary headings pass families check, an
     "wiki/systems/bare-system.md":
       "# Bare System\n\n## Notes\n\nNo front matter.\n",
   });
-  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  const { exitCode, envelope } = wiki("family", "check", "--wiki", folder);
   const data = envelopeData(envelope);
   const findings = readRecordArray(
     data["findings"],

@@ -148,7 +148,7 @@ test("the record checks give the finding main gave for every planted evidence fa
     expect({
       fault: row.fault,
       evidence: findings("evidence", folder),
-      families: findings("families", folder),
+      families: findings("family", folder),
     }).toEqual({
       fault: row.fault,
       evidence: [...row.evidence],

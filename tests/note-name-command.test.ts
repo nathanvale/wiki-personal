@@ -217,7 +217,7 @@ test("AC-05: note-name plan and apply move the note, rewrite all link forms, rou
   const notesAfter = runNotesCheck(["--wiki", fixture]);
   expect(notesAfter.exitCode).toBe(0);
   expect(
-    envelopeData(wiki("families", "check", "--wiki", fixture).envelope)[
+    envelopeData(wiki("family", "check", "--wiki", fixture).envelope)[
       "findings"
     ],
   ).toEqual([]);

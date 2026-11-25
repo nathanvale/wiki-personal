@@ -11,7 +11,7 @@ function findingsOf(folder: string): {
   readonly kind: string;
   readonly detail: string;
 }[] {
-  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  const { exitCode, envelope } = wiki("family", "check", "--wiki", folder);
   expect(exitCode).toBe(0);
   return readObjectArray(
     envelopeData(envelope)["findings"],
@@ -24,7 +24,7 @@ function findingsOf(folder: string): {
   );
 }
 
-test("AC-01: families check reports name-mismatch and created-missing for a research note", () => {
+test("AC-01: family check reports name-mismatch and created-missing for a research note", () => {
   const datedFolder = wikiFixture({
     "wiki/research/2026-09-09-herdr-theming.md": [
       "---",
@@ -67,7 +67,7 @@ test("AC-01: families check reports name-mismatch and created-missing for a rese
   ]);
 });
 
-test("AC-02: families check reports name-mismatch for plain and date-prefixed system notes", () => {
+test("AC-02: family check reports name-mismatch for plain and date-prefixed system notes", () => {
   const folder = wikiFixture({
     "wiki/systems/browser-access.md": [
       "---",
@@ -108,7 +108,7 @@ test("AC-02: families check reports name-mismatch for plain and date-prefixed sy
   ]);
 });
 
-test("AC-03: families check reports one shared-note-name naming both paths and ignores inbox notes", () => {
+test("AC-03: family check reports one shared-note-name naming both paths and ignores inbox notes", () => {
   const folder = wikiFixture({
     "wiki/systems/x.md": [
       "---",
@@ -152,7 +152,7 @@ test("AC-03: families check reports one shared-note-name naming both paths and i
   expect(findings[0]?.detail).toContain("wiki/systems/x.md");
 });
 
-test("AC-04: families check validates replaced_by against existing research notes and created dates", () => {
+test("AC-04: family check validates replaced_by against existing research notes and created dates", () => {
   const missingTarget = wikiFixture({
     "wiki/research/old-finding.md": [
       "---",
@@ -354,7 +354,7 @@ test("AC-07: filing plan files a research note with target path and created date
   expect(undatedFindings).toContain("created-missing");
 });
 
-test("AC-08: real repository passes families check with 0 findings and flags unconformed note names", () => {
+test("AC-08: real repository passes family check with 0 findings and flags unconformed note names", () => {
   expect(findingsOf(root)).toEqual([]);
 
   const unconformed = wikiFixture({
@@ -372,7 +372,7 @@ test("AC-08: real repository passes families check with 0 findings and flags unc
   expect(findingsOf(unconformed).map((f) => f.kind)).toEqual(["name-mismatch"]);
 });
 
-test("P1: families check ignores H1 headings inside HTML comments and uses the first rendered H1", () => {
+test("P1: family check ignores H1 headings inside HTML comments and uses the first rendered H1", () => {
   const folder = wikiFixture({
     "wiki/systems/real-title.md": [
       "---",

@@ -17,7 +17,7 @@ exit 0
 `);
 }
 
-test("refuses a set but invalid notes check environment override with DOMAIN_PRECONDITION_UNMET naming the variable and the value instead of falling back", () => {
+test("refuses a set but invalid note check environment override with DOMAIN_PRECONDITION_UNMET naming the variable and the value instead of falling back", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });

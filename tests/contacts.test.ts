@@ -30,7 +30,7 @@ const meSections = [
 
 function templates(): Record<string, string> {
   return readStringRecord(
-    envelopeData(wiki("families", "render").envelope)["familyTemplates"],
+    envelopeData(wiki("family", "render").envelope)["familyTemplates"],
     "data.familyTemplates",
   );
 }
@@ -81,7 +81,7 @@ test("the me template has every person heading, then the me sections, then Evide
   ]);
 });
 
-test("find record finds a note by its contact source ID", () => {
+test("record find finds a note by its contact source ID", () => {
   const folder = wikiFixture({
     "wiki/people/robin.md": record("person", "Robin Invented", [
       'contact_sources: ["google:people/c1000000001"]',
@@ -92,8 +92,8 @@ test("find record finds a note by its contact source ID", () => {
   });
   const data = envelopeData(
     wiki(
-      "find",
       "record",
+      "find",
       "--wiki",
       folder,
       "--query",
@@ -113,7 +113,7 @@ test("two notes with one contact source ID are reported as duplicates", () => {
     "wiki/people/rob.md": record("person", "Rob Invented", [shared]),
   });
   const groups = envelopeData(
-    wiki("duplicates", "check", "--wiki", folder).envelope,
+    wiki("duplicate", "check", "--wiki", folder).envelope,
   )["duplicates"];
   expect(groups).toEqual([
     {
@@ -155,9 +155,7 @@ test("pet, place, inbox and archive notes pass the family check", () => {
       projectBody,
     ),
   });
-  const data = envelopeData(
-    wiki("families", "check", "--wiki", folder).envelope,
-  );
+  const data = envelopeData(wiki("family", "check", "--wiki", folder).envelope);
   expect(data["findings"]).toEqual([]);
 });
 
@@ -172,7 +170,7 @@ test("an archive note still needs the base tag, because only the inbox is unfile
     ),
   });
   const findings = readObjectArray(
-    envelopeData(wiki("families", "check", "--wiki", folder).envelope)[
+    envelopeData(wiki("family", "check", "--wiki", folder).envelope)[
       "findings"
     ],
     "data.findings",

@@ -82,7 +82,7 @@ test("help lists every command with its route and summary", () => {
   const commands = described();
   const help = wikiText("--help");
   expect(help.exitCode).toBe(0);
-  expect(commands.length).toBe(17);
+  expect(commands.length).toBe(27);
   for (const { command } of commands)
     expect(help.text).toContain(
       `${command.route.join(" ")} (${command.commandIdentity})  ${command.summary}`,
@@ -110,11 +110,11 @@ test("every option is described, and no help text says the table without saying 
 });
 
 test("help says what a wiki root looks like, and a wrong path is refused with the same words", () => {
-  expect(optionOf("wiki-personal.duplicates.check", "--wiki")).toContain(
+  expect(optionOf("wiki-personal.duplicate.check", "--wiki")).toContain(
     "wiki/ folder",
   );
   const notAWiki = wiki(
-    "duplicates",
+    "duplicate",
     "check",
     "--wiki",
     wikiFixture({ "notes/readme.md": "# Not a wiki\n" }),
@@ -125,11 +125,11 @@ test("help says what a wiki root looks like, and a wrong path is refused with th
   ]);
 });
 
-test("help says how find record matches a name and what freshness report runs", () => {
-  expect(optionOf("wiki-personal.find.record", "--query")).toContain(
+test("help says how record find matches a name and what freshness report runs", () => {
+  expect(optionOf("wiki-personal.record.find", "--query")).toContain(
     "part of a name",
   );
-  expect(optionOf("wiki-personal.families.drift", "--gate-policy")).toContain(
+  expect(optionOf("wiki-personal.family.drift", "--gate-policy")).toContain(
     "Without it",
   );
   const freshness =

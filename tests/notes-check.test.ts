@@ -49,7 +49,7 @@ test("passes on clean notes with long prose, valid relative links, and records d
   const before = fingerprint(folder);
   const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
   expect(exitCode).toBe(0);
-  expect(envelope.result.commandIdentity).toBe("wiki-personal.notes.check");
+  expect(envelope.result.commandIdentity).toBe("wiki-personal.note.check");
   expect(envelope.result.causeCode).toBe("SUCCESS_UNCHANGED");
   expect(envelope.result.data).toMatchObject({
     rumdlVersion: "0.3.5",
@@ -120,7 +120,7 @@ See [missing](./does-not-exist.md).
   expect(envelope.result.data).toBeNull();
   expect(envelope.message).toContain("[note] wiki/people/broken-link.md:7");
   expect(envelope.message).toContain("MD057");
-  expect(envelope.message).toContain("find record");
+  expect(envelope.message).toContain("record find");
   expect(envelope.message).toContain("Repair:");
   expect(fingerprint(folder)).toBe(before);
 
@@ -345,7 +345,7 @@ title: "Copied Draft"
   expect(filedRun.envelope.message).toContain("MD004");
 });
 
-test("the real wiki-personal repository passes notes check with zero findings", () => {
+test("the real wiki-personal repository passes note check with zero findings", () => {
   const { exitCode, envelope } = runNotesCheck(["--wiki", root]);
   expect(exitCode).toBe(0);
   expect(envelope.result.causeCode).toBe("SUCCESS_UNCHANGED");
