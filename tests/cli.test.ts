@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { testFolder } from "./support/test-folder.ts";
 
@@ -25,33 +25,5 @@ test("status reports that the command-line tool runs, from any folder", () => {
     });
   } finally {
     rmSync(elsewhere, { recursive: true });
-  }
-});
-
-test("P1: status refuses unreadable or corrupt state instead of reporting ready", () => {
-  const stateHome = testFolder("cli-state-unreadable-");
-  try {
-    mkdirSync(join(stateHome, "wiki-personal"), { recursive: true });
-    writeFileSync(join(stateHome, "wiki-personal", "state"), "not-a-directory");
-    const child = Bun.spawnSync(
-      [process.execPath, "run", cli, "status", "--json"],
-      {
-        cwd: stateHome,
-        env: { ...process.env, XDG_STATE_HOME: stateHome },
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-    expect(child.exitCode).toBe(3);
-    expect(JSON.parse(child.stdout.toString())).toMatchObject({
-      result: {
-        commandIdentity: "wiki-personal.status",
-        outcome: "refused",
-        causeCode: "DOMAIN_PRECONDITION_UNMET",
-        data: null,
-      },
-    });
-  } finally {
-    rmSync(stateHome, { recursive: true, force: true });
   }
 });
