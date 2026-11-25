@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   applyArgs,
@@ -16,6 +16,8 @@ import {
   unfinishedReports,
 } from "./support/note-name-crash.ts";
 import type { CrashCase } from "./support/note-name-crash.ts";
+import { git } from "./support/git-fixture.ts";
+import { root } from "./support/wiki.ts";
 import { rewriteHeavyScenario } from "./support/note-name-crash-scenarios.ts";
 
 const stageMark = ".note-name-stage-";
@@ -157,5 +159,44 @@ test("note-name apply that fails inside its work puts the kept originals back, s
     wikiChanges: [],
     rerun: "SUCCESS_COMPLETED",
     differsFromControl: [],
+  });
+}, 60_000);
+
+test("kept copies left by an interrupted note-name apply never show in git status of a wiki that uses this repository's .gitignore", async () => {
+  const run = crashCase(rewriteHeavyScenario);
+  copyFileSync(join(root, ".gitignore"), join(run.fixture, ".gitignore"));
+  git(run.fixture, "init", "--quiet", "--initial-branch=main");
+  git(
+    run.fixture,
+    "add",
+    "--",
+    ".gitignore",
+    ...Object.keys(rewriteHeavyScenario.files),
+  );
+  git(run.fixture, "commit", "--quiet", "-m", "Fixture wiki");
+  const killed = await crashCli(run, applyArgs(run), {
+    log: join(run.folder, "kill.log"),
+    killOnPath: stageMark,
+  });
+  const kept = [...treeSnapshot(run.fixture).keys()].filter((path) =>
+    path.startsWith(".note-name-originals/"),
+  );
+  const listed = git(
+    run.fixture,
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+  )
+    .split("\n")
+    .filter((line) => line.includes(".note-name-originals"));
+
+  expect({
+    killed: killed.killed,
+    keptCopies: kept.length,
+    listedInGitStatus: listed,
+  }).toEqual({
+    killed: true,
+    keptCopies: 8,
+    listedInGitStatus: [],
   });
 }, 60_000);
