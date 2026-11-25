@@ -45,7 +45,8 @@ Steps:
    [skills](skills.md#install-and-update-a-plugin).
 
 The one allowed change is a typed-only marker, below. Record it in
-`PROVENANCE.md` as a patch that touches front matter only.
+`PROVENANCE.md` as a patch that changes only the `SKILL.md` front matter and
+adds `agents/openai.yaml`.
 
 ## Update a vendored skill
 
