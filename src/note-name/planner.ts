@@ -20,31 +20,32 @@ import { nonBlank } from "../shared/values.ts";
 import { unrewritableInBody } from "./link-target.ts";
 import { rewriteMarkdownBodyLinks } from "./markdown-links.ts";
 
-type NoteMove = {
+export type NoteMove = {
   readonly from: string;
   readonly to: string;
 };
 
-type NoteRewrite = {
+export type NoteRewrite = {
   readonly path: string;
   readonly kind: "link" | "startup-route" | "replaced-by";
   readonly from: string;
   readonly to: string;
 };
 
-type UnrewritableLink = {
+export type UnrewritableLink = {
   readonly path: string;
   readonly target: string;
 };
 
-type NoteNamePlanOk = {
+export type NoteNamePlanOk = {
   readonly kind: "ok";
   readonly moves: readonly NoteMove[];
   readonly rewrites: readonly NoteRewrite[];
   readonly unrewritable: readonly UnrewritableLink[];
+  readonly fileUpdates: ReadonlyMap<string, string>;
 };
 
-type NoteNamePlanResult =
+export type NoteNamePlanResult =
   | NoteNamePlanOk
   | {
       readonly kind: "refused";
@@ -254,21 +255,31 @@ function rewriteStartupFile(
   wikiRoot: string,
   movedMap: ReadonlyMap<string, string>,
   rewrites: NoteRewrite[],
+  fileUpdates: Map<string, string>,
 ): void {
   const original = readTextIfExists(wikiRoot, "startup.md");
   if (original === null) return;
   const matches = findStartupRoutes(original);
+  let updated = "";
+  let cursor = 0;
+  let changed = false;
   for (const match of matches) {
     const nextPath = movedMap.get(match.relativePath);
     if (nextPath === undefined) continue;
     const anchor = match.anchor === null ? "" : `#${match.anchor}`;
     const replacement = `${startupRoutePrefix}${nextPath}${anchor}`;
+    updated += original.slice(cursor, match.start) + replacement;
+    cursor = match.end;
+    changed = true;
     rewrites.push({
       path: "startup.md",
       kind: "startup-route",
       from: match.fullMatch,
       to: replacement,
     });
+  }
+  if (changed) {
+    fileUpdates.set("startup.md", `${updated}${original.slice(cursor)}`);
   }
 }
 
@@ -278,6 +289,7 @@ function planSingleFile(
   collected: CollectedTargets,
   rewrites: NoteRewrite[],
   unrewritable: UnrewritableLink[],
+  fileUpdates: Map<string, string>,
 ): void {
   const note = parseNote(path, rawText);
   const { header, body } = splitHeaderAndBody(rawText);
@@ -285,15 +297,17 @@ function planSingleFile(
   const nextPath = collected.movedMap.get(path) ?? path;
   const toDir = posix.dirname(nextPath);
 
+  let nextHeader = header;
   if (note.replacedBy !== null) {
     const nextBase = collected.movedResearchBases.get(note.replacedBy);
     if (nextBase !== undefined) {
       const updatedHeader = rewriteReplacedByHeader(
-        header,
+        nextHeader,
         note.replacedBy,
         nextBase,
       );
       if (updatedHeader !== null) {
+        nextHeader = updatedHeader;
         rewrites.push({
           path,
           kind: "replaced-by",
@@ -324,12 +338,16 @@ function planSingleFile(
   )) {
     unrewritable.push({ path, target });
   }
+
+  const nextText = `${nextHeader}${bodyResult.text}`;
+  if (nextText !== rawText) fileUpdates.set(nextPath, nextText);
 }
 
 function finishNoteNamePlan(
   moves: readonly NoteMove[],
   rewrites: readonly NoteRewrite[],
   unrewritable: readonly UnrewritableLink[],
+  fileUpdates: ReadonlyMap<string, string>,
 ): NoteNamePlanResult {
   if (unrewritable.length > 0) {
     const replacedByItems = unrewritable.filter((item) =>
@@ -364,6 +382,7 @@ function finishNoteNamePlan(
     moves,
     rewrites,
     unrewritable,
+    fileUpdates,
   };
 }
 
@@ -389,15 +408,33 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
   }
   const rewrites: NoteRewrite[] = [];
   const unrewritable: UnrewritableLink[] = [];
+  const fileUpdates = new Map<string, string>();
   if (collected.moves.length === 0) {
-    return finishNoteNamePlan(collected.moves, rewrites, unrewritable);
+    return finishNoteNamePlan(
+      collected.moves,
+      rewrites,
+      unrewritable,
+      fileUpdates,
+    );
   }
   for (const [path, rawText] of readWikiMarkdownTexts(
     wikiRoot,
     familyTable.unfiledFolder,
   )) {
-    planSingleFile(path, rawText, collected, rewrites, unrewritable);
+    planSingleFile(
+      path,
+      rawText,
+      collected,
+      rewrites,
+      unrewritable,
+      fileUpdates,
+    );
   }
-  rewriteStartupFile(wikiRoot, collected.movedMap, rewrites);
-  return finishNoteNamePlan(collected.moves, rewrites, unrewritable);
+  rewriteStartupFile(wikiRoot, collected.movedMap, rewrites, fileUpdates);
+  return finishNoteNamePlan(
+    collected.moves,
+    rewrites,
+    unrewritable,
+    fileUpdates,
+  );
 }

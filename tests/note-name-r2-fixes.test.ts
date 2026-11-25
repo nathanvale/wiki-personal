@@ -1,21 +1,22 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseJson, readRecord, readString } from "./support/json.ts";
+import { runNotesCheck } from "./support/notes-check.ts";
 import {
-  parseJson,
-  readObjectArray,
-  readRecord,
-  readString,
-} from "./support/json.ts";
-import {
+  envelopeData,
   fingerprint,
   readResultFields,
   root,
+  wiki,
   wikiFixture,
 } from "./support/wiki.ts";
 
 function runNoteName(...args: string[]) {
+  const stateHome = wikiFixture({});
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
     cwd: root,
-    env: process.env,
+    env: { ...process.env, XDG_STATE_HOME: stateHome },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -31,34 +32,6 @@ function runNoteName(...args: string[]) {
     exitCode: run.exitCode,
     message: readString(parsed["message"], "envelope.message"),
     ...fields,
-  };
-}
-
-function readPlanDetails(data: Record<string, unknown> | null) {
-  expect(data).not.toBeNull();
-  return {
-    moves: readObjectArray(data?.["moves"], "data.moves", (item, path) => ({
-      from: readString(item["from"], `${path}.from`),
-      to: readString(item["to"], `${path}.to`),
-    })),
-    rewrites: readObjectArray(
-      data?.["rewrites"],
-      "data.rewrites",
-      (item, path) => ({
-        path: readString(item["path"], `${path}.path`),
-        kind: readString(item["kind"], `${path}.kind`),
-        from: readString(item["from"], `${path}.from`),
-        to: readString(item["to"], `${path}.to`),
-      }),
-    ),
-    unrewritable: readObjectArray(
-      data?.["unrewritable"],
-      "data.unrewritable",
-      (item, path) => ({
-        path: readString(item["path"], `${path}.path`),
-        target: readString(item["target"], `${path}.target`),
-      }),
-    ),
   };
 }
 
@@ -82,13 +55,15 @@ test("R2 P1: fresh identical-bytes collision refuses with DOMAIN_NOTE_NAME_COLLI
   });
   const before = fingerprint(fixture);
 
-  const res = runNoteName("note-name", "plan", "--wiki", fixture);
-  expect(res.exitCode).toBe(3);
-  expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
-  expect(fingerprint(fixture)).toBe(before);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = runNoteName("note-name", verb, "--wiki", fixture);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
+    expect(fingerprint(fixture)).toBe(before);
+  }
 });
 
-test("R2 P1: note-name plan leaves non-link Markdown syntax untouched across blockquoted code, reference continuation titles, escaped links, and HTML attributes", () => {
+test("R2 P1: note-name apply leaves non-link Markdown syntax untouched across blockquoted code, reference continuation titles, escaped links, and HTML attributes", () => {
   const fixture = wikiFixture({
     "wiki/reference/old.md": [
       "---",
@@ -130,32 +105,24 @@ test("R2 P1: note-name plan leaves non-link Markdown syntax untouched across blo
       "",
     ].join("\n"),
   });
-  const before = fingerprint(fixture);
 
-  const planned = runNoteName("note-name", "plan", "--wiki", fixture);
-  expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(fixture)).toBe(before);
+  const applied = runNoteName("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(0);
+  expect(applied.causeCode).toBe("SUCCESS_COMPLETED");
 
-  const { moves, rewrites, unrewritable } = readPlanDetails(planned.data);
-  expect(moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(unrewritable).toEqual([]);
-  expect(rewrites).toEqual([
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-  ]);
+  const movedAfter = readFileSync(
+    join(fixture, "wiki/research/moved-note.md"),
+    "utf8",
+  );
+  expect(movedAfter).toContain("[real](../reference/peer-note.md)");
+  expect(movedAfter).toContain("[ref-link]: ../reference/peer-note.md");
+  expect(movedAfter).toContain(">     [bq-indented](./peer-note.md)");
+  expect(movedAfter).toContain("> [bq-fence-inner](./peer-note.md)");
+  expect(movedAfter).toContain("\\[escaped](./peer-note.md)");
+  expect(movedAfter).toContain(
+    '<div title="[html-attr](./peer-note.md)">text</div>',
+  );
+  expect(movedAfter).toContain('  "title [ref-title](./peer-note.md)"');
 });
 
 test("R2 P1: link identity uses resolved percent-decoded paths for .%2F, %23, and %3F destinations", () => {
@@ -186,24 +153,17 @@ test("R2 P1: link identity uses resolved percent-decoded paths for .%2F, %23, an
       "",
     ].join("\n"),
   });
-  const beforeEncoded = fingerprint(encodedSlash);
   const planned = runNoteName("note-name", "plan", "--wiki", encodedSlash);
   expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(encodedSlash)).toBe(beforeEncoded);
-  const encodedDetails = readPlanDetails(planned.data);
-  expect(encodedDetails.moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(encodedDetails.unrewritable).toEqual([]);
-  expect(encodedDetails.rewrites).toEqual([
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: ".%2Fpeer-note.md",
-      to: "../reference/peer-note.md",
-    },
-  ]);
+  const applied = runNoteName("note-name", "apply", "--wiki", encodedSlash);
+  expect(applied.exitCode).toBe(0);
+  expect(applied.causeCode).toBe("SUCCESS_COMPLETED");
+  const movedAfter = readFileSync(
+    join(encodedSlash, "wiki/research/moved-note.md"),
+    "utf8",
+  );
+  expect(movedAfter).toContain("[peer](../reference/peer-note.md)");
+  expect(runNotesCheck(["--wiki", encodedSlash]).exitCode).toBe(0);
 
   const hashAndQueryHtml = wikiFixture({
     "wiki/reference/a#b.md": [
@@ -243,10 +203,12 @@ test("R2 P1: link identity uses resolved percent-decoded paths for .%2F, %23, an
     ].join("\n"),
   });
   const beforeHtml = fingerprint(hashAndQueryHtml);
-  const htmlRes = runNoteName("note-name", "plan", "--wiki", hashAndQueryHtml);
-  expect(htmlRes.exitCode).toBe(3);
-  expect(htmlRes.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
-  expect(fingerprint(hashAndQueryHtml)).toBe(beforeHtml);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = runNoteName("note-name", verb, "--wiki", hashAndQueryHtml);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
+    expect(fingerprint(hashAndQueryHtml)).toBe(beforeHtml);
+  }
 });
 
 test("R2 P1: replaced_by handles valid YAML forms or refuses unrewritable block scalars and quoted keys with a one-line repair", () => {
@@ -277,29 +239,18 @@ test("R2 P1: replaced_by handles valid YAML forms or refuses unrewritable block 
       "",
     ].join("\n"),
   });
-  const beforeSpace = fingerprint(spaceBeforeColon);
-  const spacePlanned = runNoteName(
+  const spaceApplied = runNoteName(
     "note-name",
-    "plan",
+    "apply",
     "--wiki",
     spaceBeforeColon,
   );
-  expect(spacePlanned.exitCode).toBe(0);
-  expect(spacePlanned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(spaceBeforeColon)).toBe(beforeSpace);
-  const spaceDetails = readPlanDetails(spacePlanned.data);
-  expect(spaceDetails.moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(spaceDetails.unrewritable).toEqual([]);
-  expect(spaceDetails.rewrites).toEqual([
-    {
-      path: "wiki/research/earlier-note.md",
-      kind: "replaced-by",
-      from: "old.md",
-      to: "moved-note.md",
-    },
-  ]);
+  expect(spaceApplied.exitCode).toBe(0);
+  expect(
+    envelopeData(
+      wiki("families", "check", "--wiki", spaceBeforeColon).envelope,
+    )["findings"],
+  ).toEqual([]);
 
   const unrewritableHeaders = [
     ["replaced_by: >-", "  old.md"].join("\n"),
@@ -325,10 +276,12 @@ test("R2 P1: replaced_by handles valid YAML forms or refuses unrewritable block 
       ].join("\n"),
     });
     const before = fingerprint(fixture);
-    const res = runNoteName("note-name", "plan", "--wiki", fixture);
-    expect(res.exitCode).toBe(3);
-    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
-    expect(res.message).toContain('replaced_by: "moved-note.md"');
-    expect(fingerprint(fixture)).toBe(before);
+    for (const verb of ["plan", "apply"] as const) {
+      const res = runNoteName("note-name", verb, "--wiki", fixture);
+      expect(res.exitCode).toBe(3);
+      expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
+      expect(res.message).toContain('replaced_by: "moved-note.md"');
+      expect(fingerprint(fixture)).toBe(before);
+    }
   }
 });

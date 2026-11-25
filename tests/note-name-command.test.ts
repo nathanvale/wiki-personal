@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import {
   readNullableString,
@@ -9,7 +9,13 @@ import {
   readString,
 } from "./support/json.ts";
 import { runNotesCheck } from "./support/notes-check.ts";
-import { fingerprint, root, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  fingerprint,
+  root,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 function rawWiki(...args: string[]): {
   readonly exitCode: number;
@@ -19,9 +25,13 @@ function rawWiki(...args: string[]): {
   readonly message: string;
   readonly data: Record<string, unknown> | null;
 } {
+  const stateHome = wikiFixture({});
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
     cwd: root,
-    env: process.env,
+    env: {
+      ...process.env,
+      XDG_STATE_HOME: stateHome,
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -145,7 +155,7 @@ function ac05FixtureFiles(): Record<string, string> {
   };
 }
 
-test("AC-05: note-name plan lists the move and every link, route and replaced_by rewrite without changing files", () => {
+test("AC-05: note-name plan and apply move the note, rewrite all link forms, routes and replaced_by, and are idempotent", () => {
   const control = wikiFixture(ac05FixtureFiles());
   renameSync(
     join(control, "wiki/reference/old.md"),
@@ -162,7 +172,6 @@ test("AC-05: note-name plan lists the move and every link, route and replaced_by
 
   const planned = rawWiki("note-name", "plan", "--wiki", fixture);
   expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
   expect(fingerprint(fixture)).toBe(before);
   expect(planned.data).not.toBeNull();
   const moves = readObjectArray(
@@ -186,107 +195,80 @@ test("AC-05: note-name plan lists the move and every link, route and replaced_by
       to: readString(item["to"], `${path}.to`),
     }),
   );
-  const unrewritable = readObjectArray(
-    planned.data?.["unrewritable"],
-    "data.unrewritable",
-    (item, path) => ({
-      path: readString(item["path"], `${path}.path`),
-      target: readString(item["target"], `${path}.target`),
-    }),
+  expect(rewrites.filter((r) => r.kind === "startup-route")).toHaveLength(1);
+  expect(rewrites.filter((r) => r.kind === "replaced-by")).toHaveLength(1);
+  expect(
+    rewrites.filter(
+      (r) => r.kind === "link" && r.path === "wiki/systems/runbook.md",
+    ),
+  ).toHaveLength(6);
+  expect(
+    rewrites.filter(
+      (r) => r.kind === "link" && r.path === "wiki/reference/old.md",
+    ),
+  ).toHaveLength(6);
+
+  const applied = rawWiki("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(0);
+  expect(applied.causeCode).toBe("SUCCESS_COMPLETED");
+  expect(existsSync(join(fixture, "wiki/reference/old.md"))).toBe(false);
+  expect(existsSync(join(fixture, "wiki/research/moved-note.md"))).toBe(true);
+
+  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  expect(notesAfter.exitCode).toBe(0);
+  expect(
+    envelopeData(wiki("families", "check", "--wiki", fixture).envelope)[
+      "findings"
+    ],
+  ).toEqual([]);
+
+  const startupAfter = readFileSync(join(fixture, "startup.md"), "utf8");
+  expect(startupAfter).toContain(
+    "$HOME/code/wiki-personal/wiki/research/moved-note.md#details",
   );
-  expect(unrewritable).toEqual([]);
-  expect(readNumber(planned.data?.["changeCount"], "data.changeCount")).toBe(
-    15,
+
+  const runbookAfter = readFileSync(
+    join(fixture, "wiki/systems/runbook.md"),
+    "utf8",
   );
-  expect(rewrites).toEqual([
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md#peer-section",
-      to: "../reference/peer-note.md#peer-section",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./chart.png",
-      to: "../reference/chart.png",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/research/earlier-note.md",
-      kind: "replaced-by",
-      from: "old.md",
-      to: "moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md#details",
-      to: "../research/moved-note.md#details",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md#details",
-      to: "../research/moved-note.md#details",
-    },
-    {
-      path: "startup.md",
-      kind: "startup-route",
-      from: "$HOME/code/wiki-personal/wiki/reference/old.md#details",
-      to: "$HOME/code/wiki-personal/wiki/research/moved-note.md#details",
-    },
-  ]);
+  expect(runbookAfter).toContain("[old](../research/moved-note.md)");
+  expect(runbookAfter).toContain("[old](<../research/moved-note.md>)");
+  expect(runbookAfter).toContain(
+    '[old](../research/moved-note.md "Old title")',
+  );
+  expect(runbookAfter).toContain("[old](../research/moved-note.md#details)");
+  expect(runbookAfter).toContain("![old-img](../research/moved-note.md)");
+  expect(runbookAfter).toContain(
+    "[old-ref]: ../research/moved-note.md#details",
+  );
+  expect(runbookAfter).toContain("`[keep](../reference/old.md)`");
+
+  const movedAfter = readFileSync(
+    join(fixture, "wiki/research/moved-note.md"),
+    "utf8",
+  );
+  expect(movedAfter).toContain("[peer](../reference/peer-note.md)");
+  expect(movedAfter).toContain("[peer](<../reference/peer-note.md>)");
+  expect(movedAfter).toContain(
+    '[peer](../reference/peer-note.md "Peer title")',
+  );
+  expect(movedAfter).toContain(
+    "[peer](../reference/peer-note.md#peer-section)",
+  );
+  expect(movedAfter).toContain("![chart](../reference/chart.png)");
+  expect(movedAfter).toContain(
+    '[peer-ref]: ../reference/peer-note.md "Peer ref title"',
+  );
+  expect(movedAfter).toContain("`[ignore](./peer-note.md)`");
+  expect(movedAfter).toContain("<!-- [ignore](./peer-note.md) -->");
+  expect(movedAfter).toContain("[fence](./peer-note.md)");
+
+  const secondApply = rawWiki("note-name", "apply", "--wiki", fixture);
+  expect(secondApply.exitCode).toBe(0);
+  expect(readNumber(secondApply.data?.["changeCount"], "changeCount")).toBe(0);
 });
 
-test("AC-06: note-name plan refuses collisions, empty titles, unrewritable links and cross-family shared names without changing files", () => {
+test("AC-06: note-name plan and apply refuse collisions, empty titles, unrewritable links and cross-family shared names without changing files", () => {
   const collision = wikiFixture({
     "wiki/systems/first.md": [
       "---",
@@ -310,11 +292,13 @@ test("AC-06: note-name plan refuses collisions, empty titles, unrewritable links
     ].join("\n"),
   });
   const collisionBefore = fingerprint(collision);
-  const collisionRes = rawWiki("note-name", "plan", "--wiki", collision);
-  expect(collisionRes.exitCode).toBe(3);
-  expect(collisionRes.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
-  expect(collisionRes.repairAction).not.toBeNull();
-  expect(fingerprint(collision)).toBe(collisionBefore);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = rawWiki("note-name", verb, "--wiki", collision);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
+    expect(res.repairAction).not.toBeNull();
+    expect(fingerprint(collision)).toBe(collisionBefore);
+  }
 
   const crossFamilyShared = wikiFixture({
     "wiki/systems/shared-name.md": [
@@ -340,11 +324,13 @@ test("AC-06: note-name plan refuses collisions, empty titles, unrewritable links
     ].join("\n"),
   });
   const crossBefore = fingerprint(crossFamilyShared);
-  const crossRes = rawWiki("note-name", "plan", "--wiki", crossFamilyShared);
-  expect(crossRes.exitCode).toBe(3);
-  expect(crossRes.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
-  expect(crossRes.repairAction).not.toBeNull();
-  expect(fingerprint(crossFamilyShared)).toBe(crossBefore);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = rawWiki("note-name", verb, "--wiki", crossFamilyShared);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
+    expect(res.repairAction).not.toBeNull();
+    expect(fingerprint(crossFamilyShared)).toBe(crossBefore);
+  }
 
   const emptyTitle = wikiFixture({
     "wiki/research/study.md": [
@@ -360,12 +346,14 @@ test("AC-06: note-name plan refuses collisions, empty titles, unrewritable links
     ].join("\n"),
   });
   const emptyBefore = fingerprint(emptyTitle);
-  const emptyRes = rawWiki("note-name", "plan", "--wiki", emptyTitle);
-  expect(emptyRes.exitCode).toBe(3);
-  expect(emptyRes.causeCode).toBe("DOMAIN_NOTE_NAME_TITLE_EMPTY");
-  expect(emptyRes.repairAction).not.toBeNull();
-  expect(fingerprint(emptyTitle)).toBe(emptyBefore);
-  expect(existsSync(join(emptyTitle, "wiki/research/study.md"))).toBe(true);
+  for (const verb of ["plan", "apply", "apply"] as const) {
+    const res = rawWiki("note-name", verb, "--wiki", emptyTitle);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_TITLE_EMPTY");
+    expect(res.repairAction).not.toBeNull();
+    expect(fingerprint(emptyTitle)).toBe(emptyBefore);
+    expect(existsSync(join(emptyTitle, "wiki/research/study.md"))).toBe(true);
+  }
 
   const unrewritable = wikiFixture({
     "wiki/reference/old.md": [
@@ -393,11 +381,13 @@ test("AC-06: note-name plan refuses collisions, empty titles, unrewritable links
     ].join("\n"),
   });
   const unrewritableBefore = fingerprint(unrewritable);
-  const unrewritableRes = rawWiki("note-name", "plan", "--wiki", unrewritable);
-  expect(unrewritableRes.exitCode).toBe(3);
-  expect(unrewritableRes.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
-  expect(unrewritableRes.repairAction).not.toBeNull();
-  expect(unrewritableRes.message).toContain("wiki/systems/linker.md");
-  expect(unrewritableRes.message).toContain("../reference/old.md");
-  expect(fingerprint(unrewritable)).toBe(unrewritableBefore);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = rawWiki("note-name", verb, "--wiki", unrewritable);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
+    expect(res.repairAction).not.toBeNull();
+    expect(res.message).toContain("wiki/systems/linker.md");
+    expect(res.message).toContain("../reference/old.md");
+    expect(fingerprint(unrewritable)).toBe(unrewritableBefore);
+  }
 });

@@ -2,22 +2,25 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  parseJson,
-  readObjectArray,
-  readRecord,
-  readString,
-} from "./support/json.ts";
+  applyMovesOnDisk,
+  verifyMovesOnDisk,
+} from "../src/shared/markdown-files.ts";
+import { parseJson, readRecord } from "./support/json.ts";
+import { runNotesCheck } from "./support/notes-check.ts";
 import {
+  envelopeData,
   fingerprint,
   readResultFields,
   root,
+  wiki,
   wikiFixture,
 } from "./support/wiki.ts";
 
 function runNoteName(...args: string[]) {
+  const stateHome = wikiFixture({});
   const run = Bun.spawnSync(["bun", "src/cli.ts", ...args, "--json"], {
     cwd: root,
-    env: process.env,
+    env: { ...process.env, XDG_STATE_HOME: stateHome },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -32,35 +35,7 @@ function runNoteName(...args: string[]) {
   return { exitCode: run.exitCode, ...fields };
 }
 
-function readPlanDetails(data: Record<string, unknown> | null) {
-  expect(data).not.toBeNull();
-  return {
-    moves: readObjectArray(data?.["moves"], "data.moves", (item, path) => ({
-      from: readString(item["from"], `${path}.from`),
-      to: readString(item["to"], `${path}.to`),
-    })),
-    rewrites: readObjectArray(
-      data?.["rewrites"],
-      "data.rewrites",
-      (item, path) => ({
-        path: readString(item["path"], `${path}.path`),
-        kind: readString(item["kind"], `${path}.kind`),
-        from: readString(item["from"], `${path}.from`),
-        to: readString(item["to"], `${path}.to`),
-      }),
-    ),
-    unrewritable: readObjectArray(
-      data?.["unrewritable"],
-      "data.unrewritable",
-      (item, path) => ({
-        path: readString(item["path"], `${path}.path`),
-        target: readString(item["target"], `${path}.target`),
-      }),
-    ),
-  };
-}
-
-test("P0: note-name plan refuses a blocking non-folder parent without changing files", () => {
+test("P0: note-name plan refuses a blocking non-folder parent and applyMovesOnDisk preserves sources on destination failure", () => {
   const originalContent = [
     "---",
     "family: research",
@@ -84,13 +59,50 @@ test("P0: note-name plan refuses a blocking non-folder parent without changing f
   expect(planned.exitCode).toBe(3);
   expect(planned.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
   expect(fingerprint(fixture)).toBe(before);
+
+  const applied = runNoteName("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(3);
+  expect(applied.causeCode).toBe("DOMAIN_NOTE_NAME_COLLISION");
+  expect(existsSync(join(fixture, "wiki/reference/old.md"))).toBe(true);
+  expect(readFileSync(join(fixture, "wiki/reference/old.md"), "utf8")).toBe(
+    originalContent,
+  );
+
+  expect(() =>
+    applyMovesOnDisk(fixture, [
+      { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
+    ]),
+  ).toThrow(/EEXIST|ENOTDIR/);
   expect(existsSync(join(fixture, "wiki/reference/old.md"))).toBe(true);
   expect(readFileSync(join(fixture, "wiki/reference/old.md"), "utf8")).toBe(
     originalContent,
   );
 });
 
-test("P1: note-name plan preserves percent-encoding, indented code blocks, CRLF line endings, and plans multiline and blockquoted reference definitions", () => {
+test("P1: move confirmation compares destination bytes against source snapshots", () => {
+  const fixture = wikiFixture({
+    "wiki/research/moved-note.md": "corrupted destination bytes\n",
+  });
+  const mismatched = [
+    {
+      from: "wiki/reference/old.md",
+      to: "wiki/research/moved-note.md",
+      bytes: Buffer.from("original source bytes\n"),
+    },
+  ];
+  expect(verifyMovesOnDisk(fixture, mismatched)).toBe(false);
+
+  const matching = [
+    {
+      from: "wiki/reference/old.md",
+      to: "wiki/research/moved-note.md",
+      bytes: Buffer.from("corrupted destination bytes\n"),
+    },
+  ];
+  expect(verifyMovesOnDisk(fixture, matching)).toBe(true);
+});
+
+test("P1: note-name apply preserves percent-encoding, indented code blocks, CRLF line endings, and rewrites multiline and blockquoted reference definitions", () => {
   const crlfNote = [
     "---",
     "family: research",
@@ -162,53 +174,41 @@ test("P1: note-name plan preserves percent-encoding, indented code blocks, CRLF 
       "",
     ].join("\n"),
   });
-  const before = fingerprint(fixture);
 
-  const planned = runNoteName("note-name", "plan", "--wiki", fixture);
-  expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(fixture)).toBe(before);
+  const applied = runNoteName("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(0);
+  expect(applied.causeCode).toBe("SUCCESS_COMPLETED");
 
-  const { moves, rewrites, unrewritable } = readPlanDetails(planned.data);
-  expect(moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(unrewritable).toEqual([]);
-  expect(rewrites).toEqual([
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./my%20image.png",
-      to: "../reference/my%20image.png",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/reference/old.md",
-      kind: "link",
-      from: "./peer-note.md",
-      to: "../reference/peer-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-    {
-      path: "wiki/systems/runbook.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-  ]);
+  const movedAfter = readFileSync(
+    join(fixture, "wiki/research/moved-note.md"),
+    "utf8",
+  );
+  expect(movedAfter).toContain("[Asset](../reference/my%20image.png)");
+  expect(movedAfter).toContain("    [literal](./peer-note.md)");
+  expect(movedAfter).toContain("> [bq-ref]: ../reference/peer-note.md");
+  expect(movedAfter).toContain(
+    '[multi-ref]:\r\n  ../reference/peer-note.md\r\n  "Multi title"',
+  );
+  expect(movedAfter.replaceAll("\r\n", "")).not.toContain("\n");
+
+  const runbookAfter = readFileSync(
+    join(fixture, "wiki/systems/runbook.md"),
+    "utf8",
+  );
+  expect(runbookAfter).toContain("    [example](../reference/old.md)");
+  expect(runbookAfter).toContain("> [old-bq]: ../research/moved-note.md");
+  expect(runbookAfter).toContain("[old-multi]:\n  ../research/moved-note.md");
+
+  expect(Bun.markdown.html(movedAfter)).toContain(
+    '<a href="../reference/my%20image.png">Asset</a>',
+  );
+  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  expect(notesAfter.envelope.result.causeCode).not.toBe(
+    "DOMAIN_NOTES_BROKEN_LINKS",
+  );
 });
 
-test("P1: note-name plan refuses an untouched raw HTML link even when another Markdown rewrite produces the same destination text", () => {
+test("P1: note-name plan and apply refuse an untouched raw HTML link even when another Markdown rewrite produces the same destination text", () => {
   const nested = wikiFixture({
     "wiki/asset.png": "root-asset",
     "wiki/reference/asset.png": "ref-asset",
@@ -227,10 +227,12 @@ test("P1: note-name plan refuses an untouched raw HTML link even when another Ma
     ].join("\n"),
   });
   const nestedBefore = fingerprint(nested);
-  const nestedRes = runNoteName("note-name", "plan", "--wiki", nested);
-  expect(nestedRes.exitCode).toBe(3);
-  expect(nestedRes.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
-  expect(fingerprint(nested)).toBe(nestedBefore);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = runNoteName("note-name", verb, "--wiki", nested);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
+    expect(fingerprint(nested)).toBe(nestedBefore);
+  }
 
   const chain = wikiFixture({
     "wiki/research/old.md": [
@@ -269,13 +271,15 @@ test("P1: note-name plan refuses an untouched raw HTML link even when another Ma
     ].join("\n"),
   });
   const chainBefore = fingerprint(chain);
-  const chainRes = runNoteName("note-name", "plan", "--wiki", chain);
-  expect(chainRes.exitCode).toBe(3);
-  expect(chainRes.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
-  expect(fingerprint(chain)).toBe(chainBefore);
+  for (const verb of ["plan", "apply"] as const) {
+    const res = runNoteName("note-name", verb, "--wiki", chain);
+    expect(res.exitCode).toBe(3);
+    expect(res.causeCode).toBe("DOMAIN_NOTE_NAME_LINK_UNREWRITABLE");
+    expect(fingerprint(chain)).toBe(chainBefore);
+  }
 });
 
-test("P1: note-name plan rewrites replaced_by with an inline YAML comment", () => {
+test("P1: note-name apply rewrites replaced_by with an inline YAML comment", () => {
   const fixture = wikiFixture({
     "wiki/reference/old.md": [
       "---",
@@ -303,29 +307,22 @@ test("P1: note-name plan rewrites replaced_by with an inline YAML comment", () =
       "",
     ].join("\n"),
   });
-  const before = fingerprint(fixture);
 
-  const planned = runNoteName("note-name", "plan", "--wiki", fixture);
-  expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(fixture)).toBe(before);
-
-  const { moves, rewrites, unrewritable } = readPlanDetails(planned.data);
-  expect(moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(unrewritable).toEqual([]);
-  expect(rewrites).toEqual([
-    {
-      path: "wiki/research/earlier-note.md",
-      kind: "replaced-by",
-      from: "old.md",
-      to: "moved-note.md",
-    },
-  ]);
+  const applied = runNoteName("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(0);
+  const earlierAfter = readFileSync(
+    join(fixture, "wiki/research/earlier-note.md"),
+    "utf8",
+  );
+  expect(earlierAfter).toContain('replaced_by: "moved-note.md" # successor');
+  expect(
+    envelopeData(wiki("families", "check", "--wiki", fixture).envelope)[
+      "findings"
+    ],
+  ).toEqual([]);
 });
 
-test("P1: note-name plan rewrites links in wiki/meta and templates", () => {
+test("P1: note-name apply rewrites links in wiki/meta and templates so notes check passes", () => {
   const fixture = wikiFixture({
     "wiki/reference/old.md": [
       "---",
@@ -347,24 +344,11 @@ test("P1: note-name plan rewrites links in wiki/meta and templates", () => {
       "",
     ].join("\n"),
   });
-  const before = fingerprint(fixture);
 
-  const planned = runNoteName("note-name", "plan", "--wiki", fixture);
-  expect(planned.exitCode).toBe(0);
-  expect(planned.causeCode).toBe("SUCCESS_UNCHANGED");
-  expect(fingerprint(fixture)).toBe(before);
-
-  const { moves, rewrites, unrewritable } = readPlanDetails(planned.data);
-  expect(moves).toEqual([
-    { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
-  ]);
-  expect(unrewritable).toEqual([]);
-  expect(rewrites).toEqual([
-    {
-      path: "wiki/meta/routes.md",
-      kind: "link",
-      from: "../reference/old.md",
-      to: "../research/moved-note.md",
-    },
-  ]);
+  const applied = runNoteName("note-name", "apply", "--wiki", fixture);
+  expect(applied.exitCode).toBe(0);
+  const metaAfter = readFileSync(join(fixture, "wiki/meta/routes.md"), "utf8");
+  expect(metaAfter).toContain("[moved](../research/moved-note.md)");
+  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  expect(notesAfter.exitCode).toBe(0);
 });
