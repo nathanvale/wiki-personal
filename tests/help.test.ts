@@ -2,19 +2,19 @@ import { expect, test } from "bun:test";
 import {
   readObject,
   readObjectArray,
-  readRecordArray,
   readString,
   readStringArray,
 } from "./support/json.ts";
 import { envelopeData, wiki, wikiFixture, wikiText } from "./support/wiki.ts";
 
+type CommandSummary = {
+  readonly commandIdentity: string;
+  readonly route: readonly string[];
+  readonly summary: string;
+};
 type Option = { readonly name: string; readonly summary: string };
 type Described = {
-  readonly command: {
-    readonly commandIdentity: string;
-    readonly route: readonly string[];
-    readonly summary: string;
-  };
+  readonly command: CommandSummary;
   readonly input: { readonly options: readonly Option[] };
 };
 
@@ -25,19 +25,26 @@ const kernelOwned = [
   "wiki-personal.help",
 ];
 
+function readCommandSummary(
+  command: Record<string, unknown>,
+  commandPath: string,
+): CommandSummary {
+  return {
+    commandIdentity: readString(
+      command["commandIdentity"],
+      `${commandPath}.commandIdentity`,
+    ),
+    route: readStringArray(command["route"], `${commandPath}.route`),
+    summary: readString(command["summary"], `${commandPath}.summary`),
+  };
+}
+
 function readDescribed(value: unknown, path: string): Described {
   return readObject(value, path, (data, dataPath) => ({
     command: readObject(
       data["command"],
       `${dataPath}.command`,
-      (command, commandPath) => ({
-        commandIdentity: readString(
-          command["commandIdentity"],
-          `${commandPath}.commandIdentity`,
-        ),
-        route: readStringArray(command["route"], `${commandPath}.route`),
-        summary: readString(command["summary"], `${commandPath}.summary`),
-      }),
+      readCommandSummary,
     ),
     input: readObject(
       data["input"],
@@ -56,34 +63,45 @@ function readDescribed(value: unknown, path: string): Described {
   }));
 }
 
-function described(): Described[] {
-  const listed = readRecordArray(
-    envelopeData(wiki("--discover").envelope)["commands"],
-    "data.commands",
-    (command, path) =>
-      readString(command["commandIdentity"], `${path}.commandIdentity`),
+let cachedListed: readonly CommandSummary[] | undefined;
+const cachedDescribedByIdentity = new Map<string, Described>();
+
+function listed(): readonly CommandSummary[] {
+  if (cachedListed === undefined) {
+    cachedListed = readObjectArray(
+      envelopeData(wiki("--discover").envelope)["commands"],
+      "data.commands",
+      readCommandSummary,
+    ).filter((command) => !kernelOwned.includes(command.commandIdentity));
+  }
+  return cachedListed;
+}
+
+function describeCommand(identity: string): Described {
+  const existing = cachedDescribedByIdentity.get(identity);
+  if (existing !== undefined) return existing;
+  const result = readDescribed(
+    wiki("--discover-command", identity).envelope.result.data,
+    `discoverCommand(${identity})`,
   );
-  return listed
-    .filter((identity) => !kernelOwned.includes(identity))
-    .map((identity) =>
-      readDescribed(
-        wiki("--discover-command", identity).envelope.result.data,
-        `discoverCommand(${identity})`,
-      ),
-    );
+  cachedDescribedByIdentity.set(identity, result);
+  return result;
+}
+
+function described(): readonly Described[] {
+  return listed().map((command) => describeCommand(command.commandIdentity));
 }
 
 const optionOf = (identity: string, name: string) =>
-  described()
-    .find((item) => item.command.commandIdentity === identity)
-    ?.input.options.find((option) => option.name === name)?.summary ?? "";
+  describeCommand(identity).input.options.find((option) => option.name === name)
+    ?.summary ?? "";
 
 test("help lists every command with its route and summary", () => {
-  const commands = described();
+  const commands = listed();
   const help = wikiText("--help");
   expect(help.exitCode).toBe(0);
   expect(commands.length).toBe(27);
-  for (const { command } of commands)
+  for (const command of commands)
     expect(help.text).toContain(
       `${command.route.join(" ")} (${command.commandIdentity})  ${command.summary}`,
     );
@@ -138,10 +156,10 @@ test(
       "Without it",
     );
     const freshness =
-      described().find(
-        (item) =>
-          item.command.commandIdentity === "wiki-personal.freshness.report",
-      )?.command.summary ?? "";
+      listed().find(
+        (command) =>
+          command.commandIdentity === "wiki-personal.freshness.report",
+      )?.summary ?? "";
     expect(freshness).toContain("first failing day");
     expect(freshness).toContain("writes nothing");
   },
