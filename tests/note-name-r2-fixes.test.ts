@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseJson, readRecord, readString } from "./support/json.ts";
-import { runNotesCheck } from "./support/notes-check.ts";
+import { runNoteCheck } from "./support/note-check.ts";
 import {
   envelopeData,
   fingerprint,
@@ -163,7 +163,7 @@ test("R2 P1: link identity uses resolved percent-decoded paths for .%2F, %23, an
     "utf8",
   );
   expect(movedAfter).toContain("[peer](../reference/peer-note.md)");
-  expect(runNotesCheck(["--wiki", encodedSlash]).exitCode).toBe(0);
+  expect(runNoteCheck(["--wiki", encodedSlash]).exitCode).toBe(0);
 
   const hashAndQueryHtml = wikiFixture({
     "wiki/reference/a#b.md": [

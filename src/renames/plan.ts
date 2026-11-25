@@ -7,7 +7,6 @@ export const renamePlan = wikiReadCommand(
   {
     identity: "wiki-personal.rename.plan",
     route: ["rename", "plan"],
-    renamedFrom: [["renames", "plan"]],
     summary:
       "Report every change the accepted renames would make. It changes nothing.",
   },

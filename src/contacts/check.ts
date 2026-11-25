@@ -13,8 +13,8 @@ import {
 } from "../shared/wiki-command.ts";
 import { gogFor, resolveGog } from "./gog.ts";
 import type { GogRefusal } from "./gog.ts";
-import { contactsCheck, personNotes } from "./lookups.ts";
-import type { ContactsCheck } from "./lookups.ts";
+import { contactCheck, personNotes } from "./lookups.ts";
+import type { ContactCheck } from "./lookups.ts";
 
 const clientNamePattern = "[A-Za-z0-9][A-Za-z0-9._-]*";
 
@@ -55,7 +55,7 @@ function refusalMessage(refusal: GogRefusal, client: string): string {
   return `${lead[refusal.kind]} ${refusal.detail} ${repairs[refusal.kind]}`;
 }
 
-function summary(check: ContactsCheck): string {
+function summary(check: ContactCheck): string {
   const { counts } = check;
   return `Contact source check of ${String(check.notesChecked)} person notes with gog client ${check.client}. With a Google contact source: agree ${String(counts.agree)}, partly ${String(counts.partly)}, stale ${String(counts.stale)}, differs ${String(counts.differs)}. Without one: attach ${String(counts.attach)}, ask ${String(counts.ask)}, none ${String(counts.none)}. It wrote nothing.`;
 }
@@ -148,7 +148,6 @@ const contactCheckStations = [
 export const contactCheckCommand = command({
   identity: contactCheckIdentity,
   route: ["contact", "check"],
-  renamedFrom: [["contacts", "check"]],
   summary:
     "Check each person note's Contact source against Google contacts through gog, read-only: agree, partly, stale or differs for a note with a Google contact source, and attach, ask or none from a name search for a note without one. It writes nothing.",
   input: {
@@ -182,7 +181,7 @@ export const contactCheckCommand = command({
     const executable = resolveGog();
     const checked = !executable.ok
       ? executable
-      : await contactsCheck(
+      : await contactCheck(
           gogFor({
             programs: context.programs,
             executable: programPath(executable.value),

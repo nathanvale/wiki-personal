@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contactsCheck, fakeGog, gogCalls } from "./support/contacts.ts";
+import { contactCheck, fakeGog, gogCalls } from "./support/contacts.ts";
 import { wikiFixture } from "./support/wiki.ts";
 
 function unfiled(title: string): string {
@@ -25,7 +25,7 @@ const flagLikeClients = ["--readonly=false", "-x", "a b", ".hidden"];
 for (const client of flagLikeClients) {
   test(`refuses --client ${JSON.stringify(client)} as a usage fault with a repair, before any gog call`, () => {
     const gog = fakeGog(ada);
-    const { exitCode, envelope } = contactsCheck(
+    const { exitCode, envelope } = contactCheck(
       ["--wiki", adaWiki(), "--client", client],
       { WIKI_GOG_PATH: gog.path },
     );
@@ -39,7 +39,7 @@ for (const client of flagLikeClients) {
 
 test("accepts a --client name of letters, digits, dots, underscores and hyphens", () => {
   const gog = fakeGog(ada);
-  const { exitCode } = contactsCheck(
+  const { exitCode } = contactCheck(
     ["--wiki", adaWiki(), "--client", "work_2.alt-b"],
     { WIKI_GOG_PATH: gog.path },
   );
@@ -53,7 +53,7 @@ test("asks about a one-word title with every candidate, even when one contact ha
     { id: "people/c11", name: "Melanie" },
     { id: "people/c12", name: "Melanie Strang" },
   ]);
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(0);
@@ -167,7 +167,7 @@ for (const [command, shape, stdout, group] of answerShapes) {
   test(`${verdict} when ${command} answers with ${shape}`, () => {
     const gog = fakeGog(ada, { stdout });
     const wiki = command === "get" ? adaFiledWiki() : adaWiki();
-    const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+    const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
       WIKI_GOG_PATH: gog.path,
     });
     if (group === null) {
@@ -268,7 +268,7 @@ const plainTextFailures = [
 for (const [shape, failure, cause, repairWord] of plainTextFailures) {
   test(`refuses with ${cause} when gog reports ${shape}, quoting gog's words`, () => {
     const gog = fakeGog(ada, { failure });
-    const { envelope } = contactsCheck(["--wiki", adaWiki()], {
+    const { envelope } = contactCheck(["--wiki", adaWiki()], {
       WIKI_GOG_PATH: gog.path,
     });
     expect(envelope.result.causeCode).toBe(cause);

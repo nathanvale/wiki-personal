@@ -10,7 +10,6 @@ export const familyRender = noInputCommand(
   {
     identity: "wiki-personal.family.render",
     route: ["family", "render"],
-    renamedFrom: [["families", "render"]],
     summary:
       "Render every family template and the gate heading rules from the family table.",
   },

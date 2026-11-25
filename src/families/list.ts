@@ -12,7 +12,6 @@ export const familyList = noInputCommand(
   {
     identity: "wiki-personal.family.list",
     route: ["family", "list"],
-    renamedFrom: [["families", "list"]],
     summary: "List the record families, their folders, headings and tags.",
   },
   () => ({

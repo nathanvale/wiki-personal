@@ -6,7 +6,7 @@ import { programsAddon } from "agent-cli-kernel/addons/programs";
 import { stateAddon } from "agent-cli-kernel/addons/state";
 import { commandsFor } from "./commands.ts";
 import { useContactsEnvironment } from "./contacts/gog.ts";
-import { useNotesCheckEnvironment } from "./notes/check-environment.ts";
+import { useNoteCheckEnvironment } from "./notes/check-environment.ts";
 import { wikiCauses } from "./shared/causes.ts";
 import { usePathParser } from "./shared/program-path.ts";
 
@@ -32,7 +32,7 @@ const contract = contractFor({
   installedAddons: ["state", "programs", "diagnostics"],
 });
 usePathParser(contract.boundary.path);
-useNotesCheckEnvironment(process.env);
+useNoteCheckEnvironment(process.env);
 useContactsEnvironment(process.env);
 
 await runProcess(contract, {

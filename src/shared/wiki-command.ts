@@ -139,7 +139,6 @@ export function report(message: string, data: unknown) {
 export type CommandSpec<Identity extends string> = {
   readonly identity: Identity;
   readonly route: readonly string[];
-  readonly renamedFrom?: readonly (readonly string[])[];
   readonly summary: string;
 };
 
@@ -150,9 +149,6 @@ export function noInputCommand<const Identity extends string>(
   return command({
     identity: spec.identity,
     route: spec.route,
-    ...(spec.renamedFrom === undefined
-      ? {}
-      : { renamedFrom: spec.renamedFrom }),
     summary: spec.summary,
     input: noInput,
     capabilities: {},
@@ -177,9 +173,6 @@ export function wikiReadCommand<
   return command({
     identity: spec.identity,
     route: spec.route,
-    ...(spec.renamedFrom === undefined
-      ? {}
-      : { renamedFrom: spec.renamedFrom }),
     summary: spec.summary,
     input,
     capabilities: {},

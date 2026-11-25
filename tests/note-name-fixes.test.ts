@@ -6,7 +6,7 @@ import {
   verifyMovesOnDisk,
 } from "../src/shared/markdown-files.ts";
 import { parseJson, readRecord } from "./support/json.ts";
-import { runNotesCheck } from "./support/notes-check.ts";
+import { runNoteCheck } from "./support/note-check.ts";
 import {
   envelopeData,
   fingerprint,
@@ -202,7 +202,7 @@ test("P1: note-name apply preserves percent-encoding, indented code blocks, CRLF
   expect(Bun.markdown.html(movedAfter)).toContain(
     '<a href="../reference/my%20image.png">Asset</a>',
   );
-  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  const notesAfter = runNoteCheck(["--wiki", fixture]);
   expect(notesAfter.envelope.result.causeCode).not.toBe(
     "DOMAIN_NOTES_BROKEN_LINKS",
   );
@@ -349,6 +349,6 @@ test("P1: note-name apply rewrites links in wiki/meta and templates so note chec
   expect(applied.exitCode).toBe(0);
   const metaAfter = readFileSync(join(fixture, "wiki/meta/routes.md"), "utf8");
   expect(metaAfter).toContain("[moved](../research/moved-note.md)");
-  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  const notesAfter = runNoteCheck(["--wiki", fixture]);
   expect(notesAfter.exitCode).toBe(0);
 });

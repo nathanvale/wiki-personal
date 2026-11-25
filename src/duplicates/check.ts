@@ -6,7 +6,6 @@ export const duplicateCheck = wikiReadCommand(
   {
     identity: "wiki-personal.duplicate.check",
     route: ["duplicate", "check"],
-    renamedFrom: [["duplicates", "check"]],
     summary:
       "Report notes that share a record ID, or a title or alias within one family.",
   },

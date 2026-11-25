@@ -54,7 +54,6 @@ const sectionHistoryIdentity = "wiki-personal.section.history";
 export const sectionHistoryCommand = command({
   identity: sectionHistoryIdentity,
   route: ["section", "history"],
-  renamedFrom: [["sections", "history"]],
   summary:
     "List each section of one record with the date it was added, the date it last changed and how many times it changed, read from git history. It writes nothing.",
   input: { ...noInput, options: [wikiOption, recordOption] },

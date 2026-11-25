@@ -9,7 +9,7 @@ import {
 } from "./json.ts";
 import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
-export type NotesCheckEnvelope = {
+export type NoteCheckEnvelope = {
   readonly contractVersion: string;
   readonly message: string;
   readonly result: {
@@ -45,7 +45,7 @@ contact_sources: []
 Ada Lovelace is a clean fixture note with prose intentionally longer than eighty characters so MD013 stays disabled on real wiki prose.
 `;
 
-export function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
+export function readNoteCheckEnvelope(stdout: string): NoteCheckEnvelope {
   return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) => {
     const result = readObject(
       envelope["result"],
@@ -81,12 +81,12 @@ export function readNotesCheckEnvelope(stdout: string): NotesCheckEnvelope {
   });
 }
 
-export function runNotesCheck(
+export function runNoteCheck(
   args: readonly string[],
   extraEnv: Readonly<Record<string, string>> = {},
   workingDirectory: string = root,
   spawnTimeoutMilliseconds = 4_000,
-): { readonly exitCode: number; readonly envelope: NotesCheckEnvelope } {
+): { readonly exitCode: number; readonly envelope: NoteCheckEnvelope } {
   const stateHome = wikiFixture({});
   const run = Bun.spawnSync(
     ["bun", join(root, "src/cli.ts"), "note", "check", ...args, "--json"],
@@ -110,7 +110,7 @@ export function runNotesCheck(
   }
   return {
     exitCode: run.exitCode,
-    envelope: readNotesCheckEnvelope(stdout),
+    envelope: readNoteCheckEnvelope(stdout),
   };
 }
 
@@ -150,7 +150,7 @@ export function rumdlCheckRuns(logPath: string): number {
 }
 
 export function readDiagnosticsEvents(
-  envelope: NotesCheckEnvelope,
+  envelope: NoteCheckEnvelope,
 ): Record<string, unknown>[] {
   const file = envelope.diagnostics?.file;
   if (typeof file !== "string") return [];

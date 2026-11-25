@@ -28,7 +28,7 @@ type NoteRows = {
   readonly none: readonly PersonNote[];
 };
 
-export type ContactsCheck = {
+export type ContactCheck = {
   readonly client: string;
   readonly notesChecked: number;
   readonly counts: Readonly<
@@ -157,12 +157,12 @@ function bySource(rows: NoteRows["withSource"], group: SourceGroup) {
     }));
 }
 
-export async function contactsCheck(
+export async function contactCheck(
   gog: Gog,
   client: string,
   notes: readonly Note[],
 ): Promise<
-  | { readonly ok: true; readonly check: ContactsCheck }
+  | { readonly ok: true; readonly check: ContactCheck }
   | { readonly ok: false; readonly refusal: GogRefusal }
 > {
   const answers = await lookUpAll(gog, notes);

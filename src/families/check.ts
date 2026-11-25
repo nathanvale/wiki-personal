@@ -8,7 +8,6 @@ export const familyCheck = wikiReadCommand(
   {
     identity: "wiki-personal.family.check",
     route: ["family", "check"],
-    renamedFrom: [["families", "check"]],
     summary:
       "Report notes whose folder, family, tags, summary, title, required sections or body disagree with the family table, or that cite with an absolute link.",
   },

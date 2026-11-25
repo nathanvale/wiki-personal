@@ -9,7 +9,7 @@ import {
   readString,
   readStringRecord,
 } from "./support/json.ts";
-import { readNotesCheckEnvelope } from "./support/notes-check.ts";
+import { readNoteCheckEnvelope } from "./support/note-check.ts";
 import { readEnvelope } from "./support/wiki.ts";
 
 type ReaderCase = {
@@ -164,14 +164,14 @@ test("every object-returning JSON reader preserves unlisted fields so exact equa
       withExtra: envelopeWithExtra,
     },
     {
-      name: "readNotesCheckEnvelope",
-      actual: readNotesCheckEnvelope(JSON.stringify(notesEnvelopeWithExtra)),
+      name: "readNoteCheckEnvelope",
+      actual: readNoteCheckEnvelope(JSON.stringify(notesEnvelopeWithExtra)),
       withoutExtra: notesEnvelopeWithoutExtra,
       withExtra: notesEnvelopeWithExtra,
     },
     {
-      name: "readNotesCheckEnvelopeWithDiagnostics",
-      actual: readNotesCheckEnvelope(
+      name: "readNoteCheckEnvelopeWithDiagnostics",
+      actual: readNoteCheckEnvelope(
         JSON.stringify(notesEnvelopeWithDiagnosticsExtra),
       ),
       withoutExtra: notesEnvelopeWithDiagnosticsWithoutExtra,
@@ -188,8 +188,8 @@ test("every object-returning JSON reader preserves unlisted fields so exact equa
     "readObject",
     "readObjectArray",
     "readEnvelope",
-    "readNotesCheckEnvelope",
-    "readNotesCheckEnvelopeWithDiagnostics",
+    "readNoteCheckEnvelope",
+    "readNoteCheckEnvelopeWithDiagnostics",
   ]);
 
   for (const entry of cases) {

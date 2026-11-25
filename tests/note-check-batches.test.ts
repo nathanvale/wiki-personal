@@ -7,8 +7,8 @@ import {
   pathsGivenToRumdl,
   recordingRumdl,
   rumdlCheckRuns,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { wikiFixture } from "./support/wiki.ts";
 
 const generatedNotes = 10_000;
@@ -41,7 +41,7 @@ test(
       "# Broken\n\nSee [the record](./missing.md).\n",
     );
     const logPath = join(wikiFixture({}), "rumdl-arguments.log");
-    const { exitCode, envelope } = runNotesCheck(
+    const { exitCode, envelope } = runNoteCheck(
       ["--wiki", folder],
       { WIKI_RUMDL_PATH: recordingRumdl(logPath) },
       undefined,
@@ -85,7 +85,7 @@ head -c 4500000 /dev/zero | tr '\\0' ' '
 printf ']\\n'
 exit 0
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: paddedRumdl,
   });
   expect(rumdlCheckRuns(logPath)).toBe(2);

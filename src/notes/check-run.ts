@@ -28,7 +28,7 @@ import { runRumdlCheck, verifyRumdlVersion } from "./rumdl-runs.ts";
 export const defaultNotesBudgetMilliseconds = 10_000;
 export const defaultNotesTimeoutMilliseconds = 30_000;
 
-export type NotesCheckOutcome =
+export type NoteCheckOutcome =
   | {
       readonly kind: "passed";
       readonly message: string;
@@ -55,7 +55,7 @@ export type NotesCheckOutcome =
       readonly message: string;
     };
 
-export type NotesCheckContext = {
+export type NoteCheckContext = {
   readonly repoRoot: string;
   readonly wikiRoot: string;
   readonly rumdlOverride: string | undefined;
@@ -68,14 +68,14 @@ export type NotesCheckContext = {
 };
 
 function buildCheckOutcome(options: {
-  readonly request: NotesCheckContext;
+  readonly request: NoteCheckContext;
   readonly rawFindings: readonly RawRumdlFinding[];
   readonly configPath: string;
   readonly filesChecked: number;
   readonly rumdlRuns: number;
   readonly rumdlVersion: string;
   readonly durationMilliseconds: number;
-}): NotesCheckOutcome {
+}): NoteCheckOutcome {
   const {
     request,
     rawFindings,
@@ -156,9 +156,9 @@ function buildCheckOutcome(options: {
   };
 }
 
-export async function runNotesCheck(
-  request: NotesCheckContext,
-): Promise<NotesCheckOutcome> {
+export async function runNoteCheck(
+  request: NoteCheckContext,
+): Promise<NoteCheckOutcome> {
   if (!isWikiRoot(request.wikiRoot)) {
     return {
       kind: "refused",

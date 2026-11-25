@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import {
   cleanTargetNote,
   makeFakeRumdl,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { wikiFixture } from "./support/wiki.ts";
 
 function passingRumdl(): string {
@@ -38,7 +38,7 @@ test("refuses a set but invalid note check environment override with DOMAIN_PREC
     ["WIKI_RUMDL_CONFIG_PATH", "   "],
   ];
   for (const [variable, value] of invalidOverrides) {
-    const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+    const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
       WIKI_RUMDL_PATH: fakeRumdl,
       [variable]: value,
     });
@@ -55,7 +55,7 @@ test("refuses a set but invalid note check environment override with DOMAIN_PREC
   }
 
   for (const blank of ["", "   "]) {
-    const blankRumdl = runNotesCheck(["--wiki", folder], {
+    const blankRumdl = runNoteCheck(["--wiki", folder], {
       WIKI_RUMDL_PATH: blank,
     });
     expect(blankRumdl.exitCode).toBe(3);
@@ -75,7 +75,7 @@ test("accepts a whole positive WIKI_NOTES_CHECK_BUDGET_MS and reports it as budg
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: passingRumdl(),
     WIKI_NOTES_CHECK_BUDGET_MS: "250",
   });

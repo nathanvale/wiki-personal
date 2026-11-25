@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../shared/causes.ts";
-import { defaultNotesBudgetMilliseconds, runNotesCheck } from "./check-run.ts";
-import { notesCheckOverrides } from "./check-environment.ts";
+import { defaultNotesBudgetMilliseconds, runNoteCheck } from "./check-run.ts";
+import { noteCheckOverrides } from "./check-environment.ts";
 import { pinnedRumdlVersion } from "./rules.ts";
 import { canonicalWikiRoot } from "../shared/markdown-files.ts";
 import { programPath } from "../shared/program-path.ts";
@@ -195,14 +195,13 @@ const noteCheckStations = [
 export const noteCheck = command({
   identity: noteCheckIdentity,
   route: ["note", "check"],
-  renamedFrom: [["notes", "check"]],
   summary:
     "Check Markdown in the wiki folder and family templates with pinned rumdl, reporting findings with repairs. It writes nothing.",
   input: wikiInput,
   capabilities: { programs: true, diagnostics: true },
   stations: noteCheckStations,
   run: async (input, context) => {
-    const overrides = notesCheckOverrides();
+    const overrides = noteCheckOverrides();
     if (overrides.problems.length > 0) {
       return context.result(
         {
@@ -213,7 +212,7 @@ export const noteCheck = command({
         refused(overrides.problems.join("\n")),
       );
     }
-    const outcome = await runNotesCheck({
+    const outcome = await runNoteCheck({
       repoRoot: defaultRepoRoot,
       wikiRoot: canonicalWikiRoot(input["--wiki"]),
       rumdlOverride: overrides.rumdlPath,

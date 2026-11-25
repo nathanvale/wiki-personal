@@ -8,7 +8,7 @@ import {
   readRecord,
   readString,
 } from "./support/json.ts";
-import { runNotesCheck } from "./support/notes-check.ts";
+import { runNoteCheck } from "./support/note-check.ts";
 import {
   envelopeData,
   fingerprint,
@@ -161,7 +161,7 @@ test("AC-05: note-name plan and apply move the note, rewrite all link forms, rou
     join(control, "wiki/reference/old.md"),
     join(control, "wiki/research/moved-note.md"),
   );
-  const brokenCheck = runNotesCheck(["--wiki", control]);
+  const brokenCheck = runNoteCheck(["--wiki", control]);
   expect(brokenCheck.exitCode).toBe(3);
   expect(brokenCheck.envelope.result.causeCode).toBe(
     "DOMAIN_NOTES_BROKEN_LINKS",
@@ -214,7 +214,7 @@ test("AC-05: note-name plan and apply move the note, rewrite all link forms, rou
   expect(existsSync(join(fixture, "wiki/reference/old.md"))).toBe(false);
   expect(existsSync(join(fixture, "wiki/research/moved-note.md"))).toBe(true);
 
-  const notesAfter = runNotesCheck(["--wiki", fixture]);
+  const notesAfter = runNoteCheck(["--wiki", fixture]);
   expect(notesAfter.exitCode).toBe(0);
   expect(
     envelopeData(wiki("family", "check", "--wiki", fixture).envelope)[

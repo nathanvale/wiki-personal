@@ -34,7 +34,6 @@ export const recordFind = wikiReadCommand(
   {
     identity: "wiki-personal.record.find",
     route: ["record", "find"],
-    renamedFrom: [["find", "record"]],
     summary:
       "Find the existing record for a name, record ID or source before drafting a new one.",
   },

@@ -6,8 +6,8 @@ import {
   pathsGivenToRumdl,
   recordingRumdl,
   rumdlCheckRuns,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
 const cleanNote = "# Clean\n\nNothing to fix here.\n";
@@ -20,9 +20,9 @@ function git(folder: string, ...args: string[]): void {
       "-C",
       folder,
       "-c",
-      "user.name=Notes Check Test",
+      "user.name=Note Check Test",
       "-c",
-      "user.email=notes-check@example.invalid",
+      "user.email=note-check@example.invalid",
       "-c",
       "commit.gpgsign=false",
       ...args,
@@ -67,7 +67,7 @@ test("refuses a broken note that .gitignore, .ignore, .git/info/exclude or .mark
       "wiki/people/hidden.md": brokenNote,
     });
     writeFileSync(join(folder, hiding.path), `${hiding.entry}\n`);
-    const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
+    const { exitCode, envelope } = runNoteCheck(["--wiki", folder]);
     expect({ hiding: hiding.name, exitCode }).toEqual({
       hiding: hiding.name,
       exitCode: 3,
@@ -86,7 +86,7 @@ test("refuses a broken note committed under wiki/projects/coverage/ in a reposit
   });
   git(folder, "add", "-f", ".gitignore", "wiki");
   git(folder, "commit", "-q", "-m", "plant a note under coverage");
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder]);
   expect(exitCode).toBe(3);
   expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_BROKEN_LINKS");
   expect(envelope.message).toContain("[note] wiki/projects/coverage/plan.md:3");
@@ -104,7 +104,7 @@ test("reports as filesChecked exactly the Markdown files it names to rumdl, leav
     ".gitignore": "wiki/people/hidden.md\n",
   });
   const logPath = join(wikiFixture({}), "rumdl-arguments.log");
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: recordingRumdl(logPath),
   });
   expect(exitCode).toBe(0);
@@ -125,7 +125,7 @@ test("passes with filesChecked 0 and never starts rumdl when the only Markdown f
     "wiki/people/photo.png": "not a note",
   });
   const logPath = join(wikiFixture({}), "rumdl-arguments.log");
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: recordingRumdl(logPath),
   });
   expect(exitCode).toBe(0);
@@ -141,7 +141,7 @@ test("refuses broken links in .MD and .markdown notes and counts both files", ()
     "wiki/people/UPPER.MD": brokenNote,
     "wiki/people/long.markdown": brokenNote,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder]);
   expect(exitCode).toBe(3);
   expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_BROKEN_LINKS");
   expect(envelope.message).toContain("[note] wiki/people/UPPER.MD:3");
@@ -154,7 +154,7 @@ test("passes a clean wiki with a very large broken draft in wiki/inbox/, because
     "wiki/people/ok.md": cleanNote,
     "wiki/inbox/huge-draft.md": `# Huge draft\n\n${"See [the record](./missing.md).\n\n".repeat(40_000)}`,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder]);
   expect(exitCode).toBe(0);
   expect(envelope.result.data).toMatchObject({
     filesChecked: 1,
@@ -200,7 +200,7 @@ test("refuses a symlinked note or folder anywhere under wiki/ or templates/ with
   for (const placement of linkedPlacements) {
     const folder = wikiFixture({ "wiki/people/ok.md": cleanNote });
     placement.plant(folder);
-    const { exitCode, envelope } = runNotesCheck(["--wiki", folder]);
+    const { exitCode, envelope } = runNoteCheck(["--wiki", folder]);
     expect({ linked: placement.linkedPath, exitCode }).toEqual({
       linked: placement.linkedPath,
       exitCode: 3,

@@ -38,7 +38,6 @@ export const familyDrift = wikiReadCommand(
   {
     identity: "wiki-personal.family.drift",
     route: ["family", "drift"],
-    renamedFrom: [["families", "drift"]],
     summary:
       "Report where installed family templates and gate heading rules differ from the family table.",
   },

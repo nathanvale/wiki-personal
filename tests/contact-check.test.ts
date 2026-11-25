@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { contactsCheck, fakeGog, gogCalls } from "./support/contacts.ts";
+import { contactCheck, fakeGog, gogCalls } from "./support/contacts.ts";
 import { testFolder } from "./support/test-folder.ts";
 import { fingerprint, wikiFixture } from "./support/wiki.ts";
 
@@ -94,7 +94,7 @@ test("groups each person note by its Google contact source, or by a first-word s
   const wiki = wikiFixture(people);
   const before = fingerprint(wiki);
   const gog = fakeGog(google);
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(0);
@@ -186,7 +186,7 @@ test("groups each person note by its Google contact source, or by a first-word s
 test("calls gog only for contacts get and contacts search, read-only and allowlisted, one call per contact source or search", () => {
   const wiki = wikiFixture(people);
   const gog = fakeGog(google);
-  contactsCheck(["--wiki", wiki, "--client", "work"], {
+  contactCheck(["--wiki", wiki, "--client", "work"], {
     WIKI_GOG_PATH: gog.path,
   });
   const calls = gogCalls(gog);
@@ -211,7 +211,7 @@ test("reads only filed people and inbox person cards: an empty wiki folder makes
     "wiki/inbox/meeting.md": people["wiki/inbox/meeting.md"],
   });
   const gog = fakeGog(google);
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(0);
@@ -222,7 +222,7 @@ test("reads only filed people and inbox person cards: an empty wiki folder makes
 test("refuses a path that is not a wiki root before calling gog", () => {
   const notWiki = wikiFixture({ "notes.md": "# Not a wiki\n" });
   const gog = fakeGog(google);
-  const { exitCode, envelope } = contactsCheck(["--wiki", notWiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", notWiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(3);
@@ -232,7 +232,7 @@ test("refuses a path that is not a wiki root before calling gog", () => {
 
 test("refuses with DOMAIN_CONTACTS_GOG_MISSING when WIKI_GOG_PATH names no program", () => {
   const wiki = wikiFixture(people);
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: join(testFolder("no-gog-"), "no-such-gog"),
   });
   expect(exitCode).toBe(3);
@@ -243,7 +243,7 @@ test("refuses with DOMAIN_CONTACTS_GOG_MISSING when WIKI_GOG_PATH names no progr
 
 test("refuses with DOMAIN_CONTACTS_GOG_MISSING when PATH holds no gog and WIKI_GOG_PATH is unset", () => {
   const wiki = wikiFixture(people);
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: undefined,
     PATH: testFolder("no-gog-"),
   });
@@ -276,7 +276,7 @@ for (const [shape, failure] of credentialAnswers) {
   test(`refuses with DOMAIN_CONTACTS_CREDENTIALS_MISSING and a repair naming --client when gog reports ${shape}`, () => {
     const wiki = wikiFixture(people);
     const gog = fakeGog(google, { failure });
-    const result = contactsCheck(["--wiki", wiki, "--client", "nobody"], {
+    const result = contactCheck(["--wiki", wiki, "--client", "nobody"], {
       WIKI_GOG_PATH: gog.path,
     });
     expect(result.exitCode).toBe(3);
@@ -300,7 +300,7 @@ test("refuses with TRANSIENT_NOT_STARTED and a retry when gog cannot reach Googl
       message,
     },
   });
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(75);
@@ -312,7 +312,7 @@ test("refuses with TRANSIENT_NOT_STARTED and a retry when gog cannot reach Googl
 test("refuses with DOMAIN_CONTACTS_LOOKUP_FAILED when gog answers with output that is not its JSON", () => {
   const wiki = wikiFixture(people);
   const gog = fakeGog(google, { stdout: "not json" });
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(3);
@@ -330,7 +330,7 @@ test("refuses with DOMAIN_CONTACTS_LOOKUP_FAILED when gog refuses for another re
       message,
     },
   });
-  const { exitCode, envelope } = contactsCheck(["--wiki", wiki], {
+  const { exitCode, envelope } = contactCheck(["--wiki", wiki], {
     WIKI_GOG_PATH: gog.path,
   });
   expect(exitCode).toBe(3);

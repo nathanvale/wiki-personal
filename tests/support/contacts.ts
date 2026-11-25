@@ -80,7 +80,7 @@ function readContactsEnvelope(stdout: string): ContactsEnvelope {
   }));
 }
 
-export function contactsCheck(
+export function contactCheck(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ): { readonly exitCode: number; readonly envelope: ContactsEnvelope } {

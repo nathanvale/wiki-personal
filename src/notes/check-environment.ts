@@ -59,7 +59,7 @@ function millisecondsOverride(
   };
 }
 
-export function useNotesCheckEnvironment(environment: NotesEnvironment): void {
+export function useNoteCheckEnvironment(environment: NotesEnvironment): void {
   const rumdlPath = pathOverride(
     environment,
     "WIKI_RUMDL_PATH",
@@ -91,6 +91,6 @@ export function useNotesCheckEnvironment(environment: NotesEnvironment): void {
   };
 }
 
-export function notesCheckOverrides(): NotesOverrides {
+export function noteCheckOverrides(): NotesOverrides {
   return overrides;
 }

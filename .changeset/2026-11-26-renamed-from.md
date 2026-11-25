@@ -2,4 +2,4 @@
 "wiki-personal": minor
 ---
 
-Folded the ten old CLI route names into each renamed command's `renamedFrom` declaration and removed the separate alias commands. Calling an old name now runs the new command directly and gives its output, and running `--help` on an old name shows the kernel's renamed notice.
+Removed the ten old CLI command names and their `renamedFrom` declarations. Only the ten singular routes (`family check`, `family drift`, `family list`, `family render`, `rename plan`, `note check`, `record find`, `contact check`, `duplicate check`, `section history`) remain; calling an old command name now returns the kernel's unknown-command refusal (exit 2).
