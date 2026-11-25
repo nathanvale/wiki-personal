@@ -44,6 +44,37 @@ const statusStep = {
 const unresolvedRepair =
   "Run status to inspect unfinished operations, verify the wiki files by hand, and do not re-apply until resolved.";
 
+async function refusalForBlockedOutcome(
+  state: StateAddon,
+  canonical: string,
+  outcomeKind: string,
+): Promise<{
+  readonly causeCode:
+    | "DOMAIN_NOTE_NAME_APPLY_HELD"
+    | "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED"
+    | "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE";
+  readonly message: string;
+}> {
+  if (outcomeKind === "unresolved-case") {
+    const unfinished = await findUnfinishedNoteName(state, canonical);
+    return {
+      causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+      message:
+        unfinished !== null
+          ? formatUnresolvedMessage(unfinished)
+          : `Could not start note-name apply: ${outcomeKind}.`,
+    };
+  }
+  const causeCode =
+    outcomeKind === "held-lock"
+      ? "DOMAIN_NOTE_NAME_APPLY_HELD"
+      : "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE";
+  return {
+    causeCode,
+    message: `Could not start note-name apply: ${outcomeKind}.`,
+  };
+}
+
 export function noteNameApplyFor(state: StateAddon) {
   return changing({
     identity: applyIdentity,
@@ -210,18 +241,18 @@ export function noteNameApplyFor(state: StateAddon) {
       if (!isWikiRoot(wikiRoot))
         return context.result(preconditionUnmet(applyIdentity), noWikiRoot);
       const canonical = canonicalWikiRoot(wikiRoot);
-      const unfinished = await findUnfinishedNoteName(state, canonical);
-      if (unfinished !== null) {
-        return context.result(
-          {
-            commandIdentity: applyIdentity,
-            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
-          },
-          refused(formatUnresolvedMessage(unfinished)),
-        );
-      }
       const planned = planNoteNames(wikiRoot);
       if (planned.kind === "refused") {
+        const unfinished = await findUnfinishedNoteName(state, canonical);
+        if (unfinished !== null) {
+          return context.result(
+            {
+              commandIdentity: applyIdentity,
+              causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+            },
+            refused(formatUnresolvedMessage(unfinished)),
+          );
+        }
         return context.result(
           { commandIdentity: applyIdentity, causeCode: planned.causeCode },
           refused(planned.message),
@@ -276,15 +307,14 @@ export function noteNameApplyFor(state: StateAddon) {
         },
       );
       if (outcome.kind !== "ran") {
-        const causeCode =
-          outcome.kind === "held-lock"
-            ? "DOMAIN_NOTE_NAME_APPLY_HELD"
-            : outcome.kind === "unresolved-case"
-              ? "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED"
-              : "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE";
+        const blocked = await refusalForBlockedOutcome(
+          state,
+          canonical,
+          outcome.kind,
+        );
         return context.result(
-          { commandIdentity: applyIdentity, causeCode },
-          refused(`Could not start note-name apply: ${outcome.kind}.`),
+          { commandIdentity: applyIdentity, causeCode: blocked.causeCode },
+          refused(blocked.message),
         );
       }
       const stateKind = outcome.proof.transactionState;
