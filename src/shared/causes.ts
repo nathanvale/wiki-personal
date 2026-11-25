@@ -10,6 +10,15 @@ const domainRefusal = {
   guidance: "next",
 } as const;
 
+const handoffRefusal = {
+  outcome: "refused",
+  transactionState: "unchanged",
+  failureClass: "domain",
+  exitCode: 3,
+  retryable: false,
+  guidance: "handoff",
+} as const;
+
 const notesCauses = {
   DOMAIN_NOTES_LINTER_MISSING: domainRefusal,
   DOMAIN_NOTES_LINTER_VERSION_MISMATCH: domainRefusal,
@@ -29,8 +38,28 @@ const contactsCauses = {
   DOMAIN_CONTACTS_LOOKUP_FAILED: domainRefusal,
 } as const satisfies CauseTable;
 
+const noteNameCauses = {
+  DOMAIN_NOTE_NAME_COLLISION: domainRefusal,
+  DOMAIN_NOTE_NAME_TITLE_EMPTY: domainRefusal,
+  DOMAIN_NOTE_NAME_LINK_UNREWRITABLE: domainRefusal,
+  DOMAIN_NOTE_NAME_APPLY_HELD: handoffRefusal,
+  DOMAIN_NOTE_NAME_APPLY_UNRESOLVED: handoffRefusal,
+  DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE: handoffRefusal,
+  DOMAIN_NOTE_NAME_APPLY_PARTIAL: {
+    ...handoffRefusal,
+    outcome: "failed",
+    transactionState: "partially-completed",
+  },
+  DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED: {
+    ...handoffRefusal,
+    outcome: "failed",
+    transactionState: "unknown",
+  },
+} as const satisfies CauseTable;
+
 export const wikiCauses = {
   ...commonCauses,
   ...notesCauses,
   ...contactsCauses,
+  ...noteNameCauses,
 } as const satisfies CauseTable;

@@ -1,5 +1,5 @@
-import type { commonCauses } from "agent-cli-kernel";
-import { command } from "agent-cli-kernel";
+import { command, commonCauses, station } from "agent-cli-kernel";
+import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { contactsCheckCommand } from "./contacts/check.ts";
 import { duplicatesCheck } from "./duplicates/check.ts";
 import { evidenceCheck } from "./evidence/check.ts";
@@ -11,9 +11,14 @@ import { filingCommands } from "./filing/plan.ts";
 import { findRecord } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
+import { noteNameApplyFor } from "./note-name/apply.ts";
+import { noteNamePlan } from "./note-name/plan.ts";
 import { notesCheck } from "./notes/check.ts";
 import { renamesPlan } from "./renames/plan.ts";
 import { sectionsHistory } from "./sections/history.ts";
+import { wikiCauses } from "./shared/causes.ts";
+
+type StateAddon = ReturnType<typeof stateAddon>;
 
 const noInput = {
   arguments: [],
@@ -33,28 +38,65 @@ const noEffects = {
 
 const succeeded = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;
 
-const status = command({
-  identity: "wiki-personal.status",
-  route: ["status"],
-  summary: "Report that this command-line tool runs.",
-  input: noInput,
-  capabilities: {},
-  run: (_input, context) =>
-    context.result(
-      {
-        commandIdentity: "wiki-personal.status",
-        causeCode: succeeded,
-      },
-      {
-        message: "The command-line tool runs.",
-        data: { ready: true },
-        effects: noEffects,
-      },
-    ),
+const stationWords = {
+  retryDelayPolicy: { kind: "none" },
+  reachability: "required",
+  unreachableRationale: null,
+} as const;
+
+const statusStation = station(wikiCauses, {
+  ...stationWords,
+  commandIdentity: "wiki-personal.status",
+  causeCode: succeeded,
+  trigger: "The command-line tool ran and inspected state.",
+  repairAction: null,
+  guidance: {
+    next: {
+      kind: "instruction",
+      text: "Check any unfinished operations before applying another change to the same wiki.",
+    },
+  },
+  independentObservable: "wiki-personal.status:ready",
 });
 
-export const commands = [
-  status,
+function statusCommand(state?: StateAddon) {
+  return command({
+    identity: "wiki-personal.status",
+    route: ["status"],
+    summary:
+      "Report that this command-line tool runs and list any unfinished state operations.",
+    input: noInput,
+    capabilities: {},
+    stations: [statusStation],
+    run: (_input, context) => {
+      const report = state?.report();
+      const unfinished =
+        report !== undefined && report.ok
+          ? report.unfinished.map((entry) => ({
+              operationId: entry.operationId,
+              commandIdentity: entry.commandIdentity,
+              effects: entry.effects,
+            }))
+          : [];
+      return context.result(
+        {
+          commandIdentity: "wiki-personal.status",
+          causeCode: succeeded,
+        },
+        {
+          message:
+            unfinished.length === 0
+              ? "The command-line tool runs."
+              : `The command-line tool runs (${unfinished.length} unfinished operations).`,
+          data: { ready: true, unfinished },
+          effects: noEffects,
+        },
+      );
+    },
+  });
+}
+
+const readOnlyCommands = [
   familiesList,
   familiesRender,
   familiesCheck,
@@ -69,4 +111,15 @@ export const commands = [
   inboxShortlistCommand,
   notesCheck,
   contactsCheckCommand,
+  noteNamePlan,
 ] as const;
+
+export const commands = [statusCommand(), ...readOnlyCommands] as const;
+
+export function commandsFor(state: StateAddon) {
+  return [
+    statusCommand(state),
+    ...readOnlyCommands,
+    noteNameApplyFor(state),
+  ] as const;
+}
