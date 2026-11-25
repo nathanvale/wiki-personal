@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeGog } from "./support/contacts.ts";
 import {
@@ -289,6 +289,26 @@ test("every alias refusal matches main text and canonical routes use new names t
     },
   });
 
+  const makeFakeRumdl = (label: string, body: string): string => {
+    const scriptPath = join(testFolder(`fake-rumdl-${label}-`), "rumdl");
+    writeFileSync(scriptPath, `#!/bin/sh\n${body}\n`);
+    chmodSync(scriptPath, 0o755);
+    return scriptPath;
+  };
+  const wrongVersionRumdl = makeFakeRumdl("wrong-ver", 'echo "rumdl 0.1.0"');
+  const failingRumdl = makeFakeRumdl(
+    "failing",
+    'if [ "$1" = "--version" ]; then echo "rumdl 0.3.5"; exit 0; fi\necho "simulated failure" >&2\nexit 2',
+  );
+  const slowRumdl = makeFakeRumdl(
+    "slow",
+    'if [ "$1" = "--version" ]; then echo "rumdl 0.3.5"; exit 0; fi\nsleep 0.05\necho "[]"',
+  );
+  const unmappedRumdl = makeFakeRumdl(
+    "unmapped",
+    'if [ "$1" = "--version" ]; then echo "rumdl 0.3.5"; exit 0; fi\necho \'[{"file":"wiki/people/ada.md","line":1,"column":1,"rule":"MD999","message":"Synthetic rule","severity":"warning","fixable":false}]\'\nexit 1',
+  );
+
   type RefusalCase = {
     readonly fixtureKey: string;
     readonly aliasRoute: readonly [string, string];
@@ -296,125 +316,96 @@ test("every alias refusal matches main text and canonical routes use new names t
     readonly canonicalIdentity: string;
     readonly args: readonly string[];
     readonly env?: Readonly<Record<string, string | undefined>>;
+    readonly normalizeDuration?: boolean;
   };
 
+  const notesCase = (
+    fixtureKey: string,
+    wiki: string,
+    env?: Readonly<Record<string, string | undefined>>,
+    normalizeDuration?: boolean,
+  ): RefusalCase => ({
+    fixtureKey,
+    aliasRoute: ["notes", "check"],
+    canonicalRoute: ["note", "check"],
+    canonicalIdentity: "wiki-personal.note.check",
+    args: ["--wiki", wiki],
+    ...(env === undefined ? {} : { env }),
+    ...(normalizeDuration === undefined ? {} : { normalizeDuration }),
+  });
+
+  const contactsCase = (
+    fixtureKey: string,
+    wiki: string,
+    env?: Readonly<Record<string, string | undefined>>,
+  ): RefusalCase => ({
+    fixtureKey,
+    aliasRoute: ["contacts", "check"],
+    canonicalRoute: ["contact", "check"],
+    canonicalIdentity: "wiki-personal.contact.check",
+    args: ["--wiki", wiki],
+    ...(env === undefined ? {} : { env }),
+  });
+
   const cases: readonly RefusalCase[] = [
-    {
-      fixtureKey: "notes-check-broken-link",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", brokenLinkWiki],
-    },
-    {
-      fixtureKey: "notes-check-invalid-env",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", cleanWiki],
-      env: { WIKI_NOTES_CHECK_BUDGET_MS: "0" },
-    },
-    {
-      fixtureKey: "notes-check-blank-env",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", cleanWiki],
-      env: { WIKI_RUMDL_PATH: " " },
-    },
-    {
-      fixtureKey: "notes-check-linked-templates",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", linkedTemplatesWiki],
-    },
-    {
-      fixtureKey: "notes-check-linked-note",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", linkedNoteWiki],
-    },
-    {
-      fixtureKey: "notes-check-linter-missing",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", cleanWiki],
-      env: { WIKI_RUMDL_PATH: "/nonexistent/no-such-rumdl" },
-    },
-    {
-      fixtureKey: "notes-check-heading-structure",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", headingWiki],
-    },
-    {
-      fixtureKey: "notes-check-list-format",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", listWiki],
-    },
-    {
-      fixtureKey: "notes-check-code-syntax",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", codeWiki],
-    },
-    {
-      fixtureKey: "notes-check-whitespace",
-      aliasRoute: ["notes", "check"],
-      canonicalRoute: ["note", "check"],
-      canonicalIdentity: "wiki-personal.note.check",
-      args: ["--wiki", whitespaceWiki],
-    },
-    {
-      fixtureKey: "contacts-check-not-wiki-root",
-      aliasRoute: ["contacts", "check"],
-      canonicalRoute: ["contact", "check"],
-      canonicalIdentity: "wiki-personal.contact.check",
-      args: ["--wiki", notWikiRoot],
-    },
-    {
-      fixtureKey: "contacts-check-missing-gog",
-      aliasRoute: ["contacts", "check"],
-      canonicalRoute: ["contact", "check"],
-      canonicalIdentity: "wiki-personal.contact.check",
-      args: ["--wiki", personWiki],
-      env: { WIKI_GOG_PATH: "/nonexistent/no-such-gog" },
-    },
-    {
-      fixtureKey: "contacts-check-credentials-missing",
-      aliasRoute: ["contacts", "check"],
-      canonicalRoute: ["contact", "check"],
-      canonicalIdentity: "wiki-personal.contact.check",
-      args: ["--wiki", personWiki],
-      env: { WIKI_GOG_PATH: credGog.path },
-    },
-    {
-      fixtureKey: "contacts-check-network-failed",
-      aliasRoute: ["contacts", "check"],
-      canonicalRoute: ["contact", "check"],
-      canonicalIdentity: "wiki-personal.contact.check",
-      args: ["--wiki", personWiki],
-      env: { WIKI_GOG_PATH: netGog.path },
-    },
-    {
-      fixtureKey: "contacts-check-lookup-failed",
-      aliasRoute: ["contacts", "check"],
-      canonicalRoute: ["contact", "check"],
-      canonicalIdentity: "wiki-personal.contact.check",
-      args: ["--wiki", personWiki],
-      env: { WIKI_GOG_PATH: lookupGog.path },
-    },
+    notesCase("notes-check-broken-link", brokenLinkWiki),
+    notesCase("notes-check-invalid-env", cleanWiki, {
+      WIKI_NOTES_CHECK_BUDGET_MS: "0",
+    }),
+    notesCase("notes-check-blank-env", cleanWiki, { WIKI_RUMDL_PATH: " " }),
+    notesCase("notes-check-linked-templates", linkedTemplatesWiki),
+    notesCase("notes-check-linked-note", linkedNoteWiki),
+    notesCase("notes-check-linter-missing", cleanWiki, {
+      WIKI_RUMDL_PATH: "/nonexistent/no-such-rumdl",
+    }),
+    notesCase("notes-check-heading-structure", headingWiki),
+    notesCase("notes-check-list-format", listWiki),
+    notesCase("notes-check-code-syntax", codeWiki),
+    notesCase("notes-check-whitespace", whitespaceWiki),
+    notesCase("notes-check-version-mismatch", cleanWiki, {
+      WIKI_RUMDL_PATH: wrongVersionRumdl,
+    }),
+    notesCase("notes-check-linter-failed", cleanWiki, {
+      WIKI_RUMDL_PATH: failingRumdl,
+    }),
+    notesCase(
+      "notes-check-budget-exceeded",
+      cleanWiki,
+      { WIKI_RUMDL_PATH: slowRumdl, WIKI_NOTES_CHECK_BUDGET_MS: "1" },
+      true,
+    ),
+    notesCase("notes-check-unmapped-rule", cleanWiki, {
+      WIKI_RUMDL_PATH: unmappedRumdl,
+    }),
+    contactsCase("contacts-check-not-wiki-root", notWikiRoot),
+    contactsCase("contacts-check-missing-gog", personWiki, {
+      WIKI_GOG_PATH: "/nonexistent/no-such-gog",
+    }),
+    contactsCase("contacts-check-credentials-missing", personWiki, {
+      WIKI_GOG_PATH: credGog.path,
+    }),
+    contactsCase("contacts-check-network-failed", personWiki, {
+      WIKI_GOG_PATH: netGog.path,
+    }),
+    contactsCase("contacts-check-lookup-failed", personWiki, {
+      WIKI_GOG_PATH: lookupGog.path,
+    }),
   ];
+
+  const normalizeObserved = (
+    observed: CapturedRefusal,
+    normalizeDuration: boolean,
+  ): CapturedRefusal =>
+    normalizeDuration
+      ? {
+          ...observed,
+          message: observed.message.replace(/took \d+ ms/, "took <ms> ms"),
+        }
+      : observed;
 
   for (const item of cases) {
     const expectedMain = readRefusalFixture(fixtures, item.fixtureKey);
+    const normalizeDuration = item.normalizeDuration === true;
 
     const aliasRan = runCli(
       [...item.aliasRoute, ...item.args, "--json"],
@@ -423,7 +414,10 @@ test("every alias refusal matches main text and canonical routes use new names t
     expect({
       case: item.fixtureKey,
       stderr: aliasRan.stderr,
-      observed: readObservedRefusal(aliasRan.exitCode, aliasRan.stdout),
+      observed: normalizeObserved(
+        readObservedRefusal(aliasRan.exitCode, aliasRan.stdout),
+        normalizeDuration,
+      ),
     }).toEqual({
       case: item.fixtureKey,
       stderr: "",
@@ -437,7 +431,10 @@ test("every alias refusal matches main text and canonical routes use new names t
     expect({
       case: item.fixtureKey,
       stderr: canonicalRan.stderr,
-      observed: readObservedRefusal(canonicalRan.exitCode, canonicalRan.stdout),
+      observed: normalizeObserved(
+        readObservedRefusal(canonicalRan.exitCode, canonicalRan.stdout),
+        normalizeDuration,
+      ),
     }).toEqual({
       case: item.fixtureKey,
       stderr: "",

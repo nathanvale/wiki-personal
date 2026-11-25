@@ -133,5 +133,41 @@
     "repairAction": "Run the gog command named in the message by hand to see its full answer, fix what it names, then run contacts check again.",
     "nextKind": "instruction",
     "nextText": "Read gog's answer in the message, fix what it names, then run contacts check again."
+  },
+  "notes-check-version-mismatch": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_LINTER_VERSION_MISMATCH",
+    "message": "Found rumdl 0.1.0, but this repository pins rumdl 0.3.5. Repair: Run bun install --frozen-lockfile so the installed rumdl matches 0.3.5.",
+    "repairAction": "Run bun install --frozen-lockfile so the installed rumdl matches pinned version 0.3.5.",
+    "nextKind": "instruction",
+    "nextText": "Reinstall dependencies with bun install --frozen-lockfile to restore rumdl 0.3.5, then run notes check again."
+  },
+  "notes-check-linter-failed": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_LINTER_FAILED",
+    "message": "rumdl check failed unexpectedly (exit 2): simulated failure. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run notes check again.",
+    "repairAction": "Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Inspect the rumdl failure details and .rumdl.toml, fix the setup, and run notes check again."
+  },
+  "notes-check-budget-exceeded": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
+    "message": "Markdown check took <ms> ms for 1 file, exceeding the 1 ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.",
+    "repairAction": "Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Inspect the diagnostics log for the cause of the slowdown, remove oversized non-wiki files or move them out of wiki/ and templates/, and run notes check again."
+  },
+  "notes-check-unmapped-rule": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_UNMAPPED_RULE",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_UNMAPPED_RULE] unmapped rumdl rule (1):\n  - [note] wiki/people/ada.md:1 [MD999] Synthetic rule\n    Repair: Unmapped rumdl rule MD999: Synthetic rule. Add a mapping for MD999 in src/notes/rules.ts and fix the note.",
+    "repairAction": "Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run notes check again."
   }
 }
