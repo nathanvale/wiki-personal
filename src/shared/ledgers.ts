@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isFile } from "./markdown-files.ts";
-import { fieldsOf, nonEmpty, utcDay } from "./values.ts";
+import { fieldsOf, isoDate, nonEmpty } from "./values.ts";
+
+export { isoDate };
 
 export type Source = {
   readonly id: string;
@@ -36,13 +38,6 @@ type Rows =
 
 function fields(value: unknown): Record<string, unknown> {
   return fieldsOf(value) ?? {};
-}
-
-export function isoDate(value: unknown): string | null {
-  const date = nonEmpty(value);
-  if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const real = new Date(`${date}T00:00:00Z`);
-  return !Number.isNaN(real.getTime()) && utcDay(real) === date ? date : null;
 }
 
 function dates(...values: unknown[]): string[] {

@@ -221,6 +221,12 @@ export const families: readonly Family[] = [
     extraProperties: [],
     headings: [],
   },
+  {
+    family: "research",
+    folder: "wiki/research/",
+    extraProperties: [],
+    headings: [],
+  },
 ];
 
 export const reservedFamilies: Readonly<Record<string, string>> = {

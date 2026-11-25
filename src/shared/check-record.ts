@@ -11,6 +11,11 @@ import {
 import type { Note } from "./markdown-files.ts";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
 import { absoluteLinkTargets } from "./link-targets.ts";
+import {
+  crossRecordNameFindings,
+  noteNameFindings,
+  researchCreatedFindings,
+} from "./note-name.ts";
 
 type FamilyFindingKind =
   | "outside-family-folder"
@@ -38,7 +43,11 @@ type RecordRuleFindingKind =
   | "required-section-empty"
   | "phone-in-body"
   | "email-in-body"
-  | "absolute-link";
+  | "absolute-link"
+  | "name-mismatch"
+  | "created-missing"
+  | "shared-note-name"
+  | "replaced-by-unresolved";
 
 export type FindingKind =
   | FamilyFindingKind
@@ -408,6 +417,8 @@ export function checkRecord(note: Note, table: FamilyTable): Finding[] {
     ...requiredSectionFindings(note, family),
     ...contactBodyFindings(note, family, table),
     ...absoluteLinkFindings(note),
+    ...noteNameFindings(note, folder, table),
+    ...researchCreatedFindings(note, family?.family),
   ];
 }
 
@@ -416,8 +427,11 @@ export function recordFindings(
   include: (kind: FindingKind) => boolean,
 ): { readonly notes: number; readonly findings: readonly Finding[] } {
   const notes = readRecords(wikiRoot);
-  const findings = notes.flatMap((note) =>
+  const perRecord = notes.flatMap((note) =>
     checkRecord(note, familyTable).filter((finding) => include(finding.kind)),
   );
-  return { notes: notes.length, findings };
+  const crossRecord = crossRecordNameFindings(notes, familyTable).filter(
+    (finding) => include(finding.kind),
+  );
+  return { notes: notes.length, findings: [...perRecord, ...crossRecord] };
 }

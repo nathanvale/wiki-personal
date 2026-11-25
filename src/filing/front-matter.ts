@@ -1,9 +1,9 @@
 import { posix } from "node:path";
 import type { Family, FamilyTable } from "../families/rules.ts";
-import { isoDate } from "../shared/ledgers.ts";
 import { googleContactSources } from "../shared/contact-handles.ts";
 import { normalized } from "../shared/markdown-files.ts";
-import { fieldsOf, nonBlank } from "../shared/values.ts";
+import { slugFromTitle } from "../shared/note-name.ts";
+import { dateProperty, fieldsOf } from "../shared/values.ts";
 
 export type UnmappedProperty = {
   readonly key: string;
@@ -66,6 +66,7 @@ const carriedChecks: ReadonlyMap<string, CarriedCheck> = new Map(
       return link !== null && planned.text.includes(`](${link})`);
     },
     slug: (value, planned) => value === planned.slug,
+    date: (value, planned) => holds(planned, "created", value),
     updated: (value, planned) =>
       planned.updatedBorrowed || holds(planned, "updated", value),
   } satisfies Record<string, CarriedCheck>),
@@ -124,18 +125,12 @@ export function collectUnmappedProperties(
 }
 
 export function dateValue(value: unknown): string | null {
-  if (value instanceof Date) return isoDate(value.toISOString().slice(0, 10));
-  return isoDate(nonBlank(value));
+  return dateProperty(value);
 }
 
 export function slugOf(text: string, fallbackPath: string): string {
-  const slug = text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (slug !== "") return slug;
+  const slug = slugFromTitle(text);
+  if (slug !== null) return slug;
   const base = fallbackPath.split("/").at(-1) ?? "record";
   return base.replace(/\.md$/i, "");
 }
@@ -207,6 +202,7 @@ function formatRecordId(recordId: string | null): string {
 export function buildFrontMatter(options: {
   readonly title: string;
   readonly status: string;
+  readonly created?: string | null;
   readonly today: string;
   readonly tags: readonly string[];
   readonly recordId: string | null;
@@ -215,12 +211,14 @@ export function buildFrontMatter(options: {
   readonly contactSources: readonly string[];
   readonly summary: string | null;
 }): string {
+  const created =
+    options.created === undefined ? options.today : options.created;
   const lines = [
     "---",
     "type: entity",
     `title: ${JSON.stringify(options.title)}`,
     `status: ${options.status}`,
-    `created: "${options.today}"`,
+    ...(created === null ? [] : [`created: "${created}"`]),
     `updated: "${options.today}"`,
     `tags: [${options.tags.join(", ")}]`,
     formatRecordId(options.recordId),

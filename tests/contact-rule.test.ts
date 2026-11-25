@@ -108,15 +108,26 @@ function recordWith(family: string, title: string, written: string): string {
   ].join("\n");
 }
 
+function rowLabel(index: number): string {
+  const first = String.fromCharCode(97 + Math.floor(index / 26));
+  const second = String.fromCharCode(97 + (index % 26));
+  return `${first}${second}`;
+}
+
 test("families check flags a phone number or email in a person, me or organization body however its digits are separated, and leaves dates, times, business numbers, commit IDs, file links, plain URLs and whole Google contact IDs alone", () => {
   expect(contactRuleRows).toHaveLength(52);
   const paths = contactFamilies.flatMap(({ family, folder, title }) =>
-    contactRuleRows.map((row, index) => ({
-      path: `${folder}/row-${index}.md`,
-      family,
-      text: recordWith(family, title, row.written),
-      row,
-    })),
+    contactRuleRows.map((row, index) => {
+      const label = rowLabel(index);
+      const rowTitle = `${title} ${label}`;
+      const slug = rowTitle.toLowerCase().replace(/\s+/g, "-");
+      return {
+        path: `${folder}/${slug}.md`,
+        family,
+        text: recordWith(family, rowTitle, row.written),
+        row,
+      };
+    }),
   );
   const folder = wikiFixture(
     Object.fromEntries(paths.map(({ path, text }) => [path, text])),

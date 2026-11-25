@@ -38,6 +38,7 @@ test("render reproduces the approved family templates with the accepted family n
     "templates/product.md",
     "templates/project.md",
     "templates/reference.md",
+    "templates/research.md",
     "templates/system.md",
   ]);
   expect(templates["templates/product.md"]).toBe(
@@ -112,6 +113,11 @@ test("render gives one gate heading rule per family folder, under the gate polic
       template: "templates/reference.md",
       optional: [],
     },
+    "wiki/research/": {
+      family: "research",
+      template: "templates/research.md",
+      optional: [],
+    },
   });
 });
 
@@ -142,6 +148,7 @@ test("list reports the families, the tag rules and a table whose rows cannot col
     "place wiki/places/",
     "system wiki/systems/",
     "reference wiki/reference/",
+    "research wiki/research/",
   ]);
   expect(data["baseTag"]).toBe("vault-pilot");
   expect(data["discoveryTags"]).toEqual(["home", "travel"]);
@@ -190,30 +197,49 @@ test("check reports each folder, family and tag defect and nothing else", () => 
       "project",
       "vault-pilot, travel",
       projectBody,
+      "Good",
     ),
-    "wiki/projects/crlf.md":
+    "wiki/projects/crlf-trip.md":
       '\uFEFF---\r\ntype: entity\r\ntitle: "CRLF Trip"\r\nfamily: project # carried over\r\nsummary: "Invented CRLF note."\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
     "wiki/products/wrong-family.md": filed(
       "system",
       "vault-pilot",
       productBody,
+      "Wrong Family",
     ),
-    "wiki/products/no-family.md": filed(null, "vault-pilot", productBody),
-    "wiki/entities/old-folder.md": filed("person", "vault-pilot", personBody),
+    "wiki/products/no-family.md": filed(
+      null,
+      "vault-pilot",
+      productBody,
+      "No Family",
+    ),
+    "wiki/entities/old-folder.md": filed(
+      "person",
+      "vault-pilot",
+      personBody,
+      "Old Folder",
+    ),
     "wiki/areas/not-defined.md": filed(
       "area",
       "vault-pilot",
       "## Purpose\n\nRun.\n",
+      "Not Defined",
     ),
-    "wiki/people/tags.md": filed(
+    "wiki/people/tags-person.md": filed(
       "person",
       "vault-pilot, home, travel, misc-stuff",
       personBody,
+      "Tags Person",
     ),
-    "wiki/people/no-base.md": filed("person", '"home"', personBody),
-    "wiki/people/block.md":
+    "wiki/people/no-base.md": filed("person", '"home"', personBody, "No Base"),
+    "wiki/people/block-person.md":
       '---\ntitle: "Block Person"\nfamily: person\nsummary: "Invented block tags note."\ntags:\n- vault-pilot\n- junk\n---\n\n# Block Person\n\n## Context\n\nNeighbour.\n\n## Evidence\n\n- [a](b)\n',
-    "wiki/stray.md": filed("person", "vault-pilot", personBody),
+    "wiki/stray-person.md": filed(
+      "person",
+      "vault-pilot",
+      personBody,
+      "Stray Person",
+    ),
   });
   const before = fingerprint(folder);
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
@@ -229,13 +255,13 @@ test("check reports each folder, family and tag defect and nothing else", () => 
   expect(findings).toEqual([
     "wiki/areas/not-defined.md family-not-defined",
     "wiki/entities/old-folder.md unknown-folder",
-    "wiki/people/block.md unapproved-tag",
+    "wiki/people/block-person.md unapproved-tag",
     "wiki/people/no-base.md base-tag-missing",
-    "wiki/people/tags.md too-many-tags",
-    "wiki/people/tags.md unapproved-tag",
+    "wiki/people/tags-person.md too-many-tags",
+    "wiki/people/tags-person.md unapproved-tag",
     "wiki/products/no-family.md family-missing",
     "wiki/products/wrong-family.md family-mismatch",
-    "wiki/stray.md outside-family-folder",
+    "wiki/stray-person.md outside-family-folder",
   ]);
   expect(fingerprint(folder)).toBe(before);
 });

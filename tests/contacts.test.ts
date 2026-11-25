@@ -131,14 +131,14 @@ test("pet, place, inbox and archive notes pass the family check", () => {
   const projectBody =
     "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n";
   const folder = wikiFixture({
-    "wiki/pets/pip.md": record(
+    "wiki/pets/pip-invented.md": record(
       "pet",
       "Pip Invented",
       ['summary: "Invented pet."'],
       "[vault-pilot]",
       contextBody,
     ),
-    "wiki/places/harbour.md": record(
+    "wiki/places/harbour-invented.md": record(
       "place",
       "Harbour Invented",
       ['summary: "Invented place."'],
@@ -147,7 +147,7 @@ test("pet, place, inbox and archive notes pass the family check", () => {
     ),
     "wiki/inbox/copied.md": record(null, "Copied Invented", [], "[]"),
     "wiki/inbox/person.md": record("person", "Inbox Person Invented", [], "[]"),
-    "wiki/archive/old-trip.md": record(
+    "wiki/archive/old-trip-invented.md": record(
       "project",
       "Old Trip Invented",
       ['summary: "Invented archive project."'],
@@ -163,7 +163,7 @@ test("pet, place, inbox and archive notes pass the family check", () => {
 
 test("an archive note still needs the base tag, because only the inbox is unfiled", () => {
   const folder = wikiFixture({
-    "wiki/archive/old-trip.md": record(
+    "wiki/archive/old-trip-invented.md": record(
       "project",
       "Old Trip Invented",
       ['summary: "Invented archive project."'],

@@ -152,7 +152,7 @@ test("checkRecord judges a record against the family table it receives", () => {
 test("system and reference notes with arbitrary headings pass families check, and missing front matter is reported", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
-    "wiki/systems/setup.md": [
+    "wiki/systems/calendar-sync.md": [
       "---",
       "family: system",
       "tags: [vault-pilot]",
@@ -166,7 +166,7 @@ test("system and reference notes with arbitrary headings pass families check, an
       "Runs on launchd.",
       "",
     ].join("\n"),
-    "wiki/reference/lookup.md": [
+    "wiki/reference/colour-lookup.md": [
       "---",
       "family: reference",
       "tags: [vault-pilot]",
@@ -180,7 +180,8 @@ test("system and reference notes with arbitrary headings pass families check, an
       "Background is #011627.",
       "",
     ].join("\n"),
-    "wiki/systems/bare.md": "# Bare System\n\n## Notes\n\nNo front matter.\n",
+    "wiki/systems/bare-system.md":
+      "# Bare System\n\n## Notes\n\nNo front matter.\n",
   });
   const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
   const data = envelopeData(envelope);
@@ -192,8 +193,8 @@ test("system and reference notes with arbitrary headings pass families check, an
   ).sort();
   expect(exitCode).toBe(0);
   expect(findings).toEqual([
-    "wiki/systems/bare.md base-tag-missing",
-    "wiki/systems/bare.md family-missing",
-    "wiki/systems/bare.md summary-missing",
+    "wiki/systems/bare-system.md base-tag-missing",
+    "wiki/systems/bare-system.md family-missing",
+    "wiki/systems/bare-system.md summary-missing",
   ]);
 });
