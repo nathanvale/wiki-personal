@@ -37,6 +37,8 @@ test("render reproduces the approved family templates with the accepted family n
     "templates/place.md",
     "templates/product.md",
     "templates/project.md",
+    "templates/reference.md",
+    "templates/system.md",
   ]);
   expect(templates["templates/product.md"]).toBe(
     approved("product.md").replace("family: purchase", "family: product"),
@@ -100,6 +102,16 @@ test("render gives one gate heading rule per family folder, under the gate polic
       template: "templates/place.md",
       optional: ["Visits", "Open questions"],
     },
+    "wiki/systems/": {
+      family: "system",
+      template: "templates/system.md",
+      optional: [],
+    },
+    "wiki/reference/": {
+      family: "reference",
+      template: "templates/reference.md",
+      optional: [],
+    },
   });
 });
 
@@ -128,6 +140,8 @@ test("list reports the families, the tag rules and a table whose rows cannot col
     "organization wiki/organizations/",
     "pet wiki/pets/",
     "place wiki/places/",
+    "system wiki/systems/",
+    "reference wiki/reference/",
   ]);
   expect(data["baseTag"]).toBe("vault-pilot");
   expect(data["discoveryTags"]).toEqual(["home", "travel"]);
@@ -136,7 +150,7 @@ test("list reports the families, the tag rules and a table whose rows cannot col
     data["reservedFamilies"],
     "data.reservedFamilies",
   );
-  expect(reservedFamilies["wiki/systems/"]).toBe("system");
+  expect(reservedFamilies["wiki/areas/"]).toBe("area");
   const folders = [
     ...rows.map((row) => row.folder),
     ...Object.keys(reservedFamilies),
@@ -186,8 +200,8 @@ test("check reports each folder, family and tag defect and nothing else", () => 
     ),
     "wiki/products/no-family.md": filed(null, "vault-pilot", productBody),
     "wiki/entities/old-folder.md": filed("person", "vault-pilot", personBody),
-    "wiki/systems/not-defined.md": filed(
-      "system",
+    "wiki/areas/not-defined.md": filed(
+      "area",
       "vault-pilot",
       "## Purpose\n\nRun.\n",
     ),
@@ -213,6 +227,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
   expect(exitCode).toBe(0);
   expect(data["notes"]).toBe(10);
   expect(findings).toEqual([
+    "wiki/areas/not-defined.md family-not-defined",
     "wiki/entities/old-folder.md unknown-folder",
     "wiki/people/block.md unapproved-tag",
     "wiki/people/no-base.md base-tag-missing",
@@ -221,7 +236,6 @@ test("check reports each folder, family and tag defect and nothing else", () => 
     "wiki/products/no-family.md family-missing",
     "wiki/products/wrong-family.md family-mismatch",
     "wiki/stray.md outside-family-folder",
-    "wiki/systems/not-defined.md family-not-defined",
   ]);
   expect(fingerprint(folder)).toBe(before);
 });

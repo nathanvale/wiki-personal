@@ -209,11 +209,21 @@ export const families: readonly Family[] = [
       evidence,
     ],
   },
+  {
+    family: "system",
+    folder: "wiki/systems/",
+    extraProperties: [],
+    headings: [],
+  },
+  {
+    family: "reference",
+    folder: "wiki/reference/",
+    extraProperties: [],
+    headings: [],
+  },
 ];
 
 export const reservedFamilies: Readonly<Record<string, string>> = {
-  "wiki/systems/": "system",
-  "wiki/reference/": "reference",
   "wiki/areas/": "area",
   "wiki/source-artifacts/": "source-artifact",
 };

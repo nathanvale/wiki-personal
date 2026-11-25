@@ -188,7 +188,14 @@ contact_sources: []
 <!-- Link the original evidence for the retained facts. -->
 `;
 
-const addedFamilies = ["me", "organization", "pet", "place"];
+const addedFamilies = [
+  "me",
+  "organization",
+  "pet",
+  "place",
+  "system",
+  "reference",
+];
 
 function rendered(): Record<string, unknown> {
   return envelopeData(wiki("families", "render").envelope);
