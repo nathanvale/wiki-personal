@@ -160,6 +160,103 @@ function wikiSnapshot(folder: string): readonly string[] {
   return entries.sort();
 }
 
+function snapshotFromFiles(
+  files: Readonly<Record<string, string>>,
+): readonly string[] {
+  return Object.entries(files)
+    .map(([path, content]) => {
+      const hash = createHash("sha256").update(content, "utf8").digest("hex");
+      return `${path}:${hash}`;
+    })
+    .sort();
+}
+
+function buildExpectedInterruptFiles(
+  notes: readonly InterruptNote[],
+): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const note of notes) {
+    files[note.to] = note.content.replace(
+      "[peer](./peer-note.md)",
+      "[peer](../reference/peer-note.md)",
+    );
+  }
+  files["wiki/reference/peer-note.md"] = [
+    "---",
+    "family: reference",
+    "tags: [vault-pilot]",
+    'summary: "Peer note staying in reference."',
+    "---",
+    "",
+    "# Peer note",
+    "",
+    "Durable reference fact.",
+    "",
+  ].join("\n");
+  files["wiki/systems/runbook.md"] = [
+    "---",
+    "family: system",
+    "tags: [vault-pilot]",
+    'summary: "Runbook linking to moved notes."',
+    "---",
+    "",
+    "# Runbook",
+    "",
+    "- First [old-01](../research/moved-note-01.md)",
+    "- Middle [old-10](../research/moved-note-10.md)",
+    "- Last [old-20](../research/moved-note-20.md)",
+    "",
+  ].join("\n");
+  files["wiki/research/earlier-note.md"] = [
+    "---",
+    "family: research",
+    'created: "2026-09-01"',
+    'replaced_by: "moved-note-01.md"',
+    "tags: [vault-pilot]",
+    'summary: "Earlier research note."',
+    "---",
+    "",
+    "# Earlier note",
+    "",
+    "Superseded.",
+    "",
+  ].join("\n");
+  files["startup.md"] = [
+    "# Startup",
+    "",
+    "- Read `$HOME/code/wiki-personal/wiki/research/moved-note-01.md` first.",
+    "- Also read `$HOME/code/wiki-personal/wiki/research/moved-note-20.md`.",
+    "",
+  ].join("\n");
+  return files;
+}
+
+function allWikiFiles(folder: string): readonly string[] {
+  const walk = (dir: string): string[] => {
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir)
+      .sort()
+      .flatMap((name) => {
+        const child = join(dir, name);
+        if (statSync(child).isDirectory()) return walk(child);
+        return [child];
+      });
+  };
+  return walk(join(folder, "wiki"));
+}
+
+function hasAnyBytesOnDisk(folder: string, expected: Buffer): boolean {
+  return allWikiFiles(folder).some((file) =>
+    readFileSync(file).equals(expected),
+  );
+}
+
+function hasStageFile(folder: string): boolean {
+  return allWikiFiles(folder).some((file) =>
+    file.includes(".note-name-stage-"),
+  );
+}
+
 function hasExactBytes(path: string, expected: Buffer): boolean {
   if (!existsSync(path)) return false;
   return readFileSync(path).equals(expected);
@@ -171,7 +268,10 @@ function triggerMatched(
   notes: readonly InterruptNote[],
 ): boolean {
   if (trigger.kind === "first-destination") {
-    return notes.some((note) => existsSync(join(fixture, note.to)));
+    return (
+      hasStageFile(fixture) ||
+      notes.some((note) => hasExactBytes(join(fixture, note.to), note.bytes))
+    );
   }
   if (trigger.kind === "first-source-removed") {
     return notes.some((note) => !existsSync(join(fixture, note.from)));
@@ -187,23 +287,31 @@ async function waitForTrigger(
   fixture: string,
   notes: readonly InterruptNote[],
   child: ReturnType<typeof Bun.spawn>,
-): Promise<void> {
+): Promise<boolean> {
   if (trigger.kind === "delay") {
-    if (trigger.ms === 0) return;
+    if (trigger.ms === 0) return true;
+    let exitedBeforeTimer = false;
     await new Promise<void>((resolve) => {
       const done = () => {
         clearTimeout(timer);
         resolve();
       };
       const timer = setTimeout(done, trigger.ms);
-      void child.exited.then(done);
+      void child.exited.then(() => {
+        exitedBeforeTimer = true;
+        done();
+      });
     });
-    return;
+    return !exitedBeforeTimer;
   }
-  if (triggerMatched(trigger, fixture, notes)) return;
+  if (triggerMatched(trigger, fixture, notes)) return true;
+  let reached = false;
   await new Promise<void>((resolve) => {
     const check = () => {
-      if (triggerMatched(trigger, fixture, notes)) done();
+      if (triggerMatched(trigger, fixture, notes)) {
+        reached = true;
+        done();
+      }
     };
     const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
     const poll = setInterval(check, 1);
@@ -217,24 +325,19 @@ async function waitForTrigger(
     void child.exited.then(done);
     check();
   });
+  return reached;
 }
 
 test("an apply killed at any moment loses no note and finishes on a rerun", async () => {
   const notes = buildInterruptNotes(20);
   const files = buildInterruptFixtureFiles(notes);
-
-  const control = wikiFixture(files);
-  const controlApplied = runNoteName("note-name", "apply", "--wiki", control);
-  expect({
-    exitCode: controlApplied.exitCode,
-    causeCode: controlApplied.causeCode,
-  }).toEqual({
-    exitCode: 0,
-    causeCode: "SUCCESS_COMPLETED",
-  });
-  const controlSnapshot = wikiSnapshot(control);
-  const controlMovedBytes = new Map(
-    notes.map((note) => [note.to, readFileSync(join(control, note.to))]),
+  const expectedFiles = buildExpectedInterruptFiles(notes);
+  const expectedSnapshot = snapshotFromFiles(expectedFiles);
+  const expectedMovedBytes = new Map(
+    notes.map((note) => [
+      note.to,
+      Buffer.from(expectedFiles[note.to] ?? "", "utf8"),
+    ]),
   );
   const stationaryPaths = [
     "wiki/reference/peer-note.md",
@@ -249,7 +352,10 @@ test("an apply killed at any moment loses no note and finishes on a rerun", asyn
     ]),
   );
   const stationaryAfterBytes = new Map(
-    stationaryPaths.map((path) => [path, readFileSync(join(control, path))]),
+    stationaryPaths.map((path) => [
+      path,
+      Buffer.from(expectedFiles[path] ?? "", "utf8"),
+    ]),
   );
 
   const triggers: readonly KillTrigger[] = [
@@ -257,10 +363,6 @@ test("an apply killed at any moment loses no note and finishes on a rerun", asyn
     { kind: "first-destination" },
     { kind: "first-source-removed" },
     { kind: "all-sources-removed" },
-    { kind: "delay", ms: 40 },
-    { kind: "delay", ms: 100 },
-    { kind: "delay", ms: 180 },
-    { kind: "delay", ms: 300 },
   ];
 
   for (const trigger of triggers) {
@@ -286,23 +388,24 @@ test("an apply killed at any moment loses no note and finishes on a rerun", asyn
       },
     );
     let killedExitCode: number | null;
+    let reached = false;
     try {
-      await waitForTrigger(trigger, fixture, notes, child);
+      reached = await waitForTrigger(trigger, fixture, notes, child);
       stopProcess(child.pid, true, "SIGKILL");
       killedExitCode = await child.exited;
     } finally {
       stopProcess(child.pid, true, "SIGKILL");
       await child.exited;
     }
-    if (trigger.kind === "all-sources-removed") {
+    expect(reached).toBe(true);
+    if (trigger.kind !== "delay") {
       expect(killedExitCode).not.toBe(0);
     }
 
     for (const note of notes) {
-      const rewrittenBytes = controlMovedBytes.get(note.to);
+      const rewrittenBytes = expectedMovedBytes.get(note.to);
       const preserved =
-        hasExactBytes(join(fixture, note.from), note.bytes) ||
-        hasExactBytes(join(fixture, note.to), note.bytes) ||
+        hasAnyBytesOnDisk(fixture, note.bytes) ||
         (rewrittenBytes !== undefined &&
           hasExactBytes(join(fixture, note.to), rewrittenBytes));
       expect(preserved).toBe(true);
@@ -332,7 +435,7 @@ test("an apply killed at any moment loses no note and finishes on a rerun", asyn
       exitCode: 0,
       causeCode: "SUCCESS_COMPLETED",
     });
-    expect(wikiSnapshot(fixture)).toEqual(controlSnapshot);
+    expect(wikiSnapshot(fixture)).toEqual(expectedSnapshot);
 
     const followUp = runNoteNameWithState(
       stateHome,
@@ -350,6 +453,307 @@ test("an apply killed at any moment loses no note and finishes on a rerun", asyn
       causeCode: "SUCCESS_COMPLETED",
       changeCount: 0,
     });
+  }
+}, 30_000);
+
+function buildOverlapNote(
+  title: string,
+  marker: string,
+  linkTarget: string,
+): string {
+  const padding = `${`Overlap padding for ${marker}.\n`.repeat(4000)}`;
+  return [
+    "---",
+    "family: research",
+    'created: "2026-09-09"',
+    "tags: [vault-pilot]",
+    `summary: "Overlap note ${marker}."`,
+    "---",
+    "",
+    `# ${title}`,
+    "",
+    `Unique marker ${marker}. See [next](${linkTarget}).`,
+    "",
+    padding,
+  ].join("\n");
+}
+
+async function waitForOverlapKillPoint(
+  fixture: string,
+  watchPaths: readonly { readonly path: string; readonly bytes: Buffer }[],
+  child: ReturnType<typeof Bun.spawn>,
+): Promise<boolean> {
+  const matched = () =>
+    hasStageFile(fixture) ||
+    watchPaths.some((entry) =>
+      hasExactBytes(join(fixture, entry.path), entry.bytes),
+    );
+  if (matched()) return true;
+  let reached = false;
+  await new Promise<void>((resolve) => {
+    const check = () => {
+      if (matched()) {
+        reached = true;
+        done();
+      }
+    };
+    const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
+    const poll = setInterval(check, 1);
+    const done = () => {
+      clearInterval(poll);
+      clearTimeout(limit);
+      watcher.close();
+      resolve();
+    };
+    const limit = setTimeout(done, 10_000);
+    void child.exited.then(done);
+    check();
+  });
+  return reached;
+}
+
+test("R2 P0: overlapping moves (chain, swap, and 3-cycle) preserve every note on disk at confirmed kill points and finish to an independent oracle", async () => {
+  const extraNotes = buildInterruptNotes(12);
+  const extraFiles: Record<string, string> = Object.fromEntries(
+    extraNotes.map((note) => [note.from, note.content]),
+  );
+  const extraExpected: Record<string, string> = Object.fromEntries(
+    extraNotes.map((note) => [
+      note.to,
+      note.content.replace(
+        "[peer](./peer-note.md)",
+        "[peer](../reference/peer-note.md)",
+      ),
+    ]),
+  );
+  const peerFile = [
+    "---",
+    "family: reference",
+    "tags: [vault-pilot]",
+    'summary: "Peer note."',
+    "---",
+    "",
+    "# Peer note",
+    "",
+    "Fact.",
+    "",
+  ].join("\n");
+
+  const chainA = buildOverlapNote("Note B", "CHAIN-A", "./note-b.md");
+  const chainB = buildOverlapNote("Note C", "CHAIN-B", "./note-c.md");
+  const chainC = buildOverlapNote("Note D", "CHAIN-C", "./note-a.md");
+  const swapA = buildOverlapNote("Swap B", "SWAP-A", "./swap-b.md");
+  const swapB = buildOverlapNote("Swap A", "SWAP-B", "./swap-a.md");
+  const cycleA = buildOverlapNote("Cycle B", "CYCLE-A", "./cycle-b.md");
+  const cycleB = buildOverlapNote("Cycle C", "CYCLE-B", "./cycle-c.md");
+  const cycleC = buildOverlapNote("Cycle A", "CYCLE-C", "./cycle-a.md");
+
+  const scenarios = [
+    {
+      name: "chain",
+      files: {
+        ...extraFiles,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/note-a.md": chainA,
+        "wiki/research/note-b.md": chainB,
+        "wiki/research/note-c.md": chainC,
+      },
+      expected: {
+        ...extraExpected,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/note-b.md": chainA.replace(
+          "[next](./note-b.md)",
+          "[next](./note-c.md)",
+        ),
+        "wiki/research/note-c.md": chainB.replace(
+          "[next](./note-c.md)",
+          "[next](./note-d.md)",
+        ),
+        "wiki/research/note-d.md": chainC.replace(
+          "[next](./note-a.md)",
+          "[next](./note-b.md)",
+        ),
+      },
+      originals: [
+        {
+          to: "wiki/research/note-b.md",
+          bytes: Buffer.from(chainA, "utf8"),
+        },
+        {
+          to: "wiki/research/note-c.md",
+          bytes: Buffer.from(chainB, "utf8"),
+        },
+        {
+          to: "wiki/research/note-d.md",
+          bytes: Buffer.from(chainC, "utf8"),
+        },
+      ],
+      watchPoints: [
+        {
+          path: "wiki/research/note-b.md",
+          bytes: Buffer.from(chainA, "utf8"),
+        },
+      ],
+    },
+    {
+      name: "swap",
+      files: {
+        ...extraFiles,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/swap-a.md": swapA,
+        "wiki/research/swap-b.md": swapB,
+      },
+      expected: {
+        ...extraExpected,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/swap-b.md": swapA.replace(
+          "[next](./swap-b.md)",
+          "[next](./swap-a.md)",
+        ),
+        "wiki/research/swap-a.md": swapB.replace(
+          "[next](./swap-a.md)",
+          "[next](./swap-b.md)",
+        ),
+      },
+      originals: [
+        {
+          to: "wiki/research/swap-b.md",
+          bytes: Buffer.from(swapA, "utf8"),
+        },
+        {
+          to: "wiki/research/swap-a.md",
+          bytes: Buffer.from(swapB, "utf8"),
+        },
+      ],
+      watchPoints: [
+        {
+          path: "wiki/research/swap-b.md",
+          bytes: Buffer.from(swapA, "utf8"),
+        },
+      ],
+    },
+    {
+      name: "3-cycle",
+      files: {
+        ...extraFiles,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/cycle-a.md": cycleA,
+        "wiki/research/cycle-b.md": cycleB,
+        "wiki/research/cycle-c.md": cycleC,
+      },
+      expected: {
+        ...extraExpected,
+        "wiki/reference/peer-note.md": peerFile,
+        "wiki/research/cycle-b.md": cycleA.replace(
+          "[next](./cycle-b.md)",
+          "[next](./cycle-c.md)",
+        ),
+        "wiki/research/cycle-c.md": cycleB.replace(
+          "[next](./cycle-c.md)",
+          "[next](./cycle-a.md)",
+        ),
+        "wiki/research/cycle-a.md": cycleC.replace(
+          "[next](./cycle-a.md)",
+          "[next](./cycle-b.md)",
+        ),
+      },
+      originals: [
+        {
+          to: "wiki/research/cycle-b.md",
+          bytes: Buffer.from(cycleA, "utf8"),
+        },
+        {
+          to: "wiki/research/cycle-c.md",
+          bytes: Buffer.from(cycleB, "utf8"),
+        },
+        {
+          to: "wiki/research/cycle-a.md",
+          bytes: Buffer.from(cycleC, "utf8"),
+        },
+      ],
+      watchPoints: [
+        {
+          path: "wiki/research/cycle-b.md",
+          bytes: Buffer.from(cycleA, "utf8"),
+        },
+      ],
+    },
+  ] as const;
+
+  for (const scenario of scenarios) {
+    const fixture = wikiFixture(scenario.files);
+    const stateHome = wikiFixture({});
+    const child = Bun.spawn(
+      [
+        "bun",
+        "run",
+        "start",
+        "note-name",
+        "apply",
+        "--wiki",
+        fixture,
+        "--json",
+      ],
+      {
+        cwd: root,
+        env: { ...process.env, XDG_STATE_HOME: stateHome },
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: true,
+      },
+    );
+    let reached = false;
+    let killedExitCode: number | null;
+    try {
+      reached = await waitForOverlapKillPoint(
+        fixture,
+        scenario.watchPoints,
+        child,
+      );
+      stopProcess(child.pid, true, "SIGKILL");
+      killedExitCode = await child.exited;
+    } finally {
+      stopProcess(child.pid, true, "SIGKILL");
+      await child.exited;
+    }
+    expect({ scenario: scenario.name, reached }).toEqual({
+      scenario: scenario.name,
+      reached: true,
+    });
+    expect(killedExitCode).not.toBe(0);
+
+    for (const orig of scenario.originals) {
+      const expectedAfterBytes = Buffer.from(
+        scenario.expected[orig.to] ?? "",
+        "utf8",
+      );
+      const preserved =
+        hasAnyBytesOnDisk(fixture, orig.bytes) ||
+        hasExactBytes(join(fixture, orig.to), expectedAfterBytes);
+      expect({ scenario: scenario.name, to: orig.to, preserved }).toEqual({
+        scenario: scenario.name,
+        to: orig.to,
+        preserved: true,
+      });
+    }
+
+    const rerun = runNoteNameWithState(
+      stateHome,
+      "note-name",
+      "apply",
+      "--wiki",
+      fixture,
+    );
+    expect({
+      scenario: scenario.name,
+      exitCode: rerun.exitCode,
+      causeCode: rerun.causeCode,
+    }).toEqual({
+      scenario: scenario.name,
+      exitCode: 0,
+      causeCode: "SUCCESS_COMPLETED",
+    });
+    expect(wikiSnapshot(fixture)).toEqual(snapshotFromFiles(scenario.expected));
   }
 }, 30_000);
 

@@ -71,3 +71,86 @@ test("AC-09: startup.md routes pass on the real repository and fail on missing f
     },
   ]);
 });
+
+test("R2 P1: startup.md anchor checks use rendered headings, ignoring comments and indented fences while accepting Setext headings", () => {
+  const commentedHeading = wikiFixture({
+    "wiki/systems/browser-access.md": [
+      "---",
+      "family: system",
+      "---",
+      "",
+      "# Browser Access",
+      "",
+      "<!--",
+      "## Ghost",
+      "-->",
+      "",
+    ].join("\n"),
+    "startup.md": [
+      "# Startup",
+      "",
+      "- Read `$HOME/code/wiki-personal/wiki/systems/browser-access.md#ghost`.",
+      "",
+    ].join("\n"),
+  });
+  expect(checkStartupRoutes(commentedHeading)).toEqual([
+    {
+      route: "$HOME/code/wiki-personal/wiki/systems/browser-access.md#ghost",
+      reason: "anchor #ghost does not exist in wiki/systems/browser-access.md",
+    },
+  ]);
+
+  const indentedFenceHeading = wikiFixture({
+    "wiki/systems/browser-access.md": [
+      "---",
+      "family: system",
+      "---",
+      "",
+      "# Browser Access",
+      "",
+      "   ```markdown",
+      "   ## Fenced Ghost",
+      "   ```",
+      "",
+    ].join("\n"),
+    "startup.md": [
+      "# Startup",
+      "",
+      "- Read `$HOME/code/wiki-personal/wiki/systems/browser-access.md#fenced-ghost`.",
+      "",
+    ].join("\n"),
+  });
+  expect(checkStartupRoutes(indentedFenceHeading)).toEqual([
+    {
+      route:
+        "$HOME/code/wiki-personal/wiki/systems/browser-access.md#fenced-ghost",
+      reason:
+        "anchor #fenced-ghost does not exist in wiki/systems/browser-access.md",
+    },
+  ]);
+
+  const setextHeading = wikiFixture({
+    "wiki/systems/browser-access.md": [
+      "---",
+      "family: system",
+      "---",
+      "",
+      "Browser Access",
+      "==============",
+      "",
+      "Setext Section",
+      "--------------",
+      "",
+      "Details.",
+      "",
+    ].join("\n"),
+    "startup.md": [
+      "# Startup",
+      "",
+      "- Read `$HOME/code/wiki-personal/wiki/systems/browser-access.md#browser-access`.",
+      "- Read `$HOME/code/wiki-personal/wiki/systems/browser-access.md#setext-section`.",
+      "",
+    ].join("\n"),
+  });
+  expect(checkStartupRoutes(setextHeading)).toEqual([]);
+});
