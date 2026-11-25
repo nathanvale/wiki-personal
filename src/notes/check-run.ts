@@ -61,6 +61,7 @@ export type NotesCheckContext = {
   readonly configOverride?: string | undefined;
   readonly budgetMilliseconds: number;
   readonly timeoutMilliseconds?: number;
+  readonly routeName?: string;
   readonly programs: ProgramsCapability;
   readonly diagnostics: DiagnosticsCapability;
   readonly parsePath: (value: string) => ParsedPath;
@@ -116,7 +117,8 @@ function buildCheckOutcome(options: {
     budgetExceeded ? "error" : "info",
   );
 
-  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (note check reads every Markdown file there, whatever .gitignore says), and run note check again.`;
+  const routeName = request.routeName ?? "note check";
+  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (${routeName} reads every Markdown file there, whatever .gitignore says), and run ${routeName} again.`;
   const primary = groups[0];
   if (primary === undefined) {
     if (budgetExceeded) {
@@ -158,6 +160,7 @@ function buildCheckOutcome(options: {
 export async function runNotesCheck(
   request: NotesCheckContext,
 ): Promise<NotesCheckOutcome> {
+  const routeName = request.routeName ?? "note check";
   if (!isWikiRoot(request.wikiRoot)) {
     return {
       kind: "refused",
@@ -172,8 +175,7 @@ export async function runNotesCheck(
       kind: "refused",
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message:
-        "The templates/ folder in that wiki root is a symlink, and note check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run note check again.",
+      message: `The templates/ folder in that wiki root is a symlink, and ${routeName} does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run ${routeName} again.`,
     };
   }
   const configPath =
@@ -213,6 +215,7 @@ export async function runNotesCheck(
     programs: request.programs,
     diagnostics: request.diagnostics,
     executable,
+    routeName,
   });
   if (!versionCheck.ok) return versionCheck.outcome;
 
@@ -229,7 +232,7 @@ export async function runNotesCheck(
     return {
       kind: "refused",
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run note check again.`,
+      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run ${routeName} again.`,
     };
   }
   if (owned.kind === "linked") {
@@ -237,7 +240,7 @@ export async function runNotesCheck(
       kind: "refused",
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `${owned.linkedPath} is a symlink inside the wiki root, and note check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run note check again.`,
+      message: `${owned.linkedPath} is a symlink inside the wiki root, and ${routeName} does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run ${routeName} again.`,
     };
   }
   const executed = await runRumdlCheck({
@@ -249,6 +252,7 @@ export async function runNotesCheck(
     rumdlVersion: versionCheck.version,
     timeoutMilliseconds:
       request.timeoutMilliseconds ?? defaultNotesTimeoutMilliseconds,
+    routeName,
   });
   if (!executed.ok) return executed.outcome;
 

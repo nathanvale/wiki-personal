@@ -5,9 +5,19 @@ import {
 
 type NotesEnvironment = Readonly<Record<string, string | undefined>>;
 
+type ProblemFormatter = (routeName: string) => string;
+
 type ParsedOverride<Value> = {
   readonly value: Value;
-  readonly problem: string | null;
+  readonly problem: ProblemFormatter | null;
+};
+
+type StoredOverrides = {
+  readonly rumdlPath: string | undefined;
+  readonly configPath: string | undefined;
+  readonly budgetMilliseconds: number;
+  readonly timeoutMilliseconds: number;
+  readonly problemFormatters: readonly ProblemFormatter[];
 };
 
 type NotesOverrides = {
@@ -18,12 +28,12 @@ type NotesOverrides = {
   readonly problems: readonly string[];
 };
 
-let overrides: NotesOverrides = {
+let overrides: StoredOverrides = {
   rumdlPath: undefined,
   configPath: undefined,
   budgetMilliseconds: defaultNotesBudgetMilliseconds,
   timeoutMilliseconds: defaultNotesTimeoutMilliseconds,
-  problems: [],
+  problemFormatters: [],
 };
 
 const wholePositiveNumber = /^[1-9][0-9]*$/;
@@ -39,7 +49,8 @@ function pathOverride(
   }
   return {
     value: undefined,
-    problem: `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run note check again.`,
+    problem: (routeName) =>
+      `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run ${routeName} again.`,
   };
 }
 
@@ -54,7 +65,8 @@ function millisecondsOverride(
   if (Number.isSafeInteger(parsed)) return { value: parsed, problem: null };
   return {
     value: fallback,
-    problem: `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run note check again.`,
+    problem: (routeName) =>
+      `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run ${routeName} again.`,
   };
 }
 
@@ -84,12 +96,18 @@ export function useNotesCheckEnvironment(environment: NotesEnvironment): void {
     configPath: configPath.value,
     budgetMilliseconds: budget.value,
     timeoutMilliseconds: timeout.value,
-    problems: [rumdlPath, configPath, budget, timeout].flatMap((parsed) =>
-      parsed.problem === null ? [] : [parsed.problem],
+    problemFormatters: [rumdlPath, configPath, budget, timeout].flatMap(
+      (parsed) => (parsed.problem === null ? [] : [parsed.problem]),
     ),
   };
 }
 
-export function notesCheckOverrides(): NotesOverrides {
-  return overrides;
+export function notesCheckOverrides(routeName = "note check"): NotesOverrides {
+  return {
+    rumdlPath: overrides.rumdlPath,
+    configPath: overrides.configPath,
+    budgetMilliseconds: overrides.budgetMilliseconds,
+    timeoutMilliseconds: overrides.timeoutMilliseconds,
+    problems: overrides.problemFormatters.map((format) => format(routeName)),
+  };
 }
