@@ -221,37 +221,37 @@ _Avoid_: policy (unqualified), config (for this file), gate (unqualified: the te
 One thing a check reports about one path, with a kind and a detail.
 _Avoid_: issue, problem, violation, error
 
-**Notes check**:
+**Note check**:
 The check that runs the pinned rumdl Markdown linter over a wiki root's notes
 and family templates and fails on any Markdown finding. It names each file to
 rumdl, so an ignore file such as `.gitignore` cannot hide one. It leaves out
 the inbox folder and refuses a symlink inside the wiki folder or the
 `templates/` folder.
-_Avoid_: lint (the engine owns Lint), markdown lint
+_Avoid_: lint (the engine owns Lint), markdown lint, notes check
 
 **Checked file**:
-One Markdown file that the notes check gave rumdl by name. A file counts when
+One Markdown file that the note check gave rumdl by name. A file counts when
 it sits under the wiki folder or the `templates/` folder, has an extension that
 rumdl treats as Markdown, such as `.md` or `.markdown` in any case, and is not
 excluded by the rumdl settings file, which excludes the inbox folder. The
 count of checked files is the check's `filesChecked`.
 
 **Markdown finding**:
-A finding of the notes check: one rumdl rule that one note or family template
+A finding of the note check: one rumdl rule that one note or family template
 breaks at one line. The check groups Markdown findings by cause code, and each
 one carries a repair.
 _Avoid_: lint error
 
 **Skipped outside link**:
 A relative link in a checked file whose target lies outside the wiki root,
-such as a link back to an old vault. The notes check does not report it as a
+such as a link back to an old vault. The note check does not report it as a
 Markdown finding. It lists the link under `externalLinksSkipped` instead.
 _Avoid_: external link (for the skipped link: any web link is external)
 
 **Absolute link**:
 A link or image in a filed record whose target does not move with the wiki: a
 `file:` URL in any letter case, or a path that starts with `/`, `\`, `~` or a
-Windows drive letter. The families check reads each target the way the
+Windows drive letter. The family check reads each target the way the
 Markdown renderer does, after it decodes entities: Markdown links and images,
 and raw HTML `<a href>` and `<img src>`. It reports each absolute one and asks
 for a path relative to the record's folder. Web links, mail links, in-page
@@ -259,7 +259,7 @@ anchors, and text inside code or HTML comments are not absolute links. The
 inbox folder is not checked.
 _Avoid_: broken link (the target can exist on this Mac), external link
 
-**Contacts check**:
+**Contact check**:
 The read-only check of each person note's Contact source against Google
 contacts, through gog. It reads filed records in `wiki/people/` and person
 cards in the inbox folder. A note with a Google contact source is agree when
@@ -278,7 +278,7 @@ Its refusal causes `DOMAIN_CONTACTS_GOG_MISSING`,
 narrower than the Google Contacts skill's single
 `DOMAIN_CONTACTS_GOG_UNAVAILABLE` on purpose: each carries its own repair, so
 do not align them.
-_Avoid_: contact sync (for the check: it writes nothing)
+_Avoid_: contact sync (for the check: it writes nothing), contacts check
 
 **Drift**:
 A finding that an installed family template or heading rule differs from the
@@ -301,18 +301,18 @@ move needs. `note-name plan` lists name changes without writing;
 `note-name apply` makes them.
 
 **`name-mismatch`**:
-A families check finding when a filed note's base name differs from the one its
+A family check finding when a filed note's base name differs from the one its
 title gives, or when its title gives no name.
 
 **`created-missing`**:
-A families check finding when a research note has no ISO `created` date
+A family check finding when a research note has no ISO `created` date
 (`YYYY-MM-DD`).
 
 **`shared-note-name`**:
-A families check finding when two or more filed notes share a base name.
+A family check finding when two or more filed notes share a base name.
 
 **`replaced-by-unresolved`**:
-A families check finding when `replaced_by` names no existing research note, or
+A family check finding when `replaced_by` names no existing research note, or
 names one whose `created` date is earlier than the note's own `created` date.
 
 **Collision**:
@@ -388,7 +388,7 @@ least three commits over thirty days before any section is called untouched.
 
 **Source locator**:
 Where a source itself can be found, such as a Gmail message, as the source
-ledger records it. Find record answers a source locator with the records that
+ledger records it. Record find answers a source locator with the records that
 the source's ledger row lists.
 
 **Tool status**:
