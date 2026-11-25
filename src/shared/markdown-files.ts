@@ -3,16 +3,12 @@ import {
   constants,
   existsSync,
   lstatSync,
-  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
-  rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import {
   asWritten,
   bodyOf,
@@ -30,8 +26,6 @@ import type {
   MarkdownSection,
   Note,
 } from "./markdown-sections.ts";
-import { stagePathForMove } from "./note-hashes.ts";
-import type { MoveSnapshot } from "./note-hashes.ts";
 import {
   errorCode,
   errorReason,
@@ -313,10 +307,6 @@ export function pathExistsInWiki(
   return existsSync(join(wikiRoot, relativePath));
 }
 
-export function isFileInWiki(wikiRoot: string, relativePath: string): boolean {
-  return isFile(join(wikiRoot, relativePath));
-}
-
 export function blockingParentPath(
   wikiRoot: string,
   relativePath: string,
@@ -344,107 +334,4 @@ export function readWikiMarkdownTexts(
   return new Map(
     paths.map((path) => [path, readFileSync(join(wikiRoot, path), "utf8")]),
   );
-}
-
-export function readBytesInWiki(
-  wikiRoot: string,
-  relativePath: string,
-): Buffer {
-  return readFileSync(join(wikiRoot, relativePath));
-}
-
-const atomicTempSuffix = ".note-name-tmp";
-
-function tempPathFor(destination: string): string {
-  return `${destination}${atomicTempSuffix}`;
-}
-
-function writeFileAtomicVerified(destination: string, bytes: Buffer): void {
-  const temp = tempPathFor(destination);
-  writeFileSync(temp, bytes);
-  if (!readFileSync(temp).equals(bytes)) {
-    rmSync(temp, { force: true });
-    throw new Error(`Temporary read-back mismatch for ${destination}.`);
-  }
-  renameSync(temp, destination);
-  if (!readFileSync(destination).equals(bytes)) {
-    throw new Error(`Destination read-back mismatch for ${destination}.`);
-  }
-}
-
-export function applyMovesOnDisk(
-  wikiRoot: string,
-  moves: readonly { readonly from: string; readonly to: string }[],
-  stagePaths?: ReadonlyMap<string, string>,
-): readonly MoveSnapshot[] {
-  for (const move of moves) {
-    mkdirSync(dirname(join(wikiRoot, move.to)), { recursive: true });
-  }
-  const targets = new Set(moves.map((move) => move.to));
-  const entries = moves.map((move) => {
-    const stage =
-      stagePaths?.get(move.from) ?? stagePathForMove(move.from, move.to);
-    const bytes = readFileSync(join(wikiRoot, move.from));
-    return { from: move.from, to: move.to, stage, bytes };
-  });
-  for (const entry of entries) {
-    renameSync(join(wikiRoot, entry.from), join(wikiRoot, entry.stage));
-  }
-  for (const entry of entries) {
-    renameSync(join(wikiRoot, entry.stage), join(wikiRoot, entry.to));
-    rmSync(tempPathFor(join(wikiRoot, entry.to)), { force: true });
-  }
-  for (const entry of entries) {
-    if (!targets.has(entry.from)) {
-      rmSync(tempPathFor(join(wikiRoot, entry.from)), { force: true });
-    }
-  }
-  return entries.map(({ from, to, bytes }) => ({ from, to, bytes }));
-}
-
-export function verifyMovesOnDisk(
-  wikiRoot: string,
-  snapshots: readonly MoveSnapshot[],
-  stagePaths?: ReadonlyMap<string, string>,
-): boolean {
-  const targets = new Set(snapshots.map((snapshot) => snapshot.to));
-  for (const snapshot of snapshots) {
-    const destination = join(wikiRoot, snapshot.to);
-    if (!existsSync(destination)) return false;
-    if (!readFileSync(destination).equals(snapshot.bytes)) return false;
-    const stage =
-      stagePaths?.get(snapshot.from) ??
-      stagePathForMove(snapshot.from, snapshot.to);
-    if (existsSync(join(wikiRoot, stage))) return false;
-    if (
-      !targets.has(snapshot.from) &&
-      existsSync(join(wikiRoot, snapshot.from))
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
-export function applyTextUpdatesOnDisk(
-  wikiRoot: string,
-  updates: ReadonlyMap<string, string>,
-): void {
-  for (const [relativePath, content] of updates) {
-    const full = join(wikiRoot, relativePath);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileAtomicVerified(full, Buffer.from(content, "utf8"));
-  }
-}
-
-export function verifyTextUpdatesOnDisk(
-  wikiRoot: string,
-  updates: ReadonlyMap<string, string>,
-): boolean {
-  for (const [relativePath, content] of updates) {
-    const full = join(wikiRoot, relativePath);
-    if (!existsSync(full)) return false;
-    if (readFileSync(full, "utf8") !== content) return false;
-  }
-  return true;
 }
