@@ -8,7 +8,7 @@ import {
 import { sha256Bytes, stagePathForMove } from "../shared/note-hashes.ts";
 import type { NoteMove } from "./planner.ts";
 
-export const keptOriginalsFolder = ".note-name-originals";
+const keptOriginalsFolder = ".note-name-originals";
 
 const tempSuffix = ".note-name-tmp";
 
@@ -37,7 +37,7 @@ export type KeepResult =
   | { readonly kind: "kept"; readonly record: ApplyRecord }
   | { readonly kind: "failed"; readonly message: string };
 
-export function touchedPaths(
+function touchedPaths(
   moves: readonly NoteMove[],
   fileUpdates: ReadonlyMap<string, string>,
 ): readonly string[] {
@@ -140,6 +140,18 @@ export function keptLocations(
         ? file.kept
         : `kept copy missing or changed: ${file.kept}`,
   }));
+}
+
+export function keptRecordHolds(
+  wikiRoot: string,
+  record: ApplyRecord,
+): boolean {
+  return (
+    compareWithRecord(wikiRoot, record).length === 0 &&
+    record.files.every(
+      (file) => sha256InWiki(wikiRoot, file.kept) === file.hash,
+    )
+  );
 }
 
 export function restoreOriginals(

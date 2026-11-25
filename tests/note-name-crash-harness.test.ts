@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  crashScenarios,
-  runScenarioHarness,
-} from "./support/note-name-crash.ts";
+import { runScenarioHarness } from "./support/note-name-crash.ts";
+import { crashScenarios } from "./support/note-name-crash-scenarios.ts";
 
 for (const scenario of crashScenarios) {
   test(`note-name apply stopped after each file change in the ${scenario.name} set keeps every original, names it, and runs again to the control result once restored`, async () => {

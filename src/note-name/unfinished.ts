@@ -82,8 +82,8 @@ export async function unfinishedCaseForOperation(
   return describeCase(operationId, wikiKey.slice(4), item.history.revisions);
 }
 
-export const restoreRule =
-  "Copy each kept original back to its path (or restore the wiki from git) and remove each leftover file; note-name apply then runs again.";
+const restoreRule =
+  "Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name apply then runs again.";
 
 export function formatUnresolvedMessage(
   unfinished: UnfinishedNoteName,

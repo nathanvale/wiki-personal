@@ -10,13 +10,13 @@ import {
   originalHashes,
   planArgs,
   restoreFromReport,
-  rewriteHeavyScenario,
   sha256,
   treeDifference,
   treeSnapshot,
   unfinishedReports,
 } from "./support/note-name-crash.ts";
 import type { CrashCase } from "./support/note-name-crash.ts";
+import { rewriteHeavyScenario } from "./support/note-name-crash-scenarios.ts";
 
 const stageMark = ".note-name-stage-";
 

@@ -117,7 +117,7 @@ export function noteNamePlanFor(state?: StateAddon) {
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
         trigger: "An earlier note-name apply for this wiki never finished.",
         repairAction:
-          "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git) and remove each leftover file; note-name plan and apply then run again.",
+          "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name plan and apply then run again.",
         guidance: {
           handoff: {
             owner: "human",

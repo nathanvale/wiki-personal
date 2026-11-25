@@ -20,9 +20,11 @@ import {
 import {
   encodeApplyRecord,
   keepOriginals,
+  keptRecordHolds,
   removeKeptOriginals,
   restoreOriginals,
 } from "./kept-originals.ts";
+import type { ApplyRecord } from "./kept-originals.ts";
 import { planNoteNames } from "./planner.ts";
 import type { NoteNamePlanOk } from "./planner.ts";
 import {
@@ -48,10 +50,10 @@ const statusStep = {
 } as const;
 
 const unresolvedRepair =
-  "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git) and remove each leftover file; note-name apply then runs again. Until then apply and plan refuse.";
+  "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name apply then runs again. Until then apply and plan refuse.";
 
 const failedRepair =
-  "Run note-name apply again: it runs when every touched file matches its kept original. If it refuses, run status, copy each kept original back to its path (or restore the wiki from git) and remove each leftover file.";
+  "Run note-name apply again: it runs when every touched file matches its kept original. If it refuses, run status, copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file.";
 
 type EffectTransaction = {
   readonly record: <T>(
@@ -61,11 +63,22 @@ type EffectTransaction = {
   ) => Promise<T>;
 };
 
+type EffectsResult =
+  | { readonly kind: "confirmed" }
+  | { readonly kind: "not-started" }
+  | { readonly kind: "failed"; readonly reason: string };
+
+function failureReason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function recordApplyEffects(
   transaction: EffectTransaction,
   wikiRoot: string,
   planned: NoteNamePlanOk,
-): Promise<boolean> {
+  record: ApplyRecord,
+): Promise<EffectsResult> {
+  if (!keptRecordHolds(wikiRoot, record)) return { kind: "not-started" };
   try {
     let movesConfirmed = false;
     await transaction.record(
@@ -76,7 +89,8 @@ async function recordApplyEffects(
         return Promise.resolve(movesConfirmed);
       },
     );
-    if (!movesConfirmed) return false;
+    if (!movesConfirmed)
+      return { kind: "failed", reason: "a move was not confirmed" };
     let rewritesConfirmed = false;
     await transaction.record(
       "note.rewrite",
@@ -90,10 +104,54 @@ async function recordApplyEffects(
         return Promise.resolve(rewritesConfirmed);
       },
     );
-    return rewritesConfirmed;
-  } catch {
-    return false;
+    return rewritesConfirmed
+      ? { kind: "confirmed" }
+      : { kind: "failed", reason: "a rewrite was not confirmed" };
+  } catch (error) {
+    return { kind: "failed", reason: failureReason(error) };
   }
+}
+
+type ApplyWork = { effects: EffectsResult; putBack: boolean };
+
+async function runApplyWork(
+  transaction: EffectTransaction,
+  wikiRoot: string,
+  planned: NoteNamePlanOk,
+  record: ApplyRecord,
+  work: ApplyWork,
+): Promise<void> {
+  work.effects = await recordApplyEffects(
+    transaction,
+    wikiRoot,
+    planned,
+    record,
+  );
+  if (work.effects.kind === "failed")
+    work.putBack = restoreOriginals(wikiRoot, record, plannedHashes(planned));
+}
+
+function completedMessage(planned: NoteNamePlanOk): string {
+  return planned.moves.length + planned.rewrites.length === 0
+    ? "0 changes."
+    : `Applied ${planned.moves.length} moves and ${planned.rewrites.length} rewrites.`;
+}
+
+function failedCauseFor(
+  stateKind: string,
+): "DOMAIN_NOTE_NAME_APPLY_PARTIAL" | "DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED" {
+  return stateKind === "partially-completed"
+    ? "DOMAIN_NOTE_NAME_APPLY_PARTIAL"
+    : "DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED";
+}
+
+function failedMessage(stateKind: string, work: ApplyWork): string {
+  const reason =
+    work.effects.kind === "failed" ? ` (${work.effects.reason})` : "";
+  const next = work.putBack
+    ? "Every touched file was put back from its kept original; run note-name apply again."
+    : "Run status to see each touched file and its kept original.";
+  return `Note-name apply ended in state ${stateKind}${reason}. ${next}`;
 }
 
 function plannedHashes(planned: NoteNamePlanOk): ReadonlySet<string> {
@@ -331,7 +389,10 @@ export function noteNameApplyFor(state: StateAddon) {
       }
       const record = kept.record;
       const changeCount = planned.moves.length + planned.rewrites.length;
-      let putBack = false;
+      const work: ApplyWork = {
+        effects: { kind: "not-started" },
+        putBack: false,
+      };
       const outcome = await state.transaction(
         context.state,
         {
@@ -345,10 +406,8 @@ export function noteNameApplyFor(state: StateAddon) {
           },
           ...(unfinished === null ? {} : { supersedeUnresolved: true }),
         },
-        async (transaction) => {
-          if (await recordApplyEffects(transaction, wikiRoot, planned)) return;
-          putBack = restoreOriginals(wikiRoot, record, plannedHashes(planned));
-        },
+        (transaction) =>
+          runApplyWork(transaction, wikiRoot, planned, record, work),
       );
       if (outcome.kind !== "ran") {
         const blocked = await refusalForBlockedOutcome(
@@ -370,10 +429,7 @@ export function noteNameApplyFor(state: StateAddon) {
             causeCode: "SUCCESS_COMPLETED" satisfies keyof typeof commonCauses,
           },
           {
-            message:
-              changeCount === 0
-                ? "0 changes."
-                : `Applied ${planned.moves.length} moves and ${planned.rewrites.length} rewrites.`,
+            message: completedMessage(planned),
             data: {
               moves: planned.moves,
               rewrites: planned.rewrites,
@@ -389,19 +445,18 @@ export function noteNameApplyFor(state: StateAddon) {
             commandIdentity: applyIdentity,
             causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
           },
-          refused("No note-name apply effect started."),
+          refused(
+            "No note-name apply effect started: a file changed after its original was kept. Run note-name apply again.",
+          ),
         );
       }
-      const failedCause =
-        stateKind === "partially-completed"
-          ? "DOMAIN_NOTE_NAME_APPLY_PARTIAL"
-          : "DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED";
       return context.result(
-        { commandIdentity: applyIdentity, causeCode: failedCause },
         {
-          message: putBack
-            ? `Note-name apply ended in state ${stateKind}. Every touched file was put back from its kept original; run note-name apply again.`
-            : `Note-name apply ended in state ${stateKind}. Run status to see each touched file and its kept original.`,
+          commandIdentity: applyIdentity,
+          causeCode: failedCauseFor(stateKind),
+        },
+        {
+          message: failedMessage(stateKind, work),
           data: null,
           transaction: outcome.proof,
         },
