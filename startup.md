@@ -42,7 +42,7 @@ These are Nathan's always-on personal rules; every agent session loads this file
   `$HOME/code/agent-engineering/docs/agents/instruction-maintenance.md` before changing
   `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, or a document they point to.
 - Skill or plugin authoring, installation, or routing (personal, Matt Pocock,
-  pstack, Pi): read `$HOME/code/dotfiles/docs/agents/skills.md` and follow its
+  pstack, Pi): read `$HOME/code/wiki-personal/wiki/systems/skills.md` and follow its
   owner map.
 - New or relocated code, repository, project packet, note, plan,
   specification, ticket, research, finding, proof, or runtime evidence: read
