@@ -371,3 +371,25 @@ test("AC-08: real repository passes families check with 0 findings and flags unc
   });
   expect(findingsOf(unconformed).map((f) => f.kind)).toEqual(["name-mismatch"]);
 });
+
+test("P1: families check ignores H1 headings inside HTML comments and uses the first rendered H1", () => {
+  const folder = wikiFixture({
+    "wiki/systems/real-title.md": [
+      "---",
+      "family: system",
+      "tags: [vault-pilot]",
+      'summary: "Note with a commented H1 before the real H1."',
+      "---",
+      "",
+      "<!--",
+      "# Not Title",
+      "-->",
+      "",
+      "# Real Title",
+      "",
+      "Body.",
+      "",
+    ].join("\n"),
+  });
+  expect(findingsOf(folder)).toEqual([]);
+});
