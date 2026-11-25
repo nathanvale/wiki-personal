@@ -26,7 +26,11 @@ export function renderFamilyTemplate(family: Family): string {
   const sections = family.headings.map(
     (heading) => `## ${heading.name}\n\n<!-- ${heading.hint} -->\n`,
   );
-  return `---\n${properties.join("\n")}\n---\n\n# {{title}}\n\n${sections.join("\n")}`;
+  const body =
+    sections.length === 0
+      ? "# {{title}}\n"
+      : `# {{title}}\n\n${sections.join("\n")}`;
+  return `---\n${properties.join("\n")}\n---\n\n${body}`;
 }
 
 export function renderHeadingRules(): Record<string, HeadingRule> {

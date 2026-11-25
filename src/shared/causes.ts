@@ -29,8 +29,15 @@ const contactsCauses = {
   DOMAIN_CONTACTS_LOOKUP_FAILED: domainRefusal,
 } as const satisfies CauseTable;
 
+const noteNameCauses = {
+  DOMAIN_NOTE_NAME_COLLISION: domainRefusal,
+  DOMAIN_NOTE_NAME_TITLE_EMPTY: domainRefusal,
+  DOMAIN_NOTE_NAME_LINK_UNREWRITABLE: domainRefusal,
+} as const satisfies CauseTable;
+
 export const wikiCauses = {
   ...commonCauses,
   ...notesCauses,
   ...contactsCauses,
+  ...noteNameCauses,
 } as const satisfies CauseTable;

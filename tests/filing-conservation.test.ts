@@ -11,6 +11,9 @@ const everyFamilyName = [
   "place",
   "product",
   "project",
+  "reference",
+  "research",
+  "system",
 ];
 
 const conservedSourceValues = [

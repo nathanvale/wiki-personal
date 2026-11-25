@@ -10,6 +10,7 @@ import {
 import type { Note } from "../shared/markdown-files.ts";
 import type { MarkdownSection } from "../shared/markdown-files.ts";
 import { collectContactHandles } from "../shared/contact-handles.ts";
+import { expectedNotePath, firstHeading } from "../shared/note-name.ts";
 import { nonBlank, texts } from "../shared/values.ts";
 import {
   buildFrontMatter,
@@ -321,7 +322,7 @@ export function planPlaygroundFiling<RecordFinding>(
   checkPlannedRecord: (note: Note) => readonly RecordFinding[],
 ): FilingPlan<RecordFinding> {
   const { block, properties, body } = parseHeader(input.sourceText);
-  const sourceTitle = nonBlank(properties["title"]);
+  const sourceTitle = nonBlank(properties["title"]) ?? firstHeading(body);
   const title = nonBlank(input.explicitTitle) ?? sourceTitle ?? "";
   const aliases = collectAliases(
     sourceTitle,
@@ -364,9 +365,12 @@ export function planPlaygroundFiling<RecordFinding>(
       "evidence",
       mapProvenance(state.provenanceParts, input.today, playgroundLink),
     );
+  const researchCreated =
+    dateValue(properties["created"]) ?? dateValue(properties["date"]);
   const frontMatter = buildFrontMatter({
     title,
     status: nonBlank(properties["status"]) ?? "active",
+    created: input.family.family === "research" ? researchCreated : input.today,
     today: input.today,
     tags: collectTags(texts(properties["tags"]), table),
     recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
@@ -376,9 +380,18 @@ export function planPlaygroundFiling<RecordFinding>(
     summary,
   });
   const sectionBlocks = renderSectionBlocks(input.family, state.mapped);
-  const record = `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
-  const slug = slugOf(title, input.sourcePath);
-  const targetPath = input.canonicalPath ?? `${input.family.folder}${slug}.md`;
+  const record =
+    sectionBlocks.length === 0
+      ? `${frontMatter}\n\n# ${title}\n`
+      : `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
+  const expected = expectedNotePath(input.family.family, title, null, table);
+  const slug =
+    expected.kind === "path" ? expected.slug : slugOf(title, input.sourcePath);
+  const targetPath =
+    input.canonicalPath ??
+    (expected.kind === "path"
+      ? expected.path
+      : `${input.family.folder}${slug}.md`);
   const unmappedProperties = collectUnmappedProperties(properties, {
     properties: parseHeader(record).properties,
     text: record,

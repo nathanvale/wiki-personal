@@ -19,6 +19,7 @@ const homeFolders = [
   "products",
   "systems",
   "reference",
+  "research",
   "source-artifacts",
   "inbox",
   "archive",
@@ -30,7 +31,7 @@ const wikiFolders = () =>
     .map((item) => item.name)
     .sort();
 
-test("the home has exactly the thirteen agreed wiki folders, each kept in git", () => {
+test("the home has exactly the fourteen agreed wiki folders, each kept in git", () => {
   expect(wikiFolders()).toEqual([...homeFolders].sort());
   for (const folder of homeFolders)
     expect(existsSync(join(root, "wiki", folder, ".gitkeep"))).toBe(true);

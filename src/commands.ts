@@ -11,6 +11,7 @@ import { filingCommands } from "./filing/plan.ts";
 import { findRecord } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
+import { noteNamePlan } from "./note-name/plan.ts";
 import { notesCheck } from "./notes/check.ts";
 import { renamesPlan } from "./renames/plan.ts";
 import { sectionsHistory } from "./sections/history.ts";
@@ -69,4 +70,5 @@ export const commands = [
   inboxShortlistCommand,
   notesCheck,
   contactsCheckCommand,
+  noteNamePlan,
 ] as const;

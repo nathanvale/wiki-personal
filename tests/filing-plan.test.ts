@@ -276,7 +276,7 @@ test("filing plan never guesses the family and refuses unusable paths or unknown
     "--record",
     "wiki/inbox/casey.md",
     "--family",
-    "system",
+    "area",
   );
   expect([
     reservedFamily.exitCode,

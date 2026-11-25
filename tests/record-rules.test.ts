@@ -114,9 +114,15 @@ test("summary rule requires a summary of at most 200 characters on every filed r
 });
 
 test("person title rule requires first and last name for person records only", () => {
-  const badTitles = [null, "Sam", "{{title}}", "123 456", "Sam (work)"];
-  for (const title of badTitles) {
-    const kinds = checkRecord(filedPerson({ title }), familyTable).map(
+  const badTitles: readonly [string | null, string][] = [
+    [null, "wiki/people/sam-patel.md"],
+    ["Sam", "wiki/people/sam.md"],
+    ["{{title}}", "wiki/people/title.md"],
+    ["123 456", "wiki/people/123-456.md"],
+    ["Sam (work)", "wiki/people/sam-work.md"],
+  ];
+  for (const [title, path] of badTitles) {
+    const kinds = checkRecord(filedPerson({ title, path }), familyTable).map(
       (f) => f.kind,
     );
     expect({ title, kinds }).toEqual({
@@ -125,17 +131,17 @@ test("person title rule requires first and last name for person records only", (
     });
   }
 
-  const goodTitles = [
-    "Sam Patel",
-    "Mary Jane Watson",
-    "Anne-Marie O'Connor",
-    "Jos\u00e9 Garc\u00eda",
-    "Jean-Luc de la Cruz",
+  const goodTitles: readonly [string, string][] = [
+    ["Sam Patel", "wiki/people/sam-patel.md"],
+    ["Mary Jane Watson", "wiki/people/mary-jane-watson.md"],
+    ["Anne-Marie O'Connor", "wiki/people/anne-marie-o-connor.md"],
+    ["Jos\u00e9 Garc\u00eda", "wiki/people/jose-garcia.md"],
+    ["Jean-Luc de la Cruz", "wiki/people/jean-luc-de-la-cruz.md"],
   ];
-  for (const title of goodTitles) {
+  for (const [title, path] of goodTitles) {
     expect({
       title,
-      findings: checkRecord(filedPerson({ title }), familyTable),
+      findings: checkRecord(filedPerson({ title, path }), familyTable),
     }).toEqual({ title, findings: [] });
   }
 
