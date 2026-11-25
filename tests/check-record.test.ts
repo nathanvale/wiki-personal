@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { familyTable } from "../src/families/rules.ts";
 import { checkRecord } from "../src/shared/check-record.ts";
 import { parseNote } from "../src/shared/markdown-files.ts";
+import { readRecordArray, readString } from "./support/json.ts";
+import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
 test("checkRecord reports family, tag and evidence findings together for one record", () => {
   const note = parseNote(
@@ -145,4 +147,53 @@ test("checkRecord judges a record against the family table it receives", () => {
     discoveryTags: ["garden"],
   };
   expect(checkRecord(note, customTable)).toEqual([]);
+});
+
+test("system and reference notes with arbitrary headings pass families check, and missing front matter is reported", () => {
+  const folder = wikiFixture({
+    "wiki/index.md": "# Index\n",
+    "wiki/systems/setup.md": [
+      "---",
+      "family: system",
+      "tags: [vault-pilot]",
+      'summary: "How the calendar sync is configured."',
+      "---",
+      "",
+      "# Calendar Sync",
+      "",
+      "## Owner map",
+      "",
+      "Runs on launchd.",
+      "",
+    ].join("\n"),
+    "wiki/reference/lookup.md": [
+      "---",
+      "family: reference",
+      "tags: [vault-pilot]",
+      'summary: "Colour values for the terminal theme."',
+      "---",
+      "",
+      "# Colour Lookup",
+      "",
+      "## Finding",
+      "",
+      "Background is #011627.",
+      "",
+    ].join("\n"),
+    "wiki/systems/bare.md": "# Bare System\n\n## Notes\n\nNo front matter.\n",
+  });
+  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  const data = envelopeData(envelope);
+  const findings = readRecordArray(
+    data["findings"],
+    "data.findings",
+    (f, path) =>
+      `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
+  ).sort();
+  expect(exitCode).toBe(0);
+  expect(findings).toEqual([
+    "wiki/systems/bare.md base-tag-missing",
+    "wiki/systems/bare.md family-missing",
+    "wiki/systems/bare.md summary-missing",
+  ]);
 });

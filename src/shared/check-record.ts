@@ -251,8 +251,16 @@ function evidenceFindings(
   folder: string | null,
   table: FamilyTable,
 ): Finding[] {
-  const defined = effectiveFamily(note, folder, table) !== undefined;
-  if ((!defined && evidence === undefined) || link.test(evidence ?? ""))
+  const family = effectiveFamily(note, folder, table);
+  const requiresEvidence =
+    family?.headings.some(
+      (heading) =>
+        !heading.optional && heading.name.toLowerCase() === "evidence",
+    ) ?? false;
+  if (
+    (!requiresEvidence && evidence === undefined) ||
+    link.test(evidence ?? "")
+  )
     return [];
   const detail =
     evidence === undefined
