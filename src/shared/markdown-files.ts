@@ -30,7 +30,7 @@ import type {
   MarkdownSection,
   Note,
 } from "./markdown-sections.ts";
-import { stagePathForMove } from "./note-hashes.ts";
+import { sha256Bytes, stagePathForMove } from "./note-hashes.ts";
 import type { MoveSnapshot } from "./note-hashes.ts";
 import {
   errorCode,
@@ -313,10 +313,6 @@ export function pathExistsInWiki(
   return existsSync(join(wikiRoot, relativePath));
 }
 
-export function isFileInWiki(wikiRoot: string, relativePath: string): boolean {
-  return isFile(join(wikiRoot, relativePath));
-}
-
 export function blockingParentPath(
   wikiRoot: string,
   relativePath: string,
@@ -346,13 +342,6 @@ export function readWikiMarkdownTexts(
   );
 }
 
-export function readBytesInWiki(
-  wikiRoot: string,
-  relativePath: string,
-): Buffer {
-  return readFileSync(join(wikiRoot, relativePath));
-}
-
 const atomicTempSuffix = ".note-name-tmp";
 
 function tempPathFor(destination: string): string {
@@ -372,18 +361,55 @@ function writeFileAtomicVerified(destination: string, bytes: Buffer): void {
   }
 }
 
+export function readBytesInWiki(
+  wikiRoot: string,
+  relativePath: string,
+): Buffer {
+  return readFileSync(join(wikiRoot, relativePath));
+}
+
+export function sha256InWiki(
+  wikiRoot: string,
+  relativePath: string,
+): string | null {
+  const full = join(wikiRoot, relativePath);
+  return isFile(full) ? sha256Bytes(readFileSync(full)) : null;
+}
+
+export function entryExistsInWiki(
+  wikiRoot: string,
+  relativePath: string,
+): boolean {
+  return (
+    lstatSync(join(wikiRoot, relativePath), { throwIfNoEntry: false }) !==
+    undefined
+  );
+}
+
+export function writeBytesInWiki(
+  wikiRoot: string,
+  relativePath: string,
+  bytes: Buffer,
+): void {
+  const full = join(wikiRoot, relativePath);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileAtomicVerified(full, bytes);
+}
+
+export function removeInWiki(wikiRoot: string, relativePath: string): void {
+  rmSync(join(wikiRoot, relativePath), { recursive: true, force: true });
+}
+
 export function applyMovesOnDisk(
   wikiRoot: string,
   moves: readonly { readonly from: string; readonly to: string }[],
-  stagePaths?: ReadonlyMap<string, string>,
 ): readonly MoveSnapshot[] {
   for (const move of moves) {
     mkdirSync(dirname(join(wikiRoot, move.to)), { recursive: true });
   }
   const targets = new Set(moves.map((move) => move.to));
   const entries = moves.map((move) => {
-    const stage =
-      stagePaths?.get(move.from) ?? stagePathForMove(move.from, move.to);
+    const stage = stagePathForMove(move.from, move.to);
     const bytes = readFileSync(join(wikiRoot, move.from));
     return { from: move.from, to: move.to, stage, bytes };
   });
@@ -405,16 +431,13 @@ export function applyMovesOnDisk(
 export function verifyMovesOnDisk(
   wikiRoot: string,
   snapshots: readonly MoveSnapshot[],
-  stagePaths?: ReadonlyMap<string, string>,
 ): boolean {
   const targets = new Set(snapshots.map((snapshot) => snapshot.to));
   for (const snapshot of snapshots) {
     const destination = join(wikiRoot, snapshot.to);
     if (!existsSync(destination)) return false;
     if (!readFileSync(destination).equals(snapshot.bytes)) return false;
-    const stage =
-      stagePaths?.get(snapshot.from) ??
-      stagePathForMove(snapshot.from, snapshot.to);
+    const stage = stagePathForMove(snapshot.from, snapshot.to);
     if (existsSync(join(wikiRoot, stage))) return false;
     if (
       !targets.has(snapshot.from) &&

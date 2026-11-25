@@ -10,19 +10,25 @@ import {
   verifyMovesOnDisk,
   verifyTextUpdatesOnDisk,
 } from "../shared/markdown-files.ts";
+import { sha256Bytes } from "../shared/note-hashes.ts";
 import {
   noWikiRoot,
   preconditionUnmet,
   refused,
   wikiInput,
 } from "../shared/wiki-command.ts";
-import { planNoteNames } from "./planner.ts";
 import {
-  encodeMoveRevisions,
+  encodeApplyRecord,
+  keepOriginals,
+  removeKeptOriginals,
+  restoreOriginals,
+} from "./kept-originals.ts";
+import { planNoteNames } from "./planner.ts";
+import type { NoteNamePlanOk } from "./planner.ts";
+import {
   findUnfinishedNoteName,
   formatUnresolvedMessage,
   noteNameApplyIdentity,
-  recordPlannedMoves,
 } from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
@@ -42,7 +48,61 @@ const statusStep = {
 } as const;
 
 const unresolvedRepair =
-  "Run status to inspect unfinished operations, verify the wiki files by hand, and do not re-apply until resolved.";
+  "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git) and remove each leftover file; note-name apply then runs again. Until then apply and plan refuse.";
+
+const failedRepair =
+  "Run note-name apply again: it runs when every touched file matches its kept original. If it refuses, run status, copy each kept original back to its path (or restore the wiki from git) and remove each leftover file.";
+
+type EffectTransaction = {
+  readonly record: <T>(
+    effect: "note.move" | "note.rewrite",
+    operation: () => Promise<T>,
+    readBack: (result: T) => Promise<boolean>,
+  ) => Promise<T>;
+};
+
+async function recordApplyEffects(
+  transaction: EffectTransaction,
+  wikiRoot: string,
+  planned: NoteNamePlanOk,
+): Promise<boolean> {
+  try {
+    let movesConfirmed = false;
+    await transaction.record(
+      "note.move",
+      () => Promise.resolve(applyMovesOnDisk(wikiRoot, planned.moves)),
+      (snapshots) => {
+        movesConfirmed = verifyMovesOnDisk(wikiRoot, snapshots);
+        return Promise.resolve(movesConfirmed);
+      },
+    );
+    if (!movesConfirmed) return false;
+    let rewritesConfirmed = false;
+    await transaction.record(
+      "note.rewrite",
+      () =>
+        Promise.resolve(applyTextUpdatesOnDisk(wikiRoot, planned.fileUpdates)),
+      () => {
+        rewritesConfirmed = verifyTextUpdatesOnDisk(
+          wikiRoot,
+          planned.fileUpdates,
+        );
+        return Promise.resolve(rewritesConfirmed);
+      },
+    );
+    return rewritesConfirmed;
+  } catch {
+    return false;
+  }
+}
+
+function plannedHashes(planned: NoteNamePlanOk): ReadonlySet<string> {
+  return new Set(
+    [...planned.fileUpdates.values()].map((text) =>
+      sha256Bytes(Buffer.from(text, "utf8")),
+    ),
+  );
+}
 
 async function refusalForBlockedOutcome(
   state: StateAddon,
@@ -193,7 +253,8 @@ export function noteNameApplyFor(state: StateAddon) {
         ...stationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
-        trigger: "The state store could not open a transaction for this wiki.",
+        trigger:
+          "The state store could not open a transaction for this wiki, or a verified copy of a file to change could not be kept.",
         repairAction:
           "Check filesystem permissions on the state folder and run status.",
         guidance: {
@@ -210,7 +271,7 @@ export function noteNameApplyFor(state: StateAddon) {
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_PARTIAL",
         trigger: "Moves completed but rewrites did not start.",
-        repairAction: unresolvedRepair,
+        repairAction: failedRepair,
         guidance: {
           handoff: {
             owner: "human",
@@ -225,7 +286,7 @@ export function noteNameApplyFor(state: StateAddon) {
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED",
         trigger: "A move or rewrite could not be confirmed on read-back.",
-        repairAction: unresolvedRepair,
+        repairAction: failedRepair,
         guidance: {
           handoff: {
             owner: "human",
@@ -241,69 +302,52 @@ export function noteNameApplyFor(state: StateAddon) {
       if (!isWikiRoot(wikiRoot))
         return context.result(preconditionUnmet(applyIdentity), noWikiRoot);
       const canonical = canonicalWikiRoot(wikiRoot);
+      const unfinished = await findUnfinishedNoteName(state, canonical);
+      if (unfinished !== null && !unfinished.restored) {
+        return context.result(
+          {
+            commandIdentity: applyIdentity,
+            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+          },
+          refused(formatUnresolvedMessage(unfinished)),
+        );
+      }
       const planned = planNoteNames(wikiRoot);
       if (planned.kind === "refused") {
-        const unfinished = await findUnfinishedNoteName(state, canonical);
-        if (unfinished !== null) {
-          return context.result(
-            {
-              commandIdentity: applyIdentity,
-              causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
-            },
-            refused(formatUnresolvedMessage(unfinished)),
-          );
-        }
         return context.result(
           { commandIdentity: applyIdentity, causeCode: planned.causeCode },
           refused(planned.message),
         );
       }
-      const recorded = recordPlannedMoves(wikiRoot, planned.moves);
-      const stagePaths = new Map(
-        recorded.map((move) => [move.from, move.stage]),
-      );
+      const kept = keepOriginals(wikiRoot, planned.moves, planned.fileUpdates);
+      if (kept.kind === "failed") {
+        return context.result(
+          {
+            commandIdentity: applyIdentity,
+            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
+          },
+          refused(kept.message),
+        );
+      }
+      const record = kept.record;
       const changeCount = planned.moves.length + planned.rewrites.length;
+      let putBack = false;
       const outcome = await state.transaction(
         context.state,
         {
           command: applyIdentity,
           scope: { resources: [{ resource: "wiki", key: canonical }] },
-          revisions: encodeMoveRevisions(recorded),
+          revisions: encodeApplyRecord(record),
           facts: {
             wikiRoot: canonical,
             moves: planned.moves.length,
             rewrites: planned.rewrites.length,
           },
+          ...(unfinished === null ? {} : { supersedeUnresolved: true }),
         },
         async (transaction) => {
-          let movesConfirmed = false;
-          await transaction.record(
-            "note.move",
-            () =>
-              Promise.resolve(
-                applyMovesOnDisk(wikiRoot, planned.moves, stagePaths),
-              ),
-            (snapshots) => {
-              movesConfirmed = verifyMovesOnDisk(
-                wikiRoot,
-                snapshots,
-                stagePaths,
-              );
-              return Promise.resolve(movesConfirmed);
-            },
-          );
-          if (!movesConfirmed) return;
-          await transaction.record(
-            "note.rewrite",
-            () =>
-              Promise.resolve(
-                applyTextUpdatesOnDisk(wikiRoot, planned.fileUpdates),
-              ),
-            () =>
-              Promise.resolve(
-                verifyTextUpdatesOnDisk(wikiRoot, planned.fileUpdates),
-              ),
-          );
+          if (await recordApplyEffects(transaction, wikiRoot, planned)) return;
+          putBack = restoreOriginals(wikiRoot, record, plannedHashes(planned));
         },
       );
       if (outcome.kind !== "ran") {
@@ -319,6 +363,7 @@ export function noteNameApplyFor(state: StateAddon) {
       }
       const stateKind = outcome.proof.transactionState;
       if (stateKind === "completed") {
+        removeKeptOriginals(wikiRoot);
         return context.result(
           {
             commandIdentity: applyIdentity,
@@ -354,7 +399,9 @@ export function noteNameApplyFor(state: StateAddon) {
       return context.result(
         { commandIdentity: applyIdentity, causeCode: failedCause },
         {
-          message: `Note-name apply ended in state ${stateKind}.`,
+          message: putBack
+            ? `Note-name apply ended in state ${stateKind}. Every touched file was put back from its kept original; run note-name apply again.`
+            : `Note-name apply ended in state ${stateKind}. Run status to see each touched file and its kept original.`,
           data: null,
           transaction: outcome.proof,
         },

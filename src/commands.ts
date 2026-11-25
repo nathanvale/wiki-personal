@@ -15,7 +15,7 @@ import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
 import {
   noteNameApplyIdentity,
-  unfinishedLocationsForOperation,
+  unfinishedCaseForOperation,
 } from "./note-name/unfinished.ts";
 import { notesCheck } from "./notes/check.ts";
 import { renamesPlan } from "./renames/plan.ts";
@@ -107,18 +107,20 @@ function statusCommand(state?: StateAddon) {
         state !== undefined && report !== undefined && report.ok
           ? await Promise.all(
               report.unfinished.map(async (entry) => {
-                const locations =
+                const noteName =
                   entry.commandIdentity === noteNameApplyIdentity
-                    ? await unfinishedLocationsForOperation(
-                        state,
-                        entry.operationId,
-                      )
-                    : [];
+                    ? await unfinishedCaseForOperation(state, entry.operationId)
+                    : null;
                 return {
                   operationId: entry.operationId,
                   commandIdentity: entry.commandIdentity,
                   effects: entry.effects,
-                  ...(locations.length > 0 ? { locations } : {}),
+                  ...(noteName === null
+                    ? {}
+                    : {
+                        locations: noteName.locations,
+                        differs: noteName.differs,
+                      }),
                 };
               }),
             )
