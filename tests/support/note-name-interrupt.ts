@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { parseJson, readRecord } from "./json.ts";
+import { parseJson, readRecord, readString } from "./json.ts";
 import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
 export type InterruptNote = {
@@ -26,7 +26,27 @@ export function runNoteNameWithState(stateHome: string, ...args: string[]) {
     readRecord(parsed["result"], "envelope.result"),
     "envelope.result",
   );
-  return { exitCode: run.exitCode, ...fields };
+  return {
+    exitCode: run.exitCode,
+    message: readString(parsed["message"], "envelope.message"),
+    ...fields,
+  };
+}
+
+export function parseLocationsFromMessage(
+  message: string,
+): ReadonlyMap<string, string> {
+  const locations = new Map<string, string>();
+  const marker = "Original note bytes are at: ";
+  const start = message.indexOf(marker);
+  if (start === -1) return locations;
+  const tail = message.slice(start + marker.length).replace(/\.$/, "");
+  for (const part of tail.split("; ")) {
+    const arrow = part.indexOf(" -> ");
+    if (arrow === -1) continue;
+    locations.set(part.slice(0, arrow), part.slice(arrow + 4));
+  }
+  return locations;
 }
 
 export function runNoteName(...args: string[]) {
@@ -85,17 +105,6 @@ export function wikiSnapshot(folder: string): readonly string[] {
   return entries.sort();
 }
 
-export function snapshotFromFiles(
-  files: Readonly<Record<string, string>>,
-): readonly string[] {
-  return Object.entries(files)
-    .map(([path, content]) => {
-      const hash = createHash("sha256").update(content, "utf8").digest("hex");
-      return `${path}:${hash}`;
-    })
-    .sort();
-}
-
 function allWikiFiles(folder: string): readonly string[] {
   const walk = (dir: string): string[] => {
     if (!existsSync(dir)) return [];
@@ -116,26 +125,8 @@ function allWikiFiles(folder: string): readonly string[] {
   return walk(join(folder, "wiki"));
 }
 
-export function hasAnyBytesOnDisk(folder: string, expected: Buffer): boolean {
-  return allWikiFiles(folder).some((file) => {
-    try {
-      return readFileSync(file).equals(expected);
-    } catch {
-      return false;
-    }
-  });
-}
-
 export function hasStageFile(folder: string): boolean {
   return allWikiFiles(folder).some((file) =>
     file.includes(".note-name-stage-"),
   );
-}
-
-export function hasExactBytes(path: string, expected: Buffer): boolean {
-  try {
-    return readFileSync(path).equals(expected);
-  } catch {
-    return false;
-  }
 }
