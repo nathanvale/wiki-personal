@@ -289,8 +289,35 @@ One change that an accepted rename would make to a wiki. Planning it changes
 nothing.
 _Avoid_: migration step
 
+**Note name**:
+The file name every filed note carries: `slugOf(title).md`, where the title is
+the `title` property or else the first H1. No note name carries a date. A note
+in the archive keeps its folder and follows the same base-name rule.
+
+**Name change**:
+Moving a filed note to the path its `family` property and title give, together
+with every relative link, `startup.md` route and `replaced_by` rewrite that the
+move needs. `note-name plan` lists name changes without writing;
+`note-name apply` makes them.
+
+**`name-mismatch`**:
+A families check finding when a filed note's base name differs from the one its
+title gives, or when its title gives no name.
+
+**`created-missing`**:
+A families check finding when a research note has no ISO `created` date
+(`YYYY-MM-DD`).
+
+**`shared-note-name`**:
+A families check finding when two or more filed notes share a base name.
+
+**`replaced-by-unresolved`**:
+A families check finding when `replaced_by` names no existing research note, or
+names one whose `created` date is earlier than the note's own `created` date.
+
 **Collision**:
-A planned change that would move a file onto a path that already exists.
+A planned change or name change that would move a file onto a path that already
+exists, or give two filed notes the same name.
 
 **Duplicate group**:
 Two or more records that share a record ID or a contact source, or a title or
@@ -355,8 +382,19 @@ is happening, archived once it is done or dropped.
 _Avoid_: stage (a stage is one of the three adoption stages)
 
 **Reference note**:
-A record in the reference family. It holds long research or instructions that
-a later record can link back to.
+A record in the reference family. It holds durable facts kept for lookup that
+belong to no single project.
+
+**Research note**:
+A record in the research family, kept in `wiki/research/`. It records what was
+true on its `created` date (the source's original date). After merge, only a
+typo, a broken link or a `replaced_by` property may be edited; new findings go
+in a new research note that links back to the old one.
+
+**`replaced_by`**:
+The front matter property on a superseded research note holding the base name
+of the newer research note that replaces it. The old note stays in
+`wiki/research/` so links to it keep working.
 
 **Me note**:
 The one note about Nathan himself. It has everything a Person note has, plus
