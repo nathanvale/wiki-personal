@@ -4,8 +4,8 @@ import { join } from "node:path";
 import {
   cleanTargetNote,
   makeFakeRumdl,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
 test("refuses malformed or unreadable rumdl settings files through note check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
@@ -24,7 +24,7 @@ printf '[]\\n'
 exit 0
 `);
 
-  const malformedRun = runNotesCheck(["--wiki", folder], {
+  const malformedRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: passingRumdl,
     WIKI_RUMDL_CONFIG_PATH: join(folder, "broken.toml"),
   });
@@ -43,7 +43,7 @@ exit 0
   const unreadablePath = join(folder, "unreadable.toml");
   chmodSync(unreadablePath, 0o000);
   try {
-    const unreadableRun = runNotesCheck(["--wiki", folder], {
+    const unreadableRun = runNoteCheck(["--wiki", folder], {
       WIKI_RUMDL_PATH: passingRumdl,
       WIKI_RUMDL_CONFIG_PATH: unreadablePath,
     });
@@ -68,7 +68,7 @@ test("refuses through real rumdl when the settings file misspells a key, because
     "wiki/people/ada-lovelace.md": cleanTargetNote,
     "misspelt.toml": `extends = ${JSON.stringify(join(root, "node_modules/agent-gates/config/rumdl-notes.toml"))}\n\n[global]\nflavour = "obsidian"\n`,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_CONFIG_PATH: join(folder, "misspelt.toml"),
   });
   expect(exitCode).toBe(3);

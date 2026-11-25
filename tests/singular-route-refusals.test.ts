@@ -30,7 +30,7 @@ function runCli(
     cwd: root,
     env: {
       ...process.env,
-      XDG_STATE_HOME: testFolder("route-alias-repair-state-"),
+      XDG_STATE_HOME: testFolder("singular-route-refusal-state-"),
       ...extraEnv,
     },
     stdout: "pipe",
@@ -71,34 +71,24 @@ function readRefusalRepairFields(stdout: string): {
   });
 }
 
-test("repair text on contact check, contacts check, note check and notes check names the route that ran", () => {
+test("repair text on contact check and note check names the singular route", () => {
   const wikiRoot = wikiFixture({
     "wiki/people/ada-lovelace.md": "# Ada\n",
   });
   const missingGog = join(testFolder("no-gog-"), "no-such-gog");
 
-  const contactRoutes: readonly (readonly [
-    readonly [string, string],
-    string,
-    string,
-  ])[] = [
-    [["contact", "check"], "contact check", "contacts check"],
-    [["contacts", "check"], "contacts check", "contact check"],
-  ];
-
-  for (const [route, expectedRoute, otherRoute] of contactRoutes) {
-    const ran = runCli([...route, "--wiki", wikiRoot, "--json"], {
+  const contactRan = runCli(
+    ["contact", "check", "--wiki", wikiRoot, "--json"],
+    {
       WIKI_GOG_PATH: missingGog,
-    });
-    expect(ran.exitCode).toBe(3);
-    const fields = readRefusalRepairFields(ran.stdout);
-    expect(fields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.message).not.toContain(`then run ${otherRoute} again.`);
-    expect(fields.repairAction).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.repairAction).not.toContain(`then run ${otherRoute} again.`);
-    expect(fields.nextText).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.nextText).not.toContain(`then run ${otherRoute} again.`);
-  }
+    },
+  );
+  expect(contactRan.exitCode).toBe(3);
+  expect(contactRan.stderr).toBe("");
+  const fields = readRefusalRepairFields(contactRan.stdout);
+  expect(fields.message).toContain("then run contact check again.");
+  expect(fields.repairAction).toContain("then run contact check again.");
+  expect(fields.nextText).toContain("then run contact check again.");
 
   const symlinkWiki = wikiFixture({
     "wiki/people/ada-lovelace.md": "# Ada\n",
@@ -106,40 +96,27 @@ test("repair text on contact check, contacts check, note check and notes check n
   const linkedTemplatesTarget = testFolder("linked-templates-");
   symlinkSync(linkedTemplatesTarget, join(symlinkWiki, "templates"));
 
-  const noteRoutes: readonly (readonly [
-    readonly [string, string],
-    string,
-    string,
-  ])[] = [
-    [["note", "check"], "note check", "notes check"],
-    [["notes", "check"], "notes check", "note check"],
-  ];
+  const envRefusal = runCli(["note", "check", "--wiki", wikiRoot, "--json"], {
+    WIKI_NOTES_CHECK_BUDGET_MS: "0",
+  });
+  expect(envRefusal.exitCode).toBe(3);
+  expect(envRefusal.stderr).toBe("");
+  const envFields = readRefusalRepairFields(envRefusal.stdout);
+  expect(envFields.message).toContain("then run note check again.");
+  expect(envFields.repairAction).toContain("then run note check again.");
+  expect(envFields.nextText).toContain("then run note check again.");
 
-  for (const [route, expectedRoute, otherRoute] of noteRoutes) {
-    const envRefusal = runCli([...route, "--wiki", wikiRoot, "--json"], {
-      WIKI_NOTES_CHECK_BUDGET_MS: "0",
-    });
-    expect(envRefusal.exitCode).toBe(3);
-    const envFields = readRefusalRepairFields(envRefusal.stdout);
-    expect(envFields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(envFields.message).not.toContain(`then run ${otherRoute} again.`);
-    expect(envFields.repairAction).toContain(
-      `then run ${expectedRoute} again.`,
-    );
-    expect(envFields.repairAction).not.toContain(
-      `then run ${otherRoute} again.`,
-    );
-    expect(envFields.nextText).toContain(`then run ${expectedRoute} again.`);
-    expect(envFields.nextText).not.toContain(`then run ${otherRoute} again.`);
-
-    const symlinkRefusal = runCli([...route, "--wiki", symlinkWiki, "--json"]);
-    expect(symlinkRefusal.exitCode).toBe(3);
-    const symlinkFields = readRefusalRepairFields(symlinkRefusal.stdout);
-    expect(symlinkFields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(symlinkFields.message).not.toContain(
-      `then run ${otherRoute} again.`,
-    );
-  }
+  const symlinkRefusal = runCli([
+    "note",
+    "check",
+    "--wiki",
+    symlinkWiki,
+    "--json",
+  ]);
+  expect(symlinkRefusal.exitCode).toBe(3);
+  expect(symlinkRefusal.stderr).toBe("");
+  const symlinkFields = readRefusalRepairFields(symlinkRefusal.stdout);
+  expect(symlinkFields.message).toContain("then run note check again.");
 });
 
 type CapturedRefusal = {
@@ -199,33 +176,7 @@ function readObservedRefusal(
   };
 }
 
-function toCanonicalNames(text: string): string {
-  return text
-    .replaceAll("notes check", "note check")
-    .replaceAll("find record", "record find")
-    .replaceAll("contacts check", "contact check");
-}
-
-function toCanonicalRefusal(
-  fixture: CapturedRefusal,
-  canonicalIdentity: string,
-): CapturedRefusal {
-  return {
-    exitCode: fixture.exitCode,
-    commandIdentity: canonicalIdentity,
-    causeCode: fixture.causeCode,
-    message: toCanonicalNames(fixture.message),
-    repairAction:
-      fixture.repairAction === null
-        ? null
-        : toCanonicalNames(fixture.repairAction),
-    nextKind: fixture.nextKind,
-    nextText:
-      fixture.nextText === null ? null : toCanonicalNames(fixture.nextText),
-  };
-}
-
-test("every alias refusal matches main text and canonical routes use new names throughout", () => {
+test("every declined input on note check and contact check matches its pinned refusal text, while removed routes are declined as unknown", () => {
   const rawFixtures = parseJson(
     readFileSync(join(root, "tests/fixtures/main-route-refusals.json"), "utf8"),
     "main-route-refusals.json",
@@ -311,83 +262,80 @@ test("every alias refusal matches main text and canonical routes use new names t
 
   type RefusalCase = {
     readonly fixtureKey: string;
-    readonly aliasRoute: readonly [string, string];
-    readonly canonicalRoute: readonly [string, string];
-    readonly canonicalIdentity: string;
+    readonly removedRoute: readonly [string, string];
+    readonly route: readonly [string, string];
     readonly args: readonly string[];
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly normalizeDuration?: boolean;
   };
 
-  const notesCase = (
+  const noteCase = (
     fixtureKey: string,
     wiki: string,
     env?: Readonly<Record<string, string | undefined>>,
     normalizeDuration?: boolean,
   ): RefusalCase => ({
     fixtureKey,
-    aliasRoute: ["notes", "check"],
-    canonicalRoute: ["note", "check"],
-    canonicalIdentity: "wiki-personal.note.check",
+    removedRoute: ["notes", "check"],
+    route: ["note", "check"],
     args: ["--wiki", wiki],
     ...(env === undefined ? {} : { env }),
     ...(normalizeDuration === undefined ? {} : { normalizeDuration }),
   });
 
-  const contactsCase = (
+  const contactCase = (
     fixtureKey: string,
     wiki: string,
     env?: Readonly<Record<string, string | undefined>>,
   ): RefusalCase => ({
     fixtureKey,
-    aliasRoute: ["contacts", "check"],
-    canonicalRoute: ["contact", "check"],
-    canonicalIdentity: "wiki-personal.contact.check",
+    removedRoute: ["contacts", "check"],
+    route: ["contact", "check"],
     args: ["--wiki", wiki],
     ...(env === undefined ? {} : { env }),
   });
 
   const cases: readonly RefusalCase[] = [
-    notesCase("notes-check-broken-link", brokenLinkWiki),
-    notesCase("notes-check-invalid-env", cleanWiki, {
+    noteCase("note-check-broken-link", brokenLinkWiki),
+    noteCase("note-check-invalid-env", cleanWiki, {
       WIKI_NOTES_CHECK_BUDGET_MS: "0",
     }),
-    notesCase("notes-check-blank-env", cleanWiki, { WIKI_RUMDL_PATH: " " }),
-    notesCase("notes-check-linked-templates", linkedTemplatesWiki),
-    notesCase("notes-check-linked-note", linkedNoteWiki),
-    notesCase("notes-check-linter-missing", cleanWiki, {
+    noteCase("note-check-blank-env", cleanWiki, { WIKI_RUMDL_PATH: " " }),
+    noteCase("note-check-linked-templates", linkedTemplatesWiki),
+    noteCase("note-check-linked-note", linkedNoteWiki),
+    noteCase("note-check-linter-missing", cleanWiki, {
       WIKI_RUMDL_PATH: "/nonexistent/no-such-rumdl",
     }),
-    notesCase("notes-check-heading-structure", headingWiki),
-    notesCase("notes-check-list-format", listWiki),
-    notesCase("notes-check-code-syntax", codeWiki),
-    notesCase("notes-check-whitespace", whitespaceWiki),
-    notesCase("notes-check-version-mismatch", cleanWiki, {
+    noteCase("note-check-heading-structure", headingWiki),
+    noteCase("note-check-list-format", listWiki),
+    noteCase("note-check-code-syntax", codeWiki),
+    noteCase("note-check-whitespace", whitespaceWiki),
+    noteCase("note-check-version-mismatch", cleanWiki, {
       WIKI_RUMDL_PATH: wrongVersionRumdl,
     }),
-    notesCase("notes-check-linter-failed", cleanWiki, {
+    noteCase("note-check-linter-failed", cleanWiki, {
       WIKI_RUMDL_PATH: failingRumdl,
     }),
-    notesCase(
-      "notes-check-budget-exceeded",
+    noteCase(
+      "note-check-budget-exceeded",
       cleanWiki,
       { WIKI_RUMDL_PATH: slowRumdl, WIKI_NOTES_CHECK_BUDGET_MS: "1" },
       true,
     ),
-    notesCase("notes-check-unmapped-rule", cleanWiki, {
+    noteCase("note-check-unmapped-rule", cleanWiki, {
       WIKI_RUMDL_PATH: unmappedRumdl,
     }),
-    contactsCase("contacts-check-not-wiki-root", notWikiRoot),
-    contactsCase("contacts-check-missing-gog", personWiki, {
+    contactCase("contact-check-not-wiki-root", notWikiRoot),
+    contactCase("contact-check-missing-gog", personWiki, {
       WIKI_GOG_PATH: "/nonexistent/no-such-gog",
     }),
-    contactsCase("contacts-check-credentials-missing", personWiki, {
+    contactCase("contact-check-credentials-missing", personWiki, {
       WIKI_GOG_PATH: credGog.path,
     }),
-    contactsCase("contacts-check-network-failed", personWiki, {
+    contactCase("contact-check-network-failed", personWiki, {
       WIKI_GOG_PATH: netGog.path,
     }),
-    contactsCase("contacts-check-lookup-failed", personWiki, {
+    contactCase("contact-check-lookup-failed", personWiki, {
       WIKI_GOG_PATH: lookupGog.path,
     }),
   ];
@@ -404,41 +352,33 @@ test("every alias refusal matches main text and canonical routes use new names t
       : observed;
 
   for (const item of cases) {
-    const expectedMain = readRefusalFixture(fixtures, item.fixtureKey);
+    const expected = readRefusalFixture(fixtures, item.fixtureKey);
     const normalizeDuration = item.normalizeDuration === true;
 
-    const aliasRan = runCli(
-      [...item.aliasRoute, ...item.args, "--json"],
-      item.env,
-    );
+    const ran = runCli([...item.route, ...item.args, "--json"], item.env);
     expect({
       case: item.fixtureKey,
-      stderr: aliasRan.stderr,
+      stderr: ran.stderr,
       observed: normalizeObserved(
-        readObservedRefusal(aliasRan.exitCode, aliasRan.stdout),
+        readObservedRefusal(ran.exitCode, ran.stdout),
         normalizeDuration,
       ),
     }).toEqual({
       case: item.fixtureKey,
       stderr: "",
-      observed: expectedMain,
+      observed: expected,
     });
+  }
 
-    const canonicalRan = runCli(
-      [...item.canonicalRoute, ...item.args, "--json"],
-      item.env,
-    );
-    expect({
-      case: item.fixtureKey,
-      stderr: canonicalRan.stderr,
-      observed: normalizeObserved(
-        readObservedRefusal(canonicalRan.exitCode, canonicalRan.stdout),
-        normalizeDuration,
-      ),
-    }).toEqual({
-      case: item.fixtureKey,
-      stderr: "",
-      observed: toCanonicalRefusal(expectedMain, item.canonicalIdentity),
-    });
+  for (const removed of [
+    ["notes", "check"],
+    ["contacts", "check"],
+  ] as const) {
+    const ran = runCli([...removed, "--wiki", cleanWiki, "--json"]);
+    expect(ran.exitCode).toBe(2);
+    expect(ran.stderr).toBe("");
+    const observed = readObservedRefusal(ran.exitCode, ran.stdout);
+    expect(observed.commandIdentity).toBe("wiki-personal.dispatch");
+    expect(observed.causeCode).toBe("USAGE_UNKNOWN_COMMAND");
   }
 });

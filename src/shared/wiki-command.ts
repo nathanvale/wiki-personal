@@ -1,5 +1,7 @@
-import { commonCauses, station } from "agent-cli-kernel";
-import type { JsonValue } from "agent-cli-kernel";
+import { resolve } from "node:path";
+import { command, commonCauses, station } from "agent-cli-kernel";
+import type { InputSchema, JsonValue, ParsedInput } from "agent-cli-kernel";
+import { isWikiRoot } from "./markdown-files.ts";
 
 const unchanged = {
   completed: [],
@@ -132,4 +134,60 @@ export function preconditionUnmet<const Identity extends string>(
 
 export function report(message: string, data: unknown) {
   return { message, data: json(data), effects: unchanged } as const;
+}
+
+export type CommandSpec<Identity extends string> = {
+  readonly identity: Identity;
+  readonly route: readonly string[];
+  readonly summary: string;
+};
+
+export function noInputCommand<const Identity extends string>(
+  spec: CommandSpec<Identity>,
+  answer: () => { readonly message: string; readonly data: unknown },
+) {
+  return command({
+    identity: spec.identity,
+    route: spec.route,
+    summary: spec.summary,
+    input: noInput,
+    capabilities: {},
+    run: (_input, context) => {
+      const { message, data } = answer();
+      return context.result(succeeded(spec.identity), report(message, data));
+    },
+  });
+}
+
+export function wikiReadCommand<
+  const Identity extends string,
+  const I extends InputSchema,
+>(
+  spec: CommandSpec<Identity>,
+  input: I,
+  answer: (
+    wikiRoot: string,
+    parsed: ParsedInput<I>,
+  ) => { readonly message: string; readonly data: unknown },
+) {
+  return command({
+    identity: spec.identity,
+    route: spec.route,
+    summary: spec.summary,
+    input,
+    capabilities: {},
+    stations: wikiStations(spec.identity),
+    run: (parsed, context) => {
+      const rawWiki: unknown = Object.hasOwn(parsed, "--wiki")
+        ? Reflect.get(parsed, "--wiki")
+        : undefined;
+      if (typeof rawWiki !== "string")
+        return context.result(preconditionUnmet(spec.identity), noWikiRoot);
+      const wikiRoot = resolve(rawWiki);
+      if (!isWikiRoot(wikiRoot))
+        return context.result(preconditionUnmet(spec.identity), noWikiRoot);
+      const { message, data } = answer(wikiRoot, parsed);
+      return context.result(succeeded(spec.identity), report(message, data));
+    },
+  });
 }

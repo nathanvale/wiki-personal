@@ -5,6 +5,7 @@ import { fakeGog } from "./support/contacts.ts";
 import { gitFixture } from "./support/git-fixture.ts";
 import {
   parseJson,
+  readNumber,
   readObject,
   readObjectArray,
   readString,
@@ -15,84 +16,73 @@ import { root, wikiFixture } from "./support/wiki.ts";
 
 setDefaultTimeout(30_000);
 
-type RoutePair = {
+type RouteSpec = {
   readonly fixtureName: string;
-  readonly oldRoute: readonly [string, string];
-  readonly newRoute: readonly [string, string];
-  readonly oldIdentity: string;
-  readonly newIdentity: string;
+  readonly removedRoute: readonly [string, string];
+  readonly route: readonly [string, string];
+  readonly identity: string;
 };
 
-const routePairs: readonly RoutePair[] = [
+const singularRoutes: readonly RouteSpec[] = [
   {
-    fixtureName: "families-check",
-    oldRoute: ["families", "check"],
-    newRoute: ["family", "check"],
-    oldIdentity: "wiki-personal.families.check",
-    newIdentity: "wiki-personal.family.check",
+    fixtureName: "family-check",
+    removedRoute: ["families", "check"],
+    route: ["family", "check"],
+    identity: "wiki-personal.family.check",
   },
   {
-    fixtureName: "families-drift",
-    oldRoute: ["families", "drift"],
-    newRoute: ["family", "drift"],
-    oldIdentity: "wiki-personal.families.drift",
-    newIdentity: "wiki-personal.family.drift",
+    fixtureName: "family-drift",
+    removedRoute: ["families", "drift"],
+    route: ["family", "drift"],
+    identity: "wiki-personal.family.drift",
   },
   {
-    fixtureName: "families-list",
-    oldRoute: ["families", "list"],
-    newRoute: ["family", "list"],
-    oldIdentity: "wiki-personal.families.list",
-    newIdentity: "wiki-personal.family.list",
+    fixtureName: "family-list",
+    removedRoute: ["families", "list"],
+    route: ["family", "list"],
+    identity: "wiki-personal.family.list",
   },
   {
-    fixtureName: "families-render",
-    oldRoute: ["families", "render"],
-    newRoute: ["family", "render"],
-    oldIdentity: "wiki-personal.families.render",
-    newIdentity: "wiki-personal.family.render",
+    fixtureName: "family-render",
+    removedRoute: ["families", "render"],
+    route: ["family", "render"],
+    identity: "wiki-personal.family.render",
   },
   {
-    fixtureName: "renames-plan",
-    oldRoute: ["renames", "plan"],
-    newRoute: ["rename", "plan"],
-    oldIdentity: "wiki-personal.renames.plan",
-    newIdentity: "wiki-personal.rename.plan",
+    fixtureName: "rename-plan",
+    removedRoute: ["renames", "plan"],
+    route: ["rename", "plan"],
+    identity: "wiki-personal.rename.plan",
   },
   {
-    fixtureName: "notes-check",
-    oldRoute: ["notes", "check"],
-    newRoute: ["note", "check"],
-    oldIdentity: "wiki-personal.notes.check",
-    newIdentity: "wiki-personal.note.check",
+    fixtureName: "note-check",
+    removedRoute: ["notes", "check"],
+    route: ["note", "check"],
+    identity: "wiki-personal.note.check",
   },
   {
-    fixtureName: "find-record",
-    oldRoute: ["find", "record"],
-    newRoute: ["record", "find"],
-    oldIdentity: "wiki-personal.find.record",
-    newIdentity: "wiki-personal.record.find",
+    fixtureName: "record-find",
+    removedRoute: ["find", "record"],
+    route: ["record", "find"],
+    identity: "wiki-personal.record.find",
   },
   {
-    fixtureName: "contacts-check",
-    oldRoute: ["contacts", "check"],
-    newRoute: ["contact", "check"],
-    oldIdentity: "wiki-personal.contacts.check",
-    newIdentity: "wiki-personal.contact.check",
+    fixtureName: "contact-check",
+    removedRoute: ["contacts", "check"],
+    route: ["contact", "check"],
+    identity: "wiki-personal.contact.check",
   },
   {
-    fixtureName: "duplicates-check",
-    oldRoute: ["duplicates", "check"],
-    newRoute: ["duplicate", "check"],
-    oldIdentity: "wiki-personal.duplicates.check",
-    newIdentity: "wiki-personal.duplicate.check",
+    fixtureName: "duplicate-check",
+    removedRoute: ["duplicates", "check"],
+    route: ["duplicate", "check"],
+    identity: "wiki-personal.duplicate.check",
   },
   {
-    fixtureName: "sections-history",
-    oldRoute: ["sections", "history"],
-    newRoute: ["section", "history"],
-    oldIdentity: "wiki-personal.sections.history",
-    newIdentity: "wiki-personal.section.history",
+    fixtureName: "section-history",
+    removedRoute: ["sections", "history"],
+    route: ["section", "history"],
+    identity: "wiki-personal.section.history",
   },
 ];
 
@@ -110,7 +100,7 @@ function runCli(
     cwd: root,
     env: {
       ...process.env,
-      XDG_STATE_HOME: testFolder("route-alias-state-"),
+      XDG_STATE_HOME: testFolder("singular-route-state-"),
       ...extraEnv,
     },
     stdout: "pipe",
@@ -124,12 +114,11 @@ function runCli(
   };
 }
 
-function expectedNotice(pair: RoutePair): string {
-  return `Note: "${pair.oldRoute.join(" ")}" is now "${pair.newRoute.join(" ")}"; the old name still works for now.\n`;
-}
-
-function readEnvelopeIdentityAndRunId(stdout: string): {
+function readEnvelopeResult(stdout: string): {
   readonly commandIdentity: string;
+  readonly causeCode: string;
+  readonly outcome: string;
+  readonly exitCode: number;
   readonly runId: string;
 } {
   return readObject(parseJson(stdout, "envelope"), "envelope", (envelope) =>
@@ -138,6 +127,9 @@ function readEnvelopeIdentityAndRunId(stdout: string): {
         result["commandIdentity"],
         `${path}.commandIdentity`,
       ),
+      causeCode: readString(result["causeCode"], `${path}.causeCode`),
+      outcome: readString(result["outcome"], `${path}.outcome`),
+      exitCode: readNumber(result["exitCode"], `${path}.exitCode`),
       runId: readString(result["runId"], `${path}.runId`),
     })),
   );
@@ -153,27 +145,7 @@ function normalizeNoteCheckText(text: string): string {
     );
 }
 
-function normalizeJsonStdout(
-  stdout: string,
-  commandIdentity: string,
-  runId: string,
-  isNoteCheck: boolean,
-): string {
-  const base = stdout
-    .replaceAll(runId, "<run-id>")
-    .replace(
-      `"commandIdentity":"${commandIdentity}"`,
-      '"commandIdentity":"<identity>"',
-    );
-  return isNoteCheck
-    ? normalizeNoteCheckText(base).replaceAll(
-        /"file":"[^"]+\.jsonl"/g,
-        '"file":"<diagnostics-file>"',
-      )
-    : base;
-}
-
-type AliasFixtures = ReturnType<typeof makeFixtures>;
+type RouteFixtures = ReturnType<typeof makeFixtures>;
 
 function makeFixtures() {
   const wikiRoot = wikiFixture({
@@ -199,7 +171,7 @@ function makeFixtures() {
       "",
     ].join("\n"),
   });
-  const historyRoot = gitFixture("route-alias-history-");
+  const historyRoot = gitFixture("singular-route-history-");
   const historyRecord = "wiki/me/robin.md";
   mkdirSync(join(historyRoot, "wiki/me"), { recursive: true });
   writeFileSync(
@@ -235,13 +207,13 @@ function makeFixtures() {
 }
 
 function argsFor(
-  pair: RoutePair,
-  fixtures: AliasFixtures,
+  spec: RouteSpec,
+  fixtures: RouteFixtures,
 ): {
   readonly args: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
 } {
-  switch (pair.newIdentity) {
+  switch (spec.identity) {
     case "wiki-personal.family.list":
     case "wiki-personal.family.render":
       return { args: [] };
@@ -268,75 +240,69 @@ function argsFor(
         ],
       };
     default:
-      throw new Error(`Unexpected pair: ${pair.newIdentity}`);
+      throw new Error(`Unexpected route: ${spec.identity}`);
   }
 }
 
-test("all 10 singular routes match their aliases on stdout and aliases print the stderr notice", () => {
+test("all 10 singular routes succeed and all 10 removed routes are declined as unknown commands", () => {
   const fixtures = makeFixtures();
 
-  for (const pair of routePairs) {
-    const { args, env } = argsFor(pair, fixtures);
-    const notice = expectedNotice(pair);
+  for (const spec of singularRoutes) {
+    const { args, env } = argsFor(spec, fixtures);
 
-    const newHuman = runCli([...pair.newRoute, ...args], env);
-    const oldHuman = runCli([...pair.oldRoute, ...args], env);
-
-    expect({ route: pair.newRoute, exitCode: newHuman.exitCode }).toEqual({
-      route: pair.newRoute,
+    const human = runCli([...spec.route, ...args], env);
+    expect({ route: spec.route, exitCode: human.exitCode }).toEqual({
+      route: spec.route,
       exitCode: 0,
     });
-    expect({ route: pair.oldRoute, exitCode: oldHuman.exitCode }).toEqual({
-      route: pair.oldRoute,
+    expect(human.stderr).toBe("");
+    expect(human.stdout.length).toBeGreaterThan(0);
+
+    const json = runCli([...spec.route, ...args, "--json"], env);
+    expect({ route: spec.route, exitCode: json.exitCode }).toEqual({
+      route: spec.route,
       exitCode: 0,
     });
-    expect(newHuman.stderr).toBe("");
-    expect(oldHuman.stderr).toBe(notice);
-    expect(newHuman.stdout.length).toBeGreaterThan(0);
-    const isNoteCheck = pair.newIdentity === "wiki-personal.note.check";
-    expect(
-      isNoteCheck ? normalizeNoteCheckText(oldHuman.stdout) : oldHuman.stdout,
-    ).toBe(
-      isNoteCheck ? normalizeNoteCheckText(newHuman.stdout) : newHuman.stdout,
-    );
+    expect(json.stderr).toBe("");
+    const meta = readEnvelopeResult(json.stdout);
+    expect(meta.commandIdentity).toBe(spec.identity);
 
-    const newJson = runCli([...pair.newRoute, ...args, "--json"], env);
-    const oldJson = runCli([...pair.oldRoute, ...args, "--json"], env);
+    const removedHuman = runCli([...spec.removedRoute, ...args], env);
+    expect({
+      route: spec.removedRoute,
+      exitCode: removedHuman.exitCode,
+    }).toEqual({
+      route: spec.removedRoute,
+      exitCode: 2,
+    });
+    expect(removedHuman.stdout).toBe("");
+    expect(removedHuman.stderr).toContain("USAGE_UNKNOWN_COMMAND");
 
-    expect(newJson.exitCode).toBe(0);
-    expect(oldJson.exitCode).toBe(0);
-    expect(newJson.stderr).toBe("");
-    expect(oldJson.stderr).toBe("");
-
-    const newMeta = readEnvelopeIdentityAndRunId(newJson.stdout);
-    const oldMeta = readEnvelopeIdentityAndRunId(oldJson.stdout);
-    expect(newMeta.commandIdentity).toBe(pair.newIdentity);
-    expect(oldMeta.commandIdentity).toBe(pair.oldIdentity);
-    expect(
-      normalizeJsonStdout(
-        oldJson.stdout,
-        oldMeta.commandIdentity,
-        oldMeta.runId,
-        isNoteCheck,
-      ),
-    ).toBe(
-      normalizeJsonStdout(
-        newJson.stdout,
-        newMeta.commandIdentity,
-        newMeta.runId,
-        isNoteCheck,
-      ),
-    );
+    const removedJson = runCli([...spec.removedRoute, ...args, "--json"], env);
+    expect({
+      route: spec.removedRoute,
+      exitCode: removedJson.exitCode,
+    }).toEqual({
+      route: spec.removedRoute,
+      exitCode: 2,
+    });
+    expect(removedJson.stderr).toBe("");
+    const removedMeta = readEnvelopeResult(removedJson.stdout);
+    expect(removedMeta.commandIdentity).toBe("wiki-personal.dispatch");
+    expect(removedMeta.causeCode).toBe("USAGE_UNKNOWN_COMMAND");
+    expect(removedMeta.outcome).toBe("refused");
+    expect(removedMeta.exitCode).toBe(2);
   }
 });
 
-test("help and discovery list every singular route and every old route marked as an alias", () => {
+test("help and discovery list 17 commands with no removed route or identity, and removed route --help has no Renamed to line", () => {
   const help = runCli(["--help"]);
   expect(help.exitCode).toBe(0);
   expect(help.stderr).toBe("");
 
   const discover = runCli(["--discover", "--json"]);
   expect(discover.exitCode).toBe(0);
+  expect(discover.stderr).toBe("");
   const { commands } = readObject(
     parseJson(discover.stdout, "discover"),
     "discover",
@@ -353,28 +319,37 @@ test("help and discovery list every singular route and every old route marked as
               ),
               route: readStringArray(item["route"], `${itemPath}.route`),
               summary: readString(item["summary"], `${itemPath}.summary`),
+              hasRenamedFrom: Object.hasOwn(item, "renamedFrom"),
             }),
           ),
         })),
       ),
   );
 
-  for (const pair of routePairs) {
+  const declaredCommands = commands.filter(
+    (item) => item.route.length > 0 && !item.route[0]?.startsWith("--"),
+  );
+  expect(declaredCommands).toHaveLength(17);
+
+  for (const spec of singularRoutes) {
+    const removedIdentity = `wiki-personal.${spec.removedRoute.join(".")}`;
     const canonical = commands.find(
-      (item) => item.commandIdentity === pair.newIdentity,
+      (item) => item.commandIdentity === spec.identity,
     );
-    const alias = commands.find(
-      (item) => item.commandIdentity === pair.oldIdentity,
+    const removed = commands.find(
+      (item) => item.commandIdentity === removedIdentity,
     );
-    expect(canonical?.route).toEqual([...pair.newRoute]);
-    expect(alias?.route).toEqual([...pair.oldRoute]);
-    expect(alias?.summary).toContain(`Alias of "${pair.newRoute.join(" ")}".`);
-    expect(help.stdout).toContain(
-      `${pair.newRoute.join(" ")} (${pair.newIdentity})`,
-    );
-    expect(help.stdout).toContain(
-      `${pair.oldRoute.join(" ")} (${pair.oldIdentity})  Alias of "${pair.newRoute.join(" ")}".`,
-    );
+    expect(canonical?.route).toEqual([...spec.route]);
+    expect(canonical?.hasRenamedFrom).toBe(false);
+    expect(removed).toBeUndefined();
+    expect(help.stdout).toContain(`${spec.route.join(" ")} (${spec.identity})`);
+    expect(help.stdout).not.toContain(removedIdentity);
+    expect(help.stdout).not.toContain(spec.removedRoute.join(" "));
+
+    const removedHelp = runCli([...spec.removedRoute, "--help"]);
+    expect(removedHelp.stderr).toBe("");
+    expect(removedHelp.stdout).not.toContain("Renamed to");
+    expect(removedHelp.stdout).toBe(help.stdout);
   }
 });
 
@@ -388,7 +363,6 @@ test("package.json check:notes runs the singular note check route and passes", (
       })),
   );
   expect(manifest.checkNotes).toContain("note check");
-  expect(manifest.checkNotes).not.toContain("notes check");
 
   const ran = Bun.spawnSync(
     [process.execPath, "run", "--silent", "check:notes"],
@@ -411,7 +385,7 @@ function stripRunIdAndAvailablePaths(
   stdout: string,
   isNoteCheck: boolean,
 ): string {
-  const { runId } = readEnvelopeIdentityAndRunId(stdout);
+  const { runId } = readEnvelopeResult(stdout);
   const stripped = stdout
     .replace(`"runId":"${runId}",`, "")
     .replace(/,"availablePaths":\[[^\]]*\]/, "");
@@ -423,25 +397,30 @@ function stripRunIdAndAvailablePaths(
     : stripped;
 }
 
-test("every alias matches main's old route stdout byte for byte apart from runId and availablePaths", () => {
+test("every singular route matches its pinned envelope stdout byte for byte apart from runId and availablePaths", () => {
   const fixtures = makeFixtures();
   const fixturesDir = join(root, "tests/fixtures/main-route-envelopes");
 
-  for (const pair of routePairs) {
-    const { args, env } = argsFor(pair, fixtures);
-    const ran = runCli([...pair.oldRoute, ...args, "--json"], env);
-    expect({ route: pair.oldRoute, exitCode: ran.exitCode }).toEqual({
-      route: pair.oldRoute,
+  for (const spec of singularRoutes) {
+    const { args, env } = argsFor(spec, fixtures);
+    const expectedStdout = readFileSync(
+      join(fixturesDir, `${spec.fixtureName}.stdout.txt`),
+      "utf8",
+    );
+    const isNoteCheck = spec.identity === "wiki-personal.note.check";
+    const expectedStripped = stripRunIdAndAvailablePaths(
+      expectedStdout,
+      isNoteCheck,
+    );
+
+    const ran = runCli([...spec.route, ...args, "--json"], env);
+    expect({ route: spec.route, exitCode: ran.exitCode }).toEqual({
+      route: spec.route,
       exitCode: 0,
     });
     expect(ran.stderr).toBe("");
-    const expectedMainStdout = readFileSync(
-      join(fixturesDir, `${pair.fixtureName}.stdout.txt`),
-      "utf8",
-    );
-    const isNoteCheck = pair.oldIdentity === "wiki-personal.notes.check";
     expect(stripRunIdAndAvailablePaths(ran.stdout, isNoteCheck)).toBe(
-      stripRunIdAndAvailablePaths(expectedMainStdout, isNoteCheck),
+      expectedStripped,
     );
   }
 });

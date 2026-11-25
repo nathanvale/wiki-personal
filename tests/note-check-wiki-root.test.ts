@@ -4,8 +4,8 @@ import { join } from "node:path";
 import {
   cleanTargetNote,
   readDiagnosticsEvents,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { wikiFixture } from "./support/wiki.ts";
 
 function aliasOf(folder: string): string {
@@ -25,7 +25,7 @@ title: "Broken Link"
 See [missing](./no-such-note.md).
 `,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", aliasOf(folder)]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", aliasOf(folder)]);
   expect(exitCode).toBe(3);
   expect(envelope.result.outcome).toBe("refused");
   expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_BROKEN_LINKS");
@@ -46,7 +46,7 @@ test("passes a clean wiki given through a symlink to the wiki root with wiki-rel
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", aliasOf(folder)]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", aliasOf(folder)]);
   expect(exitCode).toBe(0);
   expect(envelope.result.causeCode).toBe("SUCCESS_UNCHANGED");
   expect(envelope.result.data?.["filesChecked"]).toBe(1);
@@ -66,7 +66,7 @@ title: "{{title}}"
 * star
 `,
   });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", aliasOf(folder)]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", aliasOf(folder)]);
   expect(exitCode).toBe(3);
   expect(envelope.result.causeCode).toBe("DOMAIN_NOTES_LIST_AND_TABLE_FORMAT");
   expect(envelope.message).toContain("[template] templates/person.md:8");

@@ -1,6 +1,5 @@
 import { dirname, relative, resolve } from "node:path";
 import { canonicalRouteNames } from "../shared/rules.ts";
-import type { RenamedCommandNames } from "../shared/rules.ts";
 
 export const pinnedRumdlVersion = "0.3.5";
 
@@ -51,11 +50,9 @@ export type GroupedNoteFindings = {
   readonly findings: readonly MappedNoteFinding[];
 };
 
-type RuleRepair = string | ((names: RenamedCommandNames) => string);
-
 type RuleGuidance = {
   readonly group: NotesFindingGroupCause;
-  readonly repair: RuleRepair;
+  readonly repair: string;
 };
 
 const groupLabels: Readonly<Record<NotesFindingGroupCause, string>> = {
@@ -67,14 +64,13 @@ const groupLabels: Readonly<Record<NotesFindingGroupCause, string>> = {
   DOMAIN_NOTES_UNMAPPED_RULE: "unmapped rumdl rule",
 };
 
-const linkRules: Readonly<Record<string, RuleRepair>> = {
+const linkRules: Readonly<Record<string, string>> = {
   MD011:
     "Fix the reversed Markdown link syntax so it uses [label](target) order.",
   MD034:
     "Wrap bare URLs in Markdown link syntax [label](url) or angle brackets.",
   MD039: "Remove leading or trailing spaces inside the link text brackets.",
-  MD042: (names) =>
-    `Fill in the empty link target by pointing at an existing record with ${names.recordFind}, or remove the link.`,
+  MD042: `Fill in the empty link target by pointing at an existing record with ${canonicalRouteNames.recordFind}, or remove the link.`,
   MD045: "Add descriptive alternate text inside the image brackets.",
   MD051:
     "Point the link fragment at a heading that exists in the target note, or remove the fragment.",
@@ -82,8 +78,7 @@ const linkRules: Readonly<Record<string, RuleRepair>> = {
     "Define the missing reference link target or replace it with a direct relative link.",
   MD053: "Remove the unused link or image reference definition.",
   MD054: "Use inline Markdown links consistently across the note.",
-  MD057: (names) =>
-    `A note links to a file that is not in this wiki: point it at an existing record with ${names.recordFind}, or remove the link.`,
+  MD057: `A note links to a file that is not in this wiki: point it at an existing record with ${canonicalRouteNames.recordFind}, or remove the link.`,
   MD059:
     "Replace generic link text with words that name the linked record or source.",
   MD062: "Remove leading or trailing spaces inside the link destination.",
@@ -193,7 +188,7 @@ function buildRuleTable(): ReadonlyMap<string, RuleGuidance> {
   const entries: [string, RuleGuidance][] = [];
   const register = (
     group: NotesFindingGroupCause,
-    rules: Readonly<Record<string, RuleRepair>>,
+    rules: Readonly<Record<string, string>>,
   ) => {
     for (const [code, repair] of Object.entries(rules)) {
       entries.push([code, { group, repair }]);
@@ -346,7 +341,6 @@ export function countFindingsByLabel(groups: readonly GroupedNoteFindings[]): {
 export function groupFindings(
   raw: readonly RawRumdlFinding[],
   wikiRoot: string,
-  routeNames: RenamedCommandNames = canonicalRouteNames,
 ): readonly GroupedNoteFindings[] {
   const buckets = new Map<NotesFindingGroupCause, MappedNoteFinding[]>();
   for (const finding of raw) {
@@ -356,9 +350,7 @@ export function groupFindings(
     const repair =
       mapped === undefined
         ? `Unmapped rumdl rule ${finding.rule}: ${finding.message}. Add a mapping for ${finding.rule} in src/notes/rules.ts and fix the note.`
-        : typeof mapped.repair === "function"
-          ? mapped.repair(routeNames)
-          : mapped.repair;
+        : mapped.repair;
     const path = relativeNotePath(wikiRoot, finding.file);
     const entry: MappedNoteFinding = {
       path,

@@ -227,7 +227,7 @@ and family templates and fails on any Markdown finding. It names each file to
 rumdl, so an ignore file such as `.gitignore` cannot hide one. It leaves out
 the inbox folder and refuses a symlink inside the wiki folder or the
 `templates/` folder.
-_Avoid_: lint (the engine owns Lint), markdown lint, notes check
+_Avoid_: lint (the engine owns Lint), markdown lint
 
 **Checked file**:
 One Markdown file that the note check gave rumdl by name. A file counts when
@@ -278,7 +278,7 @@ Its refusal causes `DOMAIN_CONTACTS_GOG_MISSING`,
 narrower than the Google Contacts skill's single
 `DOMAIN_CONTACTS_GOG_UNAVAILABLE` on purpose: each carries its own repair, so
 do not align them.
-_Avoid_: contact sync (for the check: it writes nothing), contacts check
+_Avoid_: contact sync (for the check: it writes nothing)
 
 **Drift**:
 A finding that an installed family template or heading rule differs from the

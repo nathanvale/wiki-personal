@@ -5,8 +5,8 @@ import {
   cleanTargetNote,
   makeFakeRumdl,
   readDiagnosticsEvents,
-  runNotesCheck,
-} from "./support/notes-check.ts";
+  runNoteCheck,
+} from "./support/note-check.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
 test("refuses an unmapped rumdl rule with DOMAIN_NOTES_UNMAPPED_RULE, rumdl's own message, and a repair to add a mapping", () => {
@@ -22,7 +22,7 @@ fi
 printf '[{"file":%s,"line":12,"column":1,"rule":"MD999","message":"Future rule triggered","severity":"warning","fixable":false}]\\n' '${JSON.stringify(notePath)}'
 exit 1
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: fakeRumdl,
   });
   expect(exitCode).toBe(3);
@@ -38,7 +38,7 @@ test("refuses when rumdl is missing with DOMAIN_NOTES_LINTER_MISSING and a repai
     "wiki/people/ada-lovelace.md": cleanTargetNote,
   });
   const missingPath = join(folder, "no-such-rumdl");
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: missingPath,
   });
   expect(exitCode).toBe(3);
@@ -58,7 +58,7 @@ if [ "$1" = "--version" ]; then
 fi
 exit 0
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: wrongRumdl,
   });
   expect(exitCode).toBe(3);
@@ -82,7 +82,7 @@ fi
 echo "config parse error" >&2
 exit 2
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: failingRumdl,
   });
   expect(exitCode).toBe(3);
@@ -103,7 +103,7 @@ fi
 echo "scanner failed" >&2
 exit 1
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: silentFailRumdl,
   });
   expect(exitCode).toBe(3);
@@ -126,7 +126,7 @@ fi
 printf '[]\\n'
 exit 1
 `);
-  const emptyArrayRun = runNotesCheck(["--wiki", folder], {
+  const emptyArrayRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: emptyArrayExit1,
   });
   expect(emptyArrayRun.exitCode).toBe(3);
@@ -144,7 +144,7 @@ fi
 printf 'not-json\\n'
 exit 1
 `);
-  const invalidJsonRun = runNotesCheck(["--wiki", folder], {
+  const invalidJsonRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: invalidJsonExit1,
   });
   expect(invalidJsonRun.exitCode).toBe(3);
@@ -166,7 +166,7 @@ if [ "$1" = "--version" ]; then
 fi
 exit 0
 `);
-  const emptyRun = runNotesCheck(["--wiki", folder], {
+  const emptyRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: emptyExit0,
   });
   expect(emptyRun.exitCode).toBe(3);
@@ -183,7 +183,7 @@ fi
 printf '[{"file":%s,"line":1,"column":1,"rule":"MD009","message":"Trailing spaces","severity":"warning","fixable":true}]\\n' '${JSON.stringify(notePath)}'
 exit 0
 `);
-  const findingsRun = runNotesCheck(["--wiki", folder], {
+  const findingsRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: findingsExit0,
   });
   expect(findingsRun.exitCode).toBe(3);
@@ -196,7 +196,7 @@ exit 0
 
 test("refuses a path that is not a wiki root with DOMAIN_PRECONDITION_UNMET", () => {
   const notAWiki = wikiFixture({ "notes/readme.md": "# Not a wiki\n" });
-  const { exitCode, envelope } = runNotesCheck(["--wiki", notAWiki]);
+  const { exitCode, envelope } = runNoteCheck(["--wiki", notAWiki]);
   expect(exitCode).toBe(3);
   expect(envelope.result.causeCode).toBe("DOMAIN_PRECONDITION_UNMET");
   expect(envelope.message).toBe(
@@ -249,7 +249,7 @@ printf '%s\\n' "$@" > '${argsFile}'
 printf '[]\\n'
 exit 0
 `);
-  const { exitCode } = runNotesCheck(["--wiki", folder], {
+  const { exitCode } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: spyRumdl,
   });
   expect(exitCode).toBe(0);
@@ -288,7 +288,7 @@ echo "[config warning] Unknown rule in global.enable: MD999 (did you mean: MD009
 printf '[]\\n'
 exit 0
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: unknownRuleRumdl,
   });
   expect(exitCode).toBe(3);
@@ -315,7 +315,7 @@ bun -e 'const end = Date.now() + 25; while (Date.now() < end) {}'
 printf '[]\\n'
 exit 0
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: slowRumdl,
     WIKI_NOTES_CHECK_BUDGET_MS: "1",
   });
@@ -349,7 +349,7 @@ bun -e 'const end = Date.now() + 25; while (Date.now() < end) {}'
 printf '[{"file":%s,"line":1,"column":1,"rule":"MD009","message":"Trailing spaces","severity":"warning","fixable":true}]\\n' '${JSON.stringify(notePath)}'
 exit 1
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: slowFindingRumdl,
     WIKI_NOTES_CHECK_BUDGET_MS: "1",
   });
@@ -373,7 +373,7 @@ if [ "$1" = "--version" ]; then
 fi
 exec bun -e 'process.on("SIGTERM", () => { process.stdout.write("[]\\n"); process.exit(0); }); setInterval(() => {}, 1000);'
 `);
-  const zeroRun = runNotesCheck(["--wiki", folder], {
+  const zeroRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: trappingZeroRumdl,
     WIKI_NOTES_CHECK_BUDGET_MS: "60000",
     WIKI_NOTES_CHECK_TIMEOUT_MS: "100",
@@ -399,7 +399,7 @@ if [ "$1" = "--version" ]; then
 fi
 exec bun -e 'process.on("SIGTERM", () => { process.stdout.write(JSON.stringify([{file:${JSON.stringify(notePath)},line:1,column:1,rule:"MD009",message:"Trailing spaces",severity:"warning",fixable:true}]) + "\\n"); process.exit(1); }); setInterval(() => {}, 1000);'
 `);
-  const findingsRun = runNotesCheck(["--wiki", folder], {
+  const findingsRun = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: trappingFindingsRumdl,
     WIKI_NOTES_CHECK_BUDGET_MS: "60000",
     WIKI_NOTES_CHECK_TIMEOUT_MS: "100",
@@ -425,7 +425,7 @@ fi
 head -c 9000000 /dev/zero | tr '\\0' 'x'
 exit 1
 `);
-  const { exitCode, envelope } = runNotesCheck(["--wiki", folder], {
+  const { exitCode, envelope } = runNoteCheck(["--wiki", folder], {
     WIKI_RUMDL_PATH: floodingRumdl,
   });
   expect(exitCode).toBe(3);

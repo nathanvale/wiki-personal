@@ -2,14 +2,11 @@ import { findMatches } from "./matches.ts";
 import { readLedgers } from "../shared/ledgers.ts";
 import { readRecords } from "../shared/markdown-files.ts";
 import {
-  aliasRoute,
-  canonicalRoute,
+  noInput,
+  stringOption,
+  wikiOption,
   wikiReadCommand,
-} from "../shared/route-alias.ts";
-import { noInput, stringOption, wikiOption } from "../shared/wiki-command.ts";
-
-const recordFindSummary =
-  "Find the existing record for a name, record ID or source before drafting a new one.";
+} from "../shared/wiki-command.ts";
 
 const recordFindInput = {
   ...noInput,
@@ -33,42 +30,24 @@ const recordFindInput = {
   ],
 } as const;
 
-const recordFindAnswer = (
-  wikiRoot: string,
-  input: {
-    readonly "--query": string;
-    readonly "--filed-only"?: boolean;
-  },
-) => {
-  const found = findMatches(
-    readRecords(wikiRoot),
-    readLedgers(wikiRoot),
-    input["--query"],
-    input["--filed-only"] === true,
-  );
-  return {
-    message: `Answer: ${found.answer}. ${found.matches.length} matching records.`,
-    data: found,
-  };
-};
-
 export const recordFind = wikiReadCommand(
-  canonicalRoute(
-    "wiki-personal.record.find",
-    ["record", "find"],
-    recordFindSummary,
-  ),
+  {
+    identity: "wiki-personal.record.find",
+    route: ["record", "find"],
+    summary:
+      "Find the existing record for a name, record ID or source before drafting a new one.",
+  },
   recordFindInput,
-  recordFindAnswer,
-);
-
-export const findRecordAlias = wikiReadCommand(
-  aliasRoute(
-    "wiki-personal.find.record",
-    ["find", "record"],
-    ["record", "find"],
-    recordFindSummary,
-  ),
-  recordFindInput,
-  recordFindAnswer,
+  (wikiRoot, input) => {
+    const found = findMatches(
+      readRecords(wikiRoot),
+      readLedgers(wikiRoot),
+      input["--query"],
+      input["--filed-only"] === true,
+    );
+    return {
+      message: `Answer: ${found.answer}. ${found.matches.length} matching records.`,
+      data: found,
+    };
+  },
 );
