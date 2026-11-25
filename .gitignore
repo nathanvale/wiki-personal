@@ -9,3 +9,5 @@ coverage/
 !.env.example
 
 .worktrees/
+
+.note-name-originals/
