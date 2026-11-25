@@ -12,7 +12,7 @@ unwanted changes. Treat the VM as qualification evidence, not as a replacement
 for attended permission and hardware checks on a physical Mac.
 
 The supporting research and source rationale live in
-[`../reference/2026-09-09-tart-vm-qualification.md`](../research/tart-clean-mac-vm-qualification.md).
+[`../research/tart-clean-mac-vm-qualification.md`](../research/tart-clean-mac-vm-qualification.md).
 
 ## Completion contract
 

@@ -20,3 +20,17 @@ Each note is a Markdown file in one of these folders. People, the me note and or
 | `source-artifacts/` | One note per original source, such as an email, booking or receipt, linking to where the original is kept.                                                                                               |
 | `inbox/`            | Notes Nathan copies from an old vault, waiting for him to file them himself. No rule checks them until they are filed.                                                                                   |
 | `archive/`          | Notes of any family that are finished or replaced, kept for history.                                                                                                                                     |
+
+## Importing notes
+
+Review every imported batch against these rules before filing:
+
+- **Names:** Follow the title-based naming rule for every note, and ensure no file name appears in two folders.
+- **Summaries:** Write a summary that states what the note is for rather than a vague opening sentence.
+- **Provenance:** Record the original source (`repository@commit:path`) inside the note rather than only in the commit message, and ask before introducing a new front matter property.
+- **Stale pointers:** Check every plain-text cross-repository pointer and note the fate of any target that is archived or moving.
+- **Duplicates:** Check that the same fact is not maintained in two notes, such as a system runbook and its supporting research note.
+- **Staleness:** Flag dated claims that are no longer true (such as installed tool versions) rather than rewriting them silently.
+- **Redirects:** Keep an old-to-new map so downstream routes, skills, ADRs and ownership records are updated, and replace old source copies with tombstones instead of leaving second copies behind.
+- **Privacy:** Confirm that no personal content enters `startup.md` or any note it points to, since agent sessions read those files.
+- **Checklist:** Keep these import rules current in this guide so every future batch follows them.
