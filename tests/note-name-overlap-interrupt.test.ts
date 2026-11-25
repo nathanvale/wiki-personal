@@ -12,6 +12,15 @@ import {
 } from "./support/note-name-interrupt.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
+type OverlapScenario = {
+  readonly name: string;
+  readonly files: Readonly<Record<string, string>>;
+  readonly originals: readonly {
+    readonly from: string;
+    readonly bytes: Buffer;
+  }[];
+};
+
 function buildOverlapNote(title: string, marker: string): string {
   const padding = `${`Overlap padding for ${marker}.\n`.repeat(4000)}`;
   return [
@@ -30,35 +39,7 @@ function buildOverlapNote(title: string, marker: string): string {
   ].join("\n");
 }
 
-async function waitForStageKillPoint(
-  fixture: string,
-  child: ReturnType<typeof Bun.spawn>,
-): Promise<boolean> {
-  if (hasStageFile(fixture)) return true;
-  let reached = false;
-  await new Promise<void>((resolve) => {
-    const check = () => {
-      if (hasStageFile(fixture)) {
-        reached = true;
-        done();
-      }
-    };
-    const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
-    const poll = setInterval(check, 1);
-    const done = () => {
-      clearInterval(poll);
-      clearTimeout(limit);
-      watcher.close();
-      resolve();
-    };
-    const limit = setTimeout(done, 10_000);
-    void child.exited.then(done);
-    check();
-  });
-  return reached;
-}
-
-test("overlapping moves (chain a->b->c->d, swap, and 3-cycle) killed mid-run refuse rerun with DOMAIN_NOTE_NAME_APPLY_UNRESOLVED, change nothing, and name each original's location with original bytes", async () => {
+function buildOverlapScenarios(): readonly OverlapScenario[] {
   const extraNotes = buildInterruptNotes(20);
   const extraFiles: Record<string, string> = Object.fromEntries(
     extraNotes.map((note) => [note.from, note.content]),
@@ -85,14 +66,7 @@ test("overlapping moves (chain a->b->c->d, swap, and 3-cycle) killed mid-run ref
   const cycleB = buildOverlapNote("Cycle C", "CYCLE-B");
   const cycleC = buildOverlapNote("Cycle A", "CYCLE-C");
 
-  const scenarios: readonly {
-    readonly name: string;
-    readonly files: Readonly<Record<string, string>>;
-    readonly originals: readonly {
-      readonly from: string;
-      readonly bytes: Buffer;
-    }[];
-  }[] = [
+  return [
     {
       name: "chain",
       files: {
@@ -146,123 +120,151 @@ test("overlapping moves (chain a->b->c->d, swap, and 3-cycle) killed mid-run ref
       ],
     },
   ];
+}
 
-  for (const scenario of scenarios) {
-    const fixture = wikiFixture(scenario.files);
-    const stateHome = wikiFixture({});
-    const child = Bun.spawn(
-      [
-        "bun",
-        "run",
-        "start",
-        "note-name",
-        "apply",
-        "--wiki",
-        fixture,
-        "--json",
-      ],
-      {
-        cwd: root,
-        env: { ...process.env, XDG_STATE_HOME: stateHome },
-        stdout: "pipe",
-        stderr: "pipe",
-        detached: true,
-      },
-    );
-    let reached = false;
-    let killedExitCode: number | null = null;
-    try {
-      reached = await waitForStageKillPoint(fixture, child);
-      stopProcess(child.pid, true, "SIGKILL");
-      killedExitCode = await child.exited;
-    } finally {
-      stopProcess(child.pid, true, "SIGKILL");
-      await child.exited;
-    }
-    expect({ scenario: scenario.name, reached }).toEqual({
+async function waitForStageKillPoint(
+  fixture: string,
+  child: ReturnType<typeof Bun.spawn>,
+): Promise<boolean> {
+  if (hasStageFile(fixture)) return true;
+  let reached = false;
+  await new Promise<void>((resolve) => {
+    const check = () => {
+      if (hasStageFile(fixture)) {
+        reached = true;
+        done();
+      }
+    };
+    const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
+    const poll = setInterval(check, 1);
+    const done = () => {
+      clearInterval(poll);
+      clearTimeout(limit);
+      watcher.close();
+      resolve();
+    };
+    const limit = setTimeout(done, 10_000);
+    void child.exited.then(done);
+    check();
+  });
+  return reached;
+}
+
+function assertNamedOriginals(
+  fixture: string,
+  scenario: OverlapScenario,
+  locations: ReadonlyMap<string, string>,
+  label: string,
+): void {
+  for (const orig of scenario.originals) {
+    const namedLocation = locations.get(orig.from);
+    expect({
       scenario: scenario.name,
-      reached: true,
+      label,
+      from: orig.from,
+      hasLocation: namedLocation !== undefined,
+    }).toEqual({
+      scenario: scenario.name,
+      label,
+      from: orig.from,
+      hasLocation: true,
     });
-    expect(killedExitCode).not.toBe(0);
-
-    const snapshotAfterKill = wikiSnapshot(fixture);
-
-    for (const verb of ["plan", "apply"] as const) {
-      const rerun = runNoteNameWithState(
-        stateHome,
-        "note-name",
-        verb,
-        "--wiki",
-        fixture,
-      );
-      expect({
-        scenario: scenario.name,
-        verb,
-        exitCode: rerun.exitCode,
-        causeCode: rerun.causeCode,
-      }).toEqual({
-        scenario: scenario.name,
-        verb,
-        exitCode: 3,
-        causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
-      });
-      expect(wikiSnapshot(fixture)).toEqual(snapshotAfterKill);
-
-      const locations = parseLocationsFromMessage(rerun.message);
-      for (const orig of scenario.originals) {
-        const namedLocation = locations.get(orig.from);
-        expect({
-          scenario: scenario.name,
-          verb,
-          from: orig.from,
-          hasLocation: namedLocation !== undefined,
-        }).toEqual({
-          scenario: scenario.name,
-          verb,
-          from: orig.from,
-          hasLocation: true,
-        });
-        if (namedLocation !== undefined) {
-          expect(readFileSync(join(fixture, namedLocation))).toEqual(
-            orig.bytes,
-          );
-        }
-      }
+    if (namedLocation !== undefined) {
+      expect(
+        readFileSync(join(fixture, namedLocation)).equals(orig.bytes),
+      ).toBe(true);
     }
+  }
+}
 
-    const status = runNoteNameWithState(stateHome, "status");
-    expect(status.exitCode).toBe(0);
-    const unfinished = readObjectArray(
-      status.data?.["unfinished"],
-      "status.data.unfinished",
-      (item, path) => ({
-        commandIdentity: readString(
-          item["commandIdentity"],
-          `${path}.commandIdentity`,
-        ),
-        locations: readObjectArray(
-          item["locations"],
-          `${path}.locations`,
-          (loc, locPath) => ({
-            original: readString(loc["original"], `${locPath}.original`),
-            location: readString(loc["location"], `${locPath}.location`),
-          }),
-        ),
-      }),
+async function runOverlapScenario(scenario: OverlapScenario): Promise<void> {
+  const fixture = wikiFixture(scenario.files);
+  const stateHome = wikiFixture({});
+  const child = Bun.spawn(
+    ["bun", "run", "start", "note-name", "apply", "--wiki", fixture, "--json"],
+    {
+      cwd: root,
+      env: { ...process.env, XDG_STATE_HOME: stateHome },
+      stdout: "pipe",
+      stderr: "pipe",
+      detached: true,
+    },
+  );
+  let reached: boolean;
+  let killedExitCode: number | null;
+  try {
+    reached = await waitForStageKillPoint(fixture, child);
+    stopProcess(child.pid, true, "SIGKILL");
+    killedExitCode = await child.exited;
+  } finally {
+    stopProcess(child.pid, true, "SIGKILL");
+    await child.exited;
+  }
+  expect({ scenario: scenario.name, reached }).toEqual({
+    scenario: scenario.name,
+    reached: true,
+  });
+  expect(killedExitCode).not.toBe(0);
+
+  const snapshotAfterKill = wikiSnapshot(fixture);
+
+  for (const verb of ["plan", "apply"] as const) {
+    const rerun = runNoteNameWithState(
+      stateHome,
+      "note-name",
+      verb,
+      "--wiki",
+      fixture,
     );
-    expect(unfinished).toHaveLength(1);
-    const statusMap = new Map(
-      (unfinished[0]?.locations ?? []).map((loc) => [
-        loc.original,
-        loc.location,
-      ]),
+    expect({
+      scenario: scenario.name,
+      verb,
+      exitCode: rerun.exitCode,
+      causeCode: rerun.causeCode,
+    }).toEqual({
+      scenario: scenario.name,
+      verb,
+      exitCode: 3,
+      causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+    });
+    expect(wikiSnapshot(fixture)).toEqual(snapshotAfterKill);
+    assertNamedOriginals(
+      fixture,
+      scenario,
+      parseLocationsFromMessage(rerun.message),
+      verb,
     );
-    for (const orig of scenario.originals) {
-      const loc = statusMap.get(orig.from);
-      expect(loc).toBeDefined();
-      if (loc !== undefined) {
-        expect(readFileSync(join(fixture, loc))).toEqual(orig.bytes);
-      }
-    }
+  }
+
+  const status = runNoteNameWithState(stateHome, "status");
+  expect(status.exitCode).toBe(0);
+  const unfinished = readObjectArray(
+    status.data?.["unfinished"],
+    "status.data.unfinished",
+    (item, path) => ({
+      commandIdentity: readString(
+        item["commandIdentity"],
+        `${path}.commandIdentity`,
+      ),
+      locations: readObjectArray(
+        item["locations"],
+        `${path}.locations`,
+        (loc, locPath) => ({
+          original: readString(loc["original"], `${locPath}.original`),
+          location: readString(loc["location"], `${locPath}.location`),
+        }),
+      ),
+    }),
+  );
+  expect(unfinished).toHaveLength(1);
+  const statusMap = new Map(
+    (unfinished[0]?.locations ?? []).map((loc) => [loc.original, loc.location]),
+  );
+  assertNamedOriginals(fixture, scenario, statusMap, "status");
+}
+
+test("overlapping moves (chain a->b->c->d, swap, and 3-cycle) killed mid-run refuse rerun with DOMAIN_NOTE_NAME_APPLY_UNRESOLVED, change nothing, and name each original's location with original bytes", async () => {
+  for (const scenario of buildOverlapScenarios()) {
+    await runOverlapScenario(scenario);
   }
 }, 30_000);

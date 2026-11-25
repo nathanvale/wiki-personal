@@ -119,8 +119,8 @@ async function killApplyAtCondition(
       detached: true,
     },
   );
-  let reached = false;
-  let exitCode: number | null = null;
+  let reached: boolean;
+  let exitCode: number | null;
   try {
     reached = await waitForCondition(fixture, matched, child);
     stopProcess(child.pid, true, "SIGKILL");

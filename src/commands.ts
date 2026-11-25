@@ -12,7 +12,11 @@ import { findRecord } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
 import { noteNameApplyFor } from "./note-name/apply.ts";
-import { noteNamePlan } from "./note-name/plan.ts";
+import { noteNamePlanFor } from "./note-name/plan.ts";
+import {
+  noteNameApplyIdentity,
+  unfinishedLocationsForOperation,
+} from "./note-name/unfinished.ts";
 import { notesCheck } from "./notes/check.ts";
 import { renamesPlan } from "./renames/plan.ts";
 import { sectionsHistory } from "./sections/history.ts";
@@ -83,7 +87,7 @@ function statusCommand(state?: StateAddon) {
     input: noInput,
     capabilities: {},
     stations: [statusStation, statusUnreadableStation],
-    run: (_input, context) => {
+    run: async (_input, context) => {
       const report = state?.report();
       if (report !== undefined && !report.ok && report.reason !== "missing") {
         return context.result(
@@ -100,12 +104,24 @@ function statusCommand(state?: StateAddon) {
         );
       }
       const unfinished =
-        report !== undefined && report.ok
-          ? report.unfinished.map((entry) => ({
-              operationId: entry.operationId,
-              commandIdentity: entry.commandIdentity,
-              effects: entry.effects,
-            }))
+        state !== undefined && report !== undefined && report.ok
+          ? await Promise.all(
+              report.unfinished.map(async (entry) => {
+                const locations =
+                  entry.commandIdentity === noteNameApplyIdentity
+                    ? await unfinishedLocationsForOperation(
+                        state,
+                        entry.operationId,
+                      )
+                    : [];
+                return {
+                  operationId: entry.operationId,
+                  commandIdentity: entry.commandIdentity,
+                  effects: entry.effects,
+                  ...(locations.length > 0 ? { locations } : {}),
+                };
+              }),
+            )
           : [];
       return context.result(
         {
@@ -140,15 +156,19 @@ const readOnlyCommands = [
   inboxShortlistCommand,
   notesCheck,
   contactsCheckCommand,
-  noteNamePlan,
 ] as const;
 
-export const commands = [statusCommand(), ...readOnlyCommands] as const;
+export const commands = [
+  statusCommand(),
+  ...readOnlyCommands,
+  noteNamePlanFor(),
+] as const;
 
 export function commandsFor(state: StateAddon) {
   return [
     statusCommand(state),
     ...readOnlyCommands,
+    noteNamePlanFor(state),
     noteNameApplyFor(state),
   ] as const;
 }

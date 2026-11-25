@@ -43,8 +43,6 @@ export type NoteNamePlanOk = {
   readonly rewrites: readonly NoteRewrite[];
   readonly unrewritable: readonly UnrewritableLink[];
   readonly fileUpdates: ReadonlyMap<string, string>;
-  readonly movedResearchBases: ReadonlyMap<string, string>;
-  readonly alreadyRewrittenPaths: readonly string[];
 };
 
 export type NoteNamePlanResult =
@@ -157,7 +155,7 @@ function rewriteReplacedByHeader(
     : null;
 }
 
-export type CollectedTargets = {
+type CollectedTargets = {
   readonly emptyTitlePaths: readonly string[];
   readonly plannedPaths: ReadonlyMap<string, readonly string[]>;
   readonly plannedBaseNames: ReadonlyMap<string, readonly string[]>;
@@ -253,7 +251,7 @@ function findCollisions(
   return collisions;
 }
 
-export function rewriteStartupFile(
+function rewriteStartupFile(
   wikiRoot: string,
   movedMap: ReadonlyMap<string, string>,
   rewrites: NoteRewrite[],
@@ -285,7 +283,7 @@ export function rewriteStartupFile(
   }
 }
 
-export function planSingleFile(
+function planSingleFile(
   path: string,
   rawText: string,
   collected: CollectedTargets,
@@ -345,13 +343,11 @@ export function planSingleFile(
   if (nextText !== rawText) fileUpdates.set(nextPath, nextText);
 }
 
-export function finishNoteNamePlan(
+function finishNoteNamePlan(
   moves: readonly NoteMove[],
   rewrites: readonly NoteRewrite[],
   unrewritable: readonly UnrewritableLink[],
   fileUpdates: ReadonlyMap<string, string>,
-  movedResearchBases: ReadonlyMap<string, string>,
-  alreadyRewrittenPaths: readonly string[],
 ): NoteNamePlanResult {
   if (unrewritable.length > 0) {
     const replacedByItems = unrewritable.filter((item) =>
@@ -387,8 +383,6 @@ export function finishNoteNamePlan(
     rewrites,
     unrewritable,
     fileUpdates,
-    movedResearchBases,
-    alreadyRewrittenPaths,
   };
 }
 
@@ -421,8 +415,6 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
       rewrites,
       unrewritable,
       fileUpdates,
-      collected.movedResearchBases,
-      [],
     );
   }
   for (const [path, rawText] of readWikiMarkdownTexts(
@@ -444,7 +436,5 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
     rewrites,
     unrewritable,
     fileUpdates,
-    collected.movedResearchBases,
-    [],
   );
 }

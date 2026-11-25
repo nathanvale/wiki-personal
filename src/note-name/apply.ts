@@ -18,15 +18,16 @@ import {
 } from "../shared/wiki-command.ts";
 import { planNoteNames } from "./planner.ts";
 import {
-  encodeRecordedPlanRevisions,
-  findUnfinishedPlan,
-  planFromRecordedMoves,
-  recordPlanFromFresh,
-} from "./resume.ts";
+  encodeMoveRevisions,
+  findUnfinishedNoteName,
+  formatUnresolvedMessage,
+  noteNameApplyIdentity,
+  recordPlannedMoves,
+} from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
-const applyIdentity = "wiki-personal.note-name.apply";
+const applyIdentity = noteNameApplyIdentity;
 
 const stationWords = {
   retryDelayPolicy: { kind: "none" },
@@ -209,30 +210,34 @@ export function noteNameApplyFor(state: StateAddon) {
       if (!isWikiRoot(wikiRoot))
         return context.result(preconditionUnmet(applyIdentity), noWikiRoot);
       const canonical = canonicalWikiRoot(wikiRoot);
-      const unfinished = await findUnfinishedPlan(
-        state,
-        applyIdentity,
-        canonical,
-      );
-      const planned =
-        unfinished !== null
-          ? planFromRecordedMoves(wikiRoot, unfinished)
-          : planNoteNames(wikiRoot);
+      const unfinished = await findUnfinishedNoteName(state, canonical);
+      if (unfinished !== null) {
+        return context.result(
+          {
+            commandIdentity: applyIdentity,
+            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+          },
+          refused(formatUnresolvedMessage(unfinished)),
+        );
+      }
+      const planned = planNoteNames(wikiRoot);
       if (planned.kind === "refused") {
         return context.result(
           { commandIdentity: applyIdentity, causeCode: planned.causeCode },
           refused(planned.message),
         );
       }
-      const recorded = unfinished ?? recordPlanFromFresh(wikiRoot, planned);
+      const recorded = recordPlannedMoves(wikiRoot, planned.moves);
+      const stagePaths = new Map(
+        recorded.map((move) => [move.from, move.stage]),
+      );
       const changeCount = planned.moves.length + planned.rewrites.length;
       const outcome = await state.transaction(
         context.state,
         {
           command: applyIdentity,
           scope: { resources: [{ resource: "wiki", key: canonical }] },
-          revisions: encodeRecordedPlanRevisions(recorded),
-          supersedeUnresolved: true,
+          revisions: encodeMoveRevisions(recorded),
           facts: {
             wikiRoot: canonical,
             moves: planned.moves.length,
@@ -245,17 +250,13 @@ export function noteNameApplyFor(state: StateAddon) {
             "note.move",
             () =>
               Promise.resolve(
-                applyMovesOnDisk(wikiRoot, planned.moves, {
-                  moveHashes: recorded.moveHashes,
-                  targetHashes: recorded.targetHashes,
-                  stagePaths: recorded.stagePaths,
-                }),
+                applyMovesOnDisk(wikiRoot, planned.moves, stagePaths),
               ),
             (snapshots) => {
               movesConfirmed = verifyMovesOnDisk(
                 wikiRoot,
                 snapshots,
-                recorded.stagePaths,
+                stagePaths,
               );
               return Promise.resolve(movesConfirmed);
             },
@@ -265,11 +266,7 @@ export function noteNameApplyFor(state: StateAddon) {
             "note.rewrite",
             () =>
               Promise.resolve(
-                applyTextUpdatesOnDisk(
-                  wikiRoot,
-                  planned.fileUpdates,
-                  planned.alreadyRewrittenPaths,
-                ),
+                applyTextUpdatesOnDisk(wikiRoot, planned.fileUpdates),
               ),
             () =>
               Promise.resolve(
