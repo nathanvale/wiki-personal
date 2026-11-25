@@ -3,14 +3,46 @@ import {
   constants,
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { collectContactHandles } from "./contact-handles.ts";
-import { fieldsOf, nonBlank, texts, unixLineEndings } from "./values.ts";
+import {
+  asWritten,
+  bodyOf,
+  normalized,
+  parseHeader,
+  rawSectionsOf,
+  sectionBodies,
+  sectionsOf,
+  splitMarkdownSections,
+} from "./markdown-sections.ts";
+import type { MarkdownSection } from "./markdown-sections.ts";
+import {
+  dateProperty,
+  fieldsOf,
+  nonBlank,
+  texts,
+  unixLineEndings,
+} from "./values.ts";
+
+export {
+  asWritten,
+  bodyOf,
+  normalized,
+  parseHeader,
+  rawSectionsOf,
+  sectionBodies,
+  sectionsOf,
+  splitMarkdownSections,
+};
+export type { MarkdownSection };
 
 export type FamilyTemplateFile = {
   readonly path: string;
@@ -30,14 +62,14 @@ export type MarkdownFile = {
   readonly tags: readonly string[];
   readonly title: string | null;
   readonly summary: string | null;
+  readonly created: string | null;
+  readonly replacedBy: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
   readonly contactSources: readonly string[];
 };
 
 export type Note = MarkdownFile;
-
-const headerPattern = /^---\n([\s\S]*?)\n---(?:\n|$)/;
 
 function filesUnder(folder: string): string[] {
   if (!existsSync(folder)) return [];
@@ -50,39 +82,6 @@ function filesUnder(folder: string): string[] {
       if (item.isSymbolicLink()) return [];
       return item.isDirectory() ? filesUnder(path) : [path];
     });
-}
-
-function parsed(block: string): Record<string, unknown> {
-  try {
-    return fieldsOf(Bun.YAML.parse(block)) ?? {};
-  } catch {
-    return {};
-  }
-}
-
-export function asWritten(block: string, key: string): string | null {
-  const line =
-    new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "m").exec(block)?.[1] ?? "";
-  return nonBlank(line.replace(/^(["'])(.*)\1$/, "$2"));
-}
-
-export function parseHeader(text: string): {
-  readonly block: string;
-  readonly properties: Record<string, unknown>;
-  readonly body: string;
-} {
-  const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
-  const matched = headerPattern.exec(content);
-  const block = matched?.[1] ?? "";
-  return {
-    block,
-    properties: parsed(block),
-    body: matched === null ? content : content.slice(matched[0].length),
-  };
-}
-
-export function normalized(name: string): string {
-  return name.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 export function canonicalWikiRoot(path: string): string {
@@ -297,8 +296,7 @@ function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
 
 export function parseNote(path: string, text: string): Note {
   const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
-  const block = headerPattern.exec(content)?.[1] ?? "";
-  const properties = parsed(block);
+  const { block, properties } = parseHeader(content);
   return {
     path,
     text: content,
@@ -306,6 +304,8 @@ export function parseNote(path: string, text: string): Note {
     tags: texts(properties["tags"]),
     title: nonBlank(properties["title"]),
     summary: nonBlank(properties["summary"]),
+    created: dateProperty(properties["created"]),
+    replacedBy: nonBlank(properties["replaced_by"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
     contactSources: collectContactHandles(properties).contactSources,
@@ -388,95 +388,90 @@ export function readRenameInputs(wikiRoot: string): RenameInputs {
   };
 }
 
-function withoutCode(markdown: string): string {
-  return markdown
-    .replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, "")
-    .replace(/`[^`\n]*`/g, "");
+export function readTextIfExists(
+  wikiRoot: string,
+  relativePath: string,
+): string | null {
+  const full = join(wikiRoot, relativePath);
+  return existsSync(full) ? readFileSync(full, "utf8") : null;
 }
 
-export function sectionBodies(text: string): Map<string, string> {
-  const parts = withoutCode(
-    unixLineEndings(text).replace(headerPattern, ""),
-  ).split(/^## (.+?)[ \t]*$/m);
-  const sections = new Map<string, string>();
-  for (let index = 1; index < parts.length - 1; index += 2) {
-    const name = parts[index] ?? "";
-    sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
-  }
-  return sections;
+export function pathExistsInWiki(
+  wikiRoot: string,
+  relativePath: string,
+): boolean {
+  return existsSync(join(wikiRoot, relativePath));
 }
 
-export function bodyOf(note: Note): string {
-  return note.text.replace(headerPattern, "");
+export function readWikiMarkdownTexts(
+  wikiRoot: string,
+  excludeFolder: string,
+): ReadonlyMap<string, string> {
+  const paths = filesInWikiRoot(wikiRoot, "wiki").filter(
+    (path) =>
+      path.endsWith(".md") &&
+      folderOf(path) !== excludeFolder &&
+      !path.startsWith("wiki/meta/"),
+  );
+  return new Map(
+    paths.map((path) => [path, readFileSync(join(wikiRoot, path), "utf8")]),
+  );
 }
 
-export type MarkdownSection = {
-  readonly name: string;
-  readonly key: string;
-  readonly body: string;
-};
-
-function nextFence(fence: string | null, line: string): string | null {
-  const match = /^(```|~~~)/.exec(line);
-  if (match === null) return fence;
-  const marker = match[1] ?? "";
-  if (fence === null) return marker;
-  return fence === marker ? null : fence;
-}
-
-export function splitMarkdownSections(
-  body: string,
-  level: 2 | 3,
-): { readonly preamble: string; readonly sections: MarkdownSection[] } {
-  const prefix = level === 2 ? /^## (.+?)[ \t]*$/ : /^### (.+?)[ \t]*$/;
-  const sections: MarkdownSection[] = [];
-  const preambleLines: string[] = [];
-  let fence: string | null = null;
-  let current: string | null = null;
-  let buffer: string[] = [];
-  const flush = () => {
-    if (current === null) return;
-    sections.push({
-      name: current,
-      key: current.toLowerCase(),
-      body: buffer.join("\n").trim(),
-    });
-  };
-  for (const line of body.split("\n")) {
-    fence = nextFence(fence, line);
-    const heading = fence === null ? prefix.exec(line)?.[1]?.trim() : undefined;
-    if (heading !== undefined) {
-      flush();
-      current = heading;
-      buffer = [];
-    } else {
-      (current === null ? preambleLines : buffer).push(line);
+export function applyMovesOnDisk(
+  wikiRoot: string,
+  moves: readonly { readonly from: string; readonly to: string }[],
+): void {
+  const snapshots = moves.map((move) => ({
+    move,
+    bytes: readFileSync(join(wikiRoot, move.from)),
+  }));
+  const targets = new Set(moves.map((move) => move.to));
+  for (const { move } of snapshots) {
+    if (!targets.has(move.from)) {
+      rmSync(join(wikiRoot, move.from), { force: true });
     }
   }
-  flush();
-  return { preamble: preambleLines.join("\n").trim(), sections };
+  for (const { move, bytes } of snapshots) {
+    const destination = join(wikiRoot, move.to);
+    mkdirSync(dirname(destination), { recursive: true });
+    writeFileSync(destination, bytes);
+  }
 }
 
-export function rawSectionsOf(note: Note): Map<string, string> {
-  const sections = new Map<string, string>();
-  for (const section of splitMarkdownSections(bodyOf(note), 2).sections) {
-    const existing = sections.get(section.key);
-    sections.set(
-      section.key,
-      existing === undefined ? section.body : `${existing}\n${section.body}`,
-    );
+export function verifyMovesOnDisk(
+  wikiRoot: string,
+  moves: readonly { readonly from: string; readonly to: string }[],
+): boolean {
+  const targets = new Set(moves.map((move) => move.to));
+  for (const move of moves) {
+    if (!existsSync(join(wikiRoot, move.to))) return false;
+    if (!targets.has(move.from) && existsSync(join(wikiRoot, move.from))) {
+      return false;
+    }
   }
-  return sections;
+  return true;
 }
 
-export function sectionsOf(note: Note): Map<string, string> {
-  const parts = withoutCode(note.text.replace(headerPattern, "")).split(
-    /^## (.+?)[ \t]*$/m,
-  );
-  const sections = new Map<string, string>();
-  for (let index = 1; index < parts.length - 1; index += 2) {
-    const name = (parts[index] ?? "").toLowerCase();
-    sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
+export function applyTextUpdatesOnDisk(
+  wikiRoot: string,
+  updates: ReadonlyMap<string, string>,
+): void {
+  for (const [relativePath, content] of updates) {
+    const full = join(wikiRoot, relativePath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content, "utf8");
   }
-  return sections;
+}
+
+export function verifyTextUpdatesOnDisk(
+  wikiRoot: string,
+  updates: ReadonlyMap<string, string>,
+): boolean {
+  for (const [relativePath, content] of updates) {
+    const full = join(wikiRoot, relativePath);
+    if (!existsSync(full)) return false;
+    if (readFileSync(full, "utf8") !== content) return false;
+  }
+  return true;
 }
