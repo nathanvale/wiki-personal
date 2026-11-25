@@ -64,8 +64,8 @@ The full rule is in [skills](skills.md#typed-only-skills).
   Antigravity).
 - `agents/openai.yaml` with `policy:` then `allow_implicit_invocation: false`
   (Codex).
-- Add them as a recorded, front-matter-only patch, so the copy stays otherwise
-  unchanged.
+- Add them as one recorded patch that changes only the `SKILL.md` front matter
+  and adds `agents/openai.yaml`, so the copy stays otherwise unchanged.
 - Without the Codex file, Codex still lists the skill automatically. That is
   why the patch adds it, instead of leaving vendored skills exempt.
 
