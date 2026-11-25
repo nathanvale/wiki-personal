@@ -319,6 +319,18 @@ names one whose `created` date is earlier than the note's own `created` date.
 A planned change or name change that would move a file onto a path that already
 exists, or give two filed notes the same name.
 
+**Note-name refusal causes**:
+The cause codes `note-name plan` and `note-name apply` return when they refuse or fail.
+
+- `DOMAIN_NOTE_NAME_COLLISION`: `note-name plan` or `note-name apply` refuses, unchanged, when two filed notes share a name or a target path already exists. Retitle one note so every filed note has a unique name, then run the command again.
+- `DOMAIN_NOTE_NAME_TITLE_EMPTY`: `note-name plan` or `note-name apply` refuses, unchanged, when a filed note's title gives no name. Retitle the note with ASCII letters or digits, then run the command again.
+- `DOMAIN_NOTE_NAME_LINK_UNREWRITABLE`: `note-name plan` or `note-name apply` refuses, unchanged, when a relative link that needs rewriting uses a form the command cannot rewrite. Write each listed link as an inline Markdown link, then run the command again.
+- `DOMAIN_NOTE_NAME_APPLY_HELD`: The held-lock station, where `note-name apply` refuses, unchanged, with a handoff because another `note-name apply` holds the coordination lock for the wiki. Wait for the running `note-name apply` to finish, then run `status`.
+- `DOMAIN_NOTE_NAME_APPLY_UNRESOLVED`: The unresolved-case station, where `note-name apply` refuses, unchanged, with a handoff because an earlier `note-name apply` for the wiki never finished. Run `status` to inspect unfinished operations, verify the wiki files by hand, and do not re-apply until resolved.
+- `DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE`: A refused, unchanged station with a handoff when `note-name apply` cannot open a transaction in the state store for the wiki or stops before any effect starts. Check filesystem permissions on the state folder and run `status`.
+- `DOMAIN_NOTE_NAME_APPLY_PARTIAL`: A failed, partially-completed station with a handoff when `note-name apply` confirmed moves and rewrites never started. Run `status` to inspect unfinished operations, verify the wiki files by hand, and do not re-apply until resolved.
+- `DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED`: A failed, unknown station with a handoff when a move or rewrite in `note-name apply` could not be confirmed on read-back. Run `status` to inspect unfinished operations, verify the wiki files by hand, and do not re-apply until resolved.
+
 **Duplicate group**:
 Two or more records that share a record ID or a contact source, or a title or
 alias within one family.
