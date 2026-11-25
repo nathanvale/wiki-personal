@@ -147,7 +147,10 @@ How Pi loads skills:
   `pi install git:git@github.com:nathanvale/<repo>@<commit>`; `-l` installs for
   one project only (`.pi/settings.json`).
 - Folders listed under `skills` in the same settings file.
-- Folders in `~/.pi/agent/skills`, and Pi also discovers `~/.agents/skills`.
+- Folders in `~/.pi/agent/skills`, and Pi also discovers `~/.agents/skills` and
+  a project's `.agents/skills/`, searched from the working directory up to the
+  repository root
+  ([Pi docs](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md)).
 - `pi --skill <path>` for one session.
 
 Today (read 26 November 2026), before the cutover:
