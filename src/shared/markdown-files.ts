@@ -12,37 +12,38 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
-import { collectContactHandles } from "./contact-handles.ts";
 import {
   asWritten,
   bodyOf,
+  folderOf,
   normalized,
   parseHeader,
+  parseNote,
   rawSectionsOf,
   sectionBodies,
   sectionsOf,
   splitMarkdownSections,
 } from "./markdown-sections.ts";
-import type { MarkdownSection } from "./markdown-sections.ts";
-import {
-  dateProperty,
-  fieldsOf,
-  nonBlank,
-  texts,
-  unixLineEndings,
-} from "./values.ts";
+import type {
+  MarkdownFile,
+  MarkdownSection,
+  Note,
+} from "./markdown-sections.ts";
+import { fieldsOf, texts } from "./values.ts";
 
 export {
   asWritten,
   bodyOf,
+  folderOf,
   normalized,
   parseHeader,
+  parseNote,
   rawSectionsOf,
   sectionBodies,
   sectionsOf,
   splitMarkdownSections,
 };
-export type { MarkdownSection };
+export type { MarkdownFile, MarkdownSection, Note };
 
 export type FamilyTemplateFile = {
   readonly path: string;
@@ -54,22 +55,6 @@ export type RenameInputs = {
   readonly texts: ReadonlyMap<string, string>;
   readonly paths: ReadonlySet<string>;
 };
-
-export type MarkdownFile = {
-  readonly path: string;
-  readonly text: string;
-  readonly family: string | null;
-  readonly tags: readonly string[];
-  readonly title: string | null;
-  readonly summary: string | null;
-  readonly created: string | null;
-  readonly replacedBy: string | null;
-  readonly aliases: readonly string[];
-  readonly recordId: string | null;
-  readonly contactSources: readonly string[];
-};
-
-export type Note = MarkdownFile;
 
 function filesUnder(folder: string): string[] {
   if (!existsSync(folder)) return [];
@@ -294,24 +279,6 @@ function filesInWikiRoot(wikiRoot: string, folder: string): string[] {
   );
 }
 
-export function parseNote(path: string, text: string): Note {
-  const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
-  const { block, properties } = parseHeader(content);
-  return {
-    path,
-    text: content,
-    family: nonBlank(properties["family"]),
-    tags: texts(properties["tags"]),
-    title: nonBlank(properties["title"]),
-    summary: nonBlank(properties["summary"]),
-    created: dateProperty(properties["created"]),
-    replacedBy: nonBlank(properties["replaced_by"]),
-    aliases: texts(properties["aliases"]),
-    recordId: asWritten(block, "record_id"),
-    contactSources: collectContactHandles(properties).contactSources,
-  };
-}
-
 function readMarkdownFile(wikiRoot: string, path: string): MarkdownFile {
   return parseNote(path, readFileSync(join(wikiRoot, path), "utf8"));
 }
@@ -323,11 +290,6 @@ export function readFolderNotes(wikiRoot: string, folder: string): Note[] {
   return filesInWikiRoot(wikiRoot, folder)
     .filter((path) => path.endsWith(".md"))
     .map((path) => readMarkdownFile(wikiRoot, path));
-}
-
-export function folderOf(path: string): string | null {
-  const parts = path.split("/");
-  return parts.length > 2 ? `${parts.slice(0, 2).join("/")}/` : null;
 }
 
 function wikiNotes(wikiRoot: string): Note[] {
@@ -403,50 +365,87 @@ export function pathExistsInWiki(
   return existsSync(join(wikiRoot, relativePath));
 }
 
+export function blockingParentPath(
+  wikiRoot: string,
+  relativePath: string,
+): string | null {
+  const parts = relativePath.split("/");
+  for (let index = 1; index < parts.length; index += 1) {
+    const ancestor = parts.slice(0, index).join("/");
+    const info = lstatSync(join(wikiRoot, ancestor), {
+      throwIfNoEntry: false,
+    });
+    if (info !== undefined && !info.isDirectory()) return ancestor;
+  }
+  return null;
+}
+
 export function readWikiMarkdownTexts(
   wikiRoot: string,
   excludeFolder: string,
 ): ReadonlyMap<string, string> {
-  const paths = filesInWikiRoot(wikiRoot, "wiki").filter(
-    (path) =>
-      path.endsWith(".md") &&
-      folderOf(path) !== excludeFolder &&
-      !path.startsWith("wiki/meta/"),
+  const paths = ownedFolders.flatMap((folder) =>
+    filesInWikiRoot(wikiRoot, folder).filter(
+      (path) => isRumdlMarkdownName(path) && folderOf(path) !== excludeFolder,
+    ),
   );
   return new Map(
     paths.map((path) => [path, readFileSync(join(wikiRoot, path), "utf8")]),
   );
 }
 
+export type MoveSnapshot = {
+  readonly from: string;
+  readonly to: string;
+  readonly bytes: Buffer;
+};
+
 export function applyMovesOnDisk(
   wikiRoot: string,
   moves: readonly { readonly from: string; readonly to: string }[],
-): void {
-  const snapshots = moves.map((move) => ({
-    move,
+): readonly MoveSnapshot[] {
+  const snapshots: MoveSnapshot[] = moves.map((move) => ({
+    from: move.from,
+    to: move.to,
     bytes: readFileSync(join(wikiRoot, move.from)),
   }));
+  const sources = new Set(moves.map((move) => move.from));
   const targets = new Set(moves.map((move) => move.to));
-  for (const { move } of snapshots) {
-    if (!targets.has(move.from)) {
-      rmSync(join(wikiRoot, move.from), { force: true });
+  for (const snapshot of snapshots) {
+    mkdirSync(dirname(join(wikiRoot, snapshot.to)), { recursive: true });
+  }
+  const ordered = [
+    ...snapshots.filter((snapshot) => !sources.has(snapshot.to)),
+    ...snapshots.filter((snapshot) => sources.has(snapshot.to)),
+  ];
+  for (const snapshot of ordered) {
+    const destination = join(wikiRoot, snapshot.to);
+    writeFileSync(destination, snapshot.bytes);
+    if (!readFileSync(destination).equals(snapshot.bytes)) {
+      throw new Error(`Destination read-back mismatch for ${snapshot.to}.`);
     }
   }
-  for (const { move, bytes } of snapshots) {
-    const destination = join(wikiRoot, move.to);
-    mkdirSync(dirname(destination), { recursive: true });
-    writeFileSync(destination, bytes);
+  for (const snapshot of snapshots) {
+    if (!targets.has(snapshot.from)) {
+      rmSync(join(wikiRoot, snapshot.from), { force: true });
+    }
   }
+  return snapshots;
 }
 
 export function verifyMovesOnDisk(
   wikiRoot: string,
-  moves: readonly { readonly from: string; readonly to: string }[],
+  snapshots: readonly MoveSnapshot[],
 ): boolean {
-  const targets = new Set(moves.map((move) => move.to));
-  for (const move of moves) {
-    if (!existsSync(join(wikiRoot, move.to))) return false;
-    if (!targets.has(move.from) && existsSync(join(wikiRoot, move.from))) {
+  const targets = new Set(snapshots.map((snapshot) => snapshot.to));
+  for (const snapshot of snapshots) {
+    const destination = join(wikiRoot, snapshot.to);
+    if (!existsSync(destination)) return false;
+    if (!readFileSync(destination).equals(snapshot.bytes)) return false;
+    if (
+      !targets.has(snapshot.from) &&
+      existsSync(join(wikiRoot, snapshot.from))
+    ) {
       return false;
     }
   }

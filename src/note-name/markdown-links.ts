@@ -1,4 +1,4 @@
-import { posix } from "node:path";
+import { computeRewrittenTarget } from "./link-target.ts";
 
 export type LinkRewriteEntry = {
   readonly from: string;
@@ -10,47 +10,34 @@ export type RewriteBodyResult = {
   readonly rewrites: readonly LinkRewriteEntry[];
 };
 
-const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
+function lineAt(
+  text: string,
+  start: number,
+): { readonly line: string; readonly nextIndex: number } {
+  const lineEnd = text.indexOf("\n", start);
+  const rawLine =
+    lineEnd === -1 ? text.slice(start) : text.slice(start, lineEnd);
+  return {
+    line: rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine,
+    nextIndex: lineEnd === -1 ? text.length : lineEnd + 1,
+  };
+}
 
-function decodeSafe(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
+function leadingIndentWidth(line: string): number {
+  let width = 0;
+  for (const ch of line) {
+    if (ch === " ") width += 1;
+    else if (ch === "\t") width += 4 - (width % 4);
+    else break;
   }
+  return width;
 }
 
-function isRelativeLinkTarget(target: string): boolean {
-  if (target === "" || target.startsWith("#") || target.startsWith("/"))
-    return false;
-  if (target.startsWith("\\") || target.startsWith("~")) return false;
-  if (/^[A-Za-z]:[\\/]/.test(target)) return false;
-  return !schemePattern.test(target);
-}
-
-export function computeRewrittenTarget(
-  rawDestination: string,
-  fromDir: string,
-  toDir: string,
-  movedMap: ReadonlyMap<string, string>,
-): string | null {
-  if (!isRelativeLinkTarget(rawDestination)) return null;
-  const suffixIndex = rawDestination.search(/[?#]/);
-  const rawPath =
-    suffixIndex === -1 ? rawDestination : rawDestination.slice(0, suffixIndex);
-  const suffix = suffixIndex === -1 ? "" : rawDestination.slice(suffixIndex);
-  if (rawPath === "") return null;
-  const decodedPath = decodeSafe(rawPath);
-  const resolved = posix.normalize(posix.join(fromDir, decodedPath));
-  const movedTarget = movedMap.get(resolved);
-  const nextTarget = movedTarget ?? resolved;
-  const oldRel = posix.relative(fromDir, resolved);
-  const newRel = posix.relative(toDir, nextTarget);
-  if (movedTarget === undefined && oldRel === newRel) return null;
-  const keepDotSlash = rawPath.startsWith("./") && !newRel.startsWith("..");
-  const formatted = keepDotSlash ? `./${newRel}` : newRel;
-  const nextDestination = `${formatted}${suffix}`;
-  return nextDestination === rawDestination ? null : nextDestination;
+function skipUpToThreeSpaces(text: string, start: number): number {
+  let cursor = start;
+  const limit = Math.min(start + 3, text.length);
+  while (cursor < limit && text[cursor] === " ") cursor += 1;
+  return cursor;
 }
 
 function skipWhitespace(text: string, start: number): number {
@@ -60,23 +47,57 @@ function skipWhitespace(text: string, start: number): number {
   return cursor;
 }
 
+function skipHorizontalSpace(text: string, start: number): number {
+  let cursor = start;
+  while (
+    cursor < text.length &&
+    (text[cursor] === " " || text[cursor] === "\t")
+  )
+    cursor += 1;
+  return cursor;
+}
+
 function skipFencedBlock(text: string, start: number): number | null {
-  const lineEnd = text.indexOf("\n", start);
-  const line = lineEnd === -1 ? text.slice(start) : text.slice(start, lineEnd);
-  const open = /^[ ]{0,3}(`{3,}|~{3,})/.exec(line);
+  const first = lineAt(text, start);
+  const open = /^[ ]{0,3}(`{3,}|~{3,})/.exec(first.line);
   if (open === null) return null;
   const fence = open[1] ?? "";
   const char = fence[0] ?? "`";
   const closePattern = new RegExp(`^[ ]{0,3}${char}{${fence.length},}[ \\t]*$`);
-  let cursor = lineEnd === -1 ? text.length : lineEnd + 1;
+  let cursor = first.nextIndex;
   while (cursor < text.length) {
-    const nextEnd = text.indexOf("\n", cursor);
-    const currentLine =
-      nextEnd === -1 ? text.slice(cursor) : text.slice(cursor, nextEnd);
-    cursor = nextEnd === -1 ? text.length : nextEnd + 1;
-    if (closePattern.test(currentLine)) return cursor;
+    const current = lineAt(text, cursor);
+    cursor = current.nextIndex;
+    if (closePattern.test(current.line)) return cursor;
   }
   return text.length;
+}
+
+function skipIndentedCodeBlock(
+  text: string,
+  start: number,
+  minIndent: number,
+): number | null {
+  const first = lineAt(text, start);
+  if (
+    /^[ \t]*$/.test(first.line) ||
+    leadingIndentWidth(first.line) < minIndent
+  ) {
+    return null;
+  }
+  let cursor = first.nextIndex;
+  let lastCodeEnd = first.nextIndex;
+  while (cursor < text.length) {
+    const current = lineAt(text, cursor);
+    if (/^[ \t]*$/.test(current.line)) {
+      cursor = current.nextIndex;
+      continue;
+    }
+    if (leadingIndentWidth(current.line) < minIndent) break;
+    cursor = current.nextIndex;
+    lastCodeEnd = current.nextIndex;
+  }
+  return lastCodeEnd;
 }
 
 function skipCodeSpan(text: string, start: number): number {
@@ -108,7 +129,7 @@ function parseAngleDestination(
   let cursor = start + 1;
   while (cursor < text.length) {
     const ch = text[cursor];
-    if (ch === "\n") return null;
+    if (ch === "\n" || ch === "\r") return null;
     if (ch === "\\") {
       cursor += 2;
       continue;
@@ -181,6 +202,78 @@ function skipOptionalTitleAndClose(text: string, start: number): number | null {
   return text[closePos] === ")" ? closePos + 1 : null;
 }
 
+function skipBlockquotePrefix(text: string, start: number): number {
+  let cursor = start;
+  while (cursor < text.length) {
+    const afterSpaces = skipUpToThreeSpaces(text, cursor);
+    if (text[afterSpaces] !== ">") break;
+    cursor = afterSpaces + 1;
+    if (text[cursor] === " " || text[cursor] === "\t") cursor += 1;
+  }
+  return cursor;
+}
+
+function nextRefLabelLine(
+  text: string,
+  afterNewline: number,
+  inBlockquote: boolean,
+): number | null {
+  const cursor = inBlockquote
+    ? skipBlockquotePrefix(text, afterNewline)
+    : afterNewline;
+  return /^[ \t]*$/.test(lineAt(text, cursor).line) ? null : cursor;
+}
+
+function stepRefLabel(
+  text: string,
+  cursor: number,
+  inBlockquote: boolean,
+): number | null {
+  const ch = text[cursor];
+  if (ch === "\\") return cursor + 2;
+  if (ch === "[") return null;
+  if (ch === "\n") return nextRefLabelLine(text, cursor + 1, inBlockquote);
+  return cursor + 1;
+}
+
+function scanRefLabelEnd(
+  text: string,
+  openBracket: number,
+  inBlockquote: boolean,
+): number | null {
+  let cursor = openBracket + 1;
+  while (cursor < text.length) {
+    if (text[cursor] === "]") {
+      const label = text.slice(openBracket + 1, cursor);
+      return text[cursor + 1] === ":" && /\S/.test(label) ? cursor : null;
+    }
+    const next = stepRefLabel(text, cursor, inBlockquote);
+    if (next === null) return null;
+    cursor = next;
+  }
+  return null;
+}
+
+function isLineEndAt(text: string, index: number): boolean {
+  return index >= text.length || text[index] === "\n" || text[index] === "\r";
+}
+
+function refDefLineEnd(text: string, afterDest: number): number | null {
+  const cursor = skipHorizontalSpace(text, afterDest);
+  if (isLineEndAt(text, cursor)) return cursor;
+  if (cursor === afterDest) return null;
+  const opener = text[cursor];
+  if (opener !== '"' && opener !== "'" && opener !== "(") return null;
+  const afterTitle = scanQuotedTitle(
+    text,
+    cursor + 1,
+    opener === "(" ? ")" : opener,
+  );
+  if (afterTitle === null) return null;
+  const tail = skipHorizontalSpace(text, afterTitle);
+  return isLineEndAt(text, tail) ? tail : null;
+}
+
 type RewriteContext = {
   readonly fromDir: string;
   readonly toDir: string;
@@ -190,23 +283,13 @@ type RewriteContext = {
 
 type StepResult = { readonly chunk: string; readonly nextIndex: number };
 
-function tryRewriteRefDef(
+function rewriteDestinationSpan(
   text: string,
-  lineStart: number,
+  chunkStart: number,
+  chunkEnd: number,
+  span: DestinationSpan,
   ctx: RewriteContext,
-): StepResult | null {
-  const lineEnd = text.indexOf("\n", lineStart);
-  const line =
-    lineEnd === -1 ? text.slice(lineStart) : text.slice(lineStart, lineEnd);
-  const prefix = /^([ ]{0,3}\[[^\]]+\]:[ \t]*)/.exec(line);
-  if (prefix === null) return null;
-  const destStart = lineStart + (prefix[1]?.length ?? 0);
-  const span =
-    text[destStart] === "<"
-      ? parseAngleDestination(text, destStart)
-      : parsePlainDestination(text, destStart, false);
-  const nextIndex = lineEnd === -1 ? text.length : lineEnd + 1;
-  if (span === null || span.rawEnd > nextIndex) return null;
+): StepResult {
   const rawDest = text.slice(span.rawStart, span.rawEnd);
   const nextDest = computeRewrittenTarget(
     rawDest,
@@ -214,15 +297,56 @@ function tryRewriteRefDef(
     ctx.toDir,
     ctx.movedMap,
   );
-  if (nextDest === null) return null;
+  if (nextDest === null) {
+    return { chunk: text.slice(chunkStart, chunkEnd), nextIndex: chunkEnd };
+  }
   ctx.rewrites.push({ from: rawDest, to: nextDest });
   return {
     chunk:
-      text.slice(lineStart, span.rawStart) +
+      text.slice(chunkStart, span.rawStart) +
       nextDest +
-      text.slice(span.rawEnd, nextIndex),
-    nextIndex,
+      text.slice(span.rawEnd, chunkEnd),
+    nextIndex: chunkEnd,
   };
+}
+
+function advanceToRefDestination(
+  text: string,
+  afterColon: number,
+  inBlockquote: boolean,
+): number {
+  let cursor = skipHorizontalSpace(text, afterColon);
+  if (text[cursor] === "\r" && text[cursor + 1] === "\n") cursor += 2;
+  else if (text[cursor] === "\n") cursor += 1;
+  else return cursor;
+  if (inBlockquote) cursor = skipBlockquotePrefix(text, cursor);
+  return skipHorizontalSpace(text, cursor);
+}
+
+function tryRewriteRefDef(
+  text: string,
+  lineStart: number,
+  ctx: RewriteContext,
+): StepResult | null {
+  const afterBq = skipBlockquotePrefix(text, lineStart);
+  const inBlockquote = afterBq > lineStart;
+  const openBracket = skipUpToThreeSpaces(text, afterBq);
+  if (text[openBracket] !== "[") return null;
+  const closeBracket = scanRefLabelEnd(text, openBracket, inBlockquote);
+  if (closeBracket === null) return null;
+  const destStart = advanceToRefDestination(
+    text,
+    closeBracket + 2,
+    inBlockquote,
+  );
+  const span =
+    text[destStart] === "<"
+      ? parseAngleDestination(text, destStart)
+      : parsePlainDestination(text, destStart, false);
+  const lineEnd =
+    span === null ? null : refDefLineEnd(text, span.afterDestination);
+  if (span === null || lineEnd === null) return null;
+  return rewriteDestinationSpan(text, lineStart, lineEnd, span, ctx);
 }
 
 function tryRewriteInlineLink(
@@ -238,36 +362,69 @@ function tryRewriteInlineLink(
   if (span === null) return null;
   const closeEnd = skipOptionalTitleAndClose(text, span.afterDestination);
   if (closeEnd === null) return null;
-  const rawDest = text.slice(span.rawStart, span.rawEnd);
-  const nextDest = computeRewrittenTarget(
-    rawDest,
-    ctx.fromDir,
-    ctx.toDir,
-    ctx.movedMap,
-  );
-  if (nextDest === null) {
-    return { chunk: text.slice(openParenIndex, closeEnd), nextIndex: closeEnd };
+  return rewriteDestinationSpan(text, openParenIndex, closeEnd, span, ctx);
+}
+
+type LineState = {
+  canStartIndentedCode: boolean;
+  listContentIndent: number;
+};
+
+function updateLineStateForRegularLine(line: string, state: LineState): void {
+  if (/^[ ]{0,3}#{1,6}(?:[ \t]|$)/.test(line)) {
+    state.canStartIndentedCode = true;
+    state.listContentIndent = 0;
+    return;
   }
-  ctx.rewrites.push({ from: rawDest, to: nextDest });
-  return {
-    chunk:
-      text.slice(openParenIndex, span.rawStart) +
-      nextDest +
-      text.slice(span.rawEnd, closeEnd),
-    nextIndex: closeEnd,
-  };
+  const listMarker = /^([ ]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+)/.exec(line);
+  if (listMarker !== null) {
+    state.listContentIndent = (listMarker[1] ?? "").length;
+    state.canStartIndentedCode = false;
+    return;
+  }
+  if (leadingIndentWidth(line) < state.listContentIndent) {
+    state.listContentIndent = 0;
+  }
+  state.canStartIndentedCode = false;
 }
 
 function tryStepAtLineStart(
   body: string,
   index: number,
   ctx: RewriteContext,
+  state: LineState,
 ): StepResult | null {
+  const current = lineAt(body, index);
+  if (/^[ \t]*$/.test(current.line)) {
+    state.canStartIndentedCode = true;
+    return {
+      chunk: body.slice(index, current.nextIndex),
+      nextIndex: current.nextIndex,
+    };
+  }
+  if (state.canStartIndentedCode) {
+    const afterCode = skipIndentedCodeBlock(
+      body,
+      index,
+      state.listContentIndent + 4,
+    );
+    if (afterCode !== null) {
+      state.canStartIndentedCode = true;
+      return { chunk: body.slice(index, afterCode), nextIndex: afterCode };
+    }
+  }
   const afterFence = skipFencedBlock(body, index);
   if (afterFence !== null) {
+    state.canStartIndentedCode = true;
     return { chunk: body.slice(index, afterFence), nextIndex: afterFence };
   }
-  return tryRewriteRefDef(body, index, ctx);
+  const refDef = tryRewriteRefDef(body, index, ctx);
+  if (refDef !== null) {
+    state.canStartIndentedCode = true;
+    return refDef;
+  }
+  updateLineStateForRegularLine(current.line, state);
+  return null;
 }
 
 function tryStepInline(
@@ -305,12 +462,16 @@ export function rewriteMarkdownBodyLinks(
 ): RewriteBodyResult {
   const rewrites: LinkRewriteEntry[] = [];
   const ctx: RewriteContext = { fromDir, toDir, movedMap, rewrites };
+  const state: LineState = {
+    canStartIndentedCode: true,
+    listContentIndent: 0,
+  };
   const parts: string[] = [];
   let index = 0;
   while (index < body.length) {
     const lineStep =
       index === 0 || body[index - 1] === "\n"
-        ? tryStepAtLineStart(body, index, ctx)
+        ? tryStepAtLineStart(body, index, ctx, state)
         : null;
     const step = lineStep ?? tryStepInline(body, index, ctx);
     if (step !== null) {

@@ -1,4 +1,50 @@
-import { fieldsOf, nonBlank, unixLineEndings } from "./values.ts";
+import { collectContactHandles } from "./contact-handles.ts";
+import {
+  dateProperty,
+  fieldsOf,
+  nonBlank,
+  texts,
+  unixLineEndings,
+} from "./values.ts";
+
+export type MarkdownFile = {
+  readonly path: string;
+  readonly text: string;
+  readonly family: string | null;
+  readonly tags: readonly string[];
+  readonly title: string | null;
+  readonly summary: string | null;
+  readonly created: string | null;
+  readonly replacedBy: string | null;
+  readonly aliases: readonly string[];
+  readonly recordId: string | null;
+  readonly contactSources: readonly string[];
+};
+
+export type Note = MarkdownFile;
+
+export function folderOf(path: string): string | null {
+  const parts = path.split("/");
+  return parts.length > 2 ? `${parts.slice(0, 2).join("/")}/` : null;
+}
+
+export function parseNote(path: string, text: string): Note {
+  const content = unixLineEndings(text.replace(/^\uFEFF/, ""));
+  const { block, properties } = parseHeader(content);
+  return {
+    path,
+    text: content,
+    family: nonBlank(properties["family"]),
+    tags: texts(properties["tags"]),
+    title: nonBlank(properties["title"]),
+    summary: nonBlank(properties["summary"]),
+    created: dateProperty(properties["created"]),
+    replacedBy: nonBlank(properties["replaced_by"]),
+    aliases: texts(properties["aliases"]),
+    recordId: asWritten(block, "record_id"),
+    contactSources: collectContactHandles(properties).contactSources,
+  };
+}
 
 const headerPattern = /^---\n([\s\S]*?)\n---(?:\n|$)/;
 

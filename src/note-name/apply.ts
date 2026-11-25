@@ -227,8 +227,8 @@ export function noteNameApplyFor(state: StateAddon) {
           await transaction.record(
             "note.move",
             () => Promise.resolve(applyMovesOnDisk(wikiRoot, planned.moves)),
-            () => {
-              movesConfirmed = verifyMovesOnDisk(wikiRoot, planned.moves);
+            (snapshots) => {
+              movesConfirmed = verifyMovesOnDisk(wikiRoot, snapshots);
               return Promise.resolve(movesConfirmed);
             },
           );

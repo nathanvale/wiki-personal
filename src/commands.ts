@@ -59,6 +59,21 @@ const statusStation = station(wikiCauses, {
   independentObservable: "wiki-personal.status:ready",
 });
 
+const statusUnreadableStation = station(wikiCauses, {
+  ...stationWords,
+  commandIdentity: "wiki-personal.status",
+  causeCode: "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+  trigger: "The state store is unreadable or corrupt.",
+  repairAction: "Read the message and repair the state folder.",
+  guidance: {
+    next: {
+      kind: "instruction",
+      text: "Repair the state folder, then run status again.",
+    },
+  },
+  independentObservable: "wiki-personal.status:unreadable",
+});
+
 function statusCommand(state?: StateAddon) {
   return command({
     identity: "wiki-personal.status",
@@ -67,9 +82,23 @@ function statusCommand(state?: StateAddon) {
       "Report that this command-line tool runs and list any unfinished state operations.",
     input: noInput,
     capabilities: {},
-    stations: [statusStation],
+    stations: [statusStation, statusUnreadableStation],
     run: (_input, context) => {
       const report = state?.report();
+      if (report !== undefined && !report.ok && report.reason !== "missing") {
+        return context.result(
+          {
+            commandIdentity: "wiki-personal.status",
+            causeCode:
+              "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+          },
+          {
+            message: `The state store is ${report.reason}.`,
+            data: null,
+            effects: noEffects,
+          },
+        );
+      }
       const unfinished =
         report !== undefined && report.ok
           ? report.unfinished.map((entry) => ({

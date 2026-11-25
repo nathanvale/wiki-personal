@@ -2,7 +2,7 @@ import { posix } from "node:path";
 import { familyTable } from "../families/rules.ts";
 import { linkTargets } from "../shared/link-targets.ts";
 import {
-  bodyOf,
+  blockingParentPath,
   folderOf,
   parseNote,
   pathExistsInWiki,
@@ -16,10 +16,8 @@ import {
   findStartupRoutes,
   startupRoutePrefix,
 } from "../shared/startup-routes.ts";
-import {
-  computeRewrittenTarget,
-  rewriteMarkdownBodyLinks,
-} from "./markdown-links.ts";
+import { computeRewrittenTarget, decodeSafe } from "./link-target.ts";
+import { rewriteMarkdownBodyLinks } from "./markdown-links.ts";
 
 export type NoteMove = {
   readonly from: string;
@@ -59,9 +57,75 @@ function splitHeaderAndBody(text: string): {
   readonly header: string;
   readonly body: string;
 } {
-  const match = /^---\n[\s\S]*?\n---(?:\n|$)/.exec(text);
+  const match = /^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text);
   if (match === null) return { header: "", body: text };
   return { header: match[0], body: text.slice(match[0].length) };
+}
+
+function parseYamlString(snippet: string): string | null {
+  try {
+    const parsed: unknown = Bun.YAML.parse(snippet);
+    return typeof parsed === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function scanDoubleQuotedYaml(rest: string): number | null {
+  for (let cursor = 1; cursor < rest.length; cursor += 1) {
+    if (rest[cursor] === "\\") {
+      cursor += 1;
+      continue;
+    }
+    if (rest[cursor] === '"') return cursor + 1;
+  }
+  return null;
+}
+
+function scanSingleQuotedYaml(rest: string): number | null {
+  for (let cursor = 1; cursor < rest.length; cursor += 1) {
+    if (rest[cursor] === "'" && rest[cursor + 1] === "'") {
+      cursor += 1;
+      continue;
+    }
+    if (rest[cursor] === "'") return cursor + 1;
+  }
+  return null;
+}
+
+function splitYamlScalarAndTrailing(rest: string): {
+  readonly rawScalar: string;
+  readonly quote: '"' | "'" | "";
+  readonly trailing: string;
+} | null {
+  if (rest.startsWith('"')) {
+    const end = scanDoubleQuotedYaml(rest);
+    if (end === null) return null;
+    return {
+      rawScalar: rest.slice(0, end),
+      quote: '"',
+      trailing: rest.slice(end),
+    };
+  }
+  if (rest.startsWith("'")) {
+    const end = scanSingleQuotedYaml(rest);
+    if (end === null) return null;
+    return {
+      rawScalar: rest.slice(0, end),
+      quote: "'",
+      trailing: rest.slice(end),
+    };
+  }
+  const commentIndex = rest.search(/[ \t]+#/);
+  const scalarPart =
+    commentIndex === -1
+      ? rest.trimEnd()
+      : rest.slice(0, commentIndex).trimEnd();
+  return {
+    rawScalar: scalarPart,
+    quote: "",
+    trailing: rest.slice(scalarPart.length),
+  };
 }
 
 function rewriteReplacedByHeader(
@@ -70,11 +134,14 @@ function rewriteReplacedByHeader(
   newBase: string,
 ): string {
   return header.replace(
-    /^(replaced_by:[ \t]*)(["']?)([^"'\n]+?)\2([ \t]*)$/m,
-    (full, prefix: string, quote: string, value: string, trailing: string) =>
-      value.trim() === oldBase
-        ? `${prefix}${quote}${newBase}${quote}${trailing}`
-        : full,
+    /^(replaced_by:[ \t]*)([^\r\n]*)(\r?)$/m,
+    (full, prefix: string, rest: string, lineEnding: string) => {
+      if (parseYamlString(rest) !== oldBase) return full;
+      const parts = splitYamlScalarAndTrailing(rest);
+      if (parts === null) return full;
+      if (parseYamlString(parts.rawScalar) !== oldBase) return full;
+      return `${prefix}${parts.quote}${newBase}${parts.quote}${parts.trailing}${lineEnding}`;
+    },
   );
 }
 
@@ -159,6 +226,11 @@ function findCollisions(
     }
   }
   for (const move of collected.moves) {
+    const blocker = blockingParentPath(wikiRoot, move.to);
+    if (blocker !== null) {
+      collisions.push(`${blocker} is not a folder (blocks ${move.to})`);
+      continue;
+    }
     if (
       !collected.movedMap.has(move.to) &&
       pathExistsInWiki(wikiRoot, move.to)
@@ -175,13 +247,13 @@ function unrewritableInBody(
   fromDir: string,
   toDir: string,
   movedMap: ReadonlyMap<string, string>,
-  producedTargets: ReadonlySet<string>,
 ): string[] {
-  const afterTargets = new Set(
-    linkTargets(rewrittenBody).map((item) => item.target),
-  );
+  const beforeTargets = linkTargets(originalBody);
+  const afterTargets = linkTargets(rewrittenBody);
   const missing = new Set<string>();
-  for (const item of linkTargets(originalBody)) {
+  for (let index = 0; index < beforeTargets.length; index += 1) {
+    const item = beforeTargets[index];
+    if (item === undefined) continue;
     const rewritten = computeRewrittenTarget(
       item.target,
       fromDir,
@@ -189,7 +261,8 @@ function unrewritableInBody(
       movedMap,
     );
     if (rewritten === null) continue;
-    if (afterTargets.has(item.target) && !producedTargets.has(item.target)) {
+    const expected = decodeSafe(rewritten);
+    if (afterTargets[index]?.target !== expected) {
       missing.add(item.target);
     }
   }
@@ -237,7 +310,7 @@ function planSingleFile(
   fileUpdates: Map<string, string>,
 ): void {
   const note = parseNote(path, rawText);
-  const { header, body } = splitHeaderAndBody(note.text);
+  const { header, body } = splitHeaderAndBody(rawText);
   const fromDir = posix.dirname(path);
   const nextPath = collected.movedMap.get(path) ?? path;
   const toDir = posix.dirname(nextPath);
@@ -246,17 +319,20 @@ function planSingleFile(
   if (note.replacedBy !== null) {
     const nextBase = collected.movedResearchBases.get(note.replacedBy);
     if (nextBase !== undefined) {
-      nextHeader = rewriteReplacedByHeader(
+      const updatedHeader = rewriteReplacedByHeader(
         nextHeader,
         note.replacedBy,
         nextBase,
       );
-      rewrites.push({
-        path,
-        kind: "replaced-by",
-        from: note.replacedBy,
-        to: nextBase,
-      });
+      if (updatedHeader !== nextHeader) {
+        nextHeader = updatedHeader;
+        rewrites.push({
+          path,
+          kind: "replaced-by",
+          from: note.replacedBy,
+          to: nextBase,
+        });
+      }
     }
   }
 
@@ -266,24 +342,21 @@ function planSingleFile(
     toDir,
     collected.movedMap,
   );
-  const producedTargets = new Set<string>();
   for (const item of bodyResult.rewrites) {
     rewrites.push({ path, kind: "link", from: item.from, to: item.to });
-    producedTargets.add(item.to);
   }
   for (const target of unrewritableInBody(
-    bodyOf(note),
+    body,
     bodyResult.text,
     fromDir,
     toDir,
     collected.movedMap,
-    producedTargets,
   )) {
     unrewritable.push({ path, target });
   }
 
   const nextText = `${nextHeader}${bodyResult.text}`;
-  if (nextText !== note.text) fileUpdates.set(nextPath, nextText);
+  if (nextText !== rawText) fileUpdates.set(nextPath, nextText);
 }
 
 export function planNoteNames(wikiRoot: string): NoteNamePlanResult {

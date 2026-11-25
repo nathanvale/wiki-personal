@@ -1,8 +1,10 @@
 import { posix } from "node:path";
 import type { FamilyTable } from "../families/rules.ts";
+import { decodeEntities, inertMarkup } from "./html-markup.ts";
 import { bodyOf, folderOf } from "./markdown-files.ts";
 import type { Note } from "./markdown-files.ts";
-import { nonFencedLines } from "./markdown-sections.ts";
+
+const inertPattern = new RegExp(inertMarkup.join("|"), "g");
 
 export type ExpectedNotePath =
   | {
@@ -27,13 +29,13 @@ export function slugFromTitle(title: string): string | null {
 }
 
 export function firstHeading(body: string): string | null {
-  for (const line of nonFencedLines(body)) {
-    const match = /^#[ \t]+(.+?)[ \t]*$/.exec(line);
-    if (match === null) continue;
-    const heading = (match[1] ?? "").replace(/[ \t]+#+[ \t]*$/, "").trim();
-    if (heading !== "") return heading;
-  }
-  return null;
+  const html = Bun.markdown.html(body).replace(inertPattern, "");
+  const match = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/i.exec(html);
+  if (match === null) return null;
+  const heading = decodeEntities(
+    (match[1] ?? "").replace(/<[^>]+>/g, ""),
+  ).trim();
+  return heading === "" ? null : heading;
 }
 
 export function noteTitle(note: Note): string | null {
