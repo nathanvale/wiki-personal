@@ -124,10 +124,6 @@ function runCli(
   };
 }
 
-function expectedNotice(pair: RoutePair): string {
-  return `Note: "${pair.oldRoute.join(" ")}" is now "${pair.newRoute.join(" ")}"; the old name still works for now.\n`;
-}
-
 function readEnvelopeIdentityAndRunId(stdout: string): {
   readonly commandIdentity: string;
   readonly runId: string;
@@ -155,16 +151,10 @@ function normalizeNoteCheckText(text: string): string {
 
 function normalizeJsonStdout(
   stdout: string,
-  commandIdentity: string,
   runId: string,
   isNoteCheck: boolean,
 ): string {
-  const base = stdout
-    .replaceAll(runId, "<run-id>")
-    .replace(
-      `"commandIdentity":"${commandIdentity}"`,
-      '"commandIdentity":"<identity>"',
-    );
+  const base = stdout.replaceAll(runId, "<run-id>");
   return isNoteCheck
     ? normalizeNoteCheckText(base).replaceAll(
         /"file":"[^"]+\.jsonl"/g,
@@ -272,12 +262,11 @@ function argsFor(
   }
 }
 
-test("all 10 singular routes match their aliases on stdout and aliases print the stderr notice", () => {
+test("all 10 old routes match their new routes on stdout, stderr, exit code and command identity", () => {
   const fixtures = makeFixtures();
 
   for (const pair of routePairs) {
     const { args, env } = argsFor(pair, fixtures);
-    const notice = expectedNotice(pair);
 
     const newHuman = runCli([...pair.newRoute, ...args], env);
     const oldHuman = runCli([...pair.oldRoute, ...args], env);
@@ -291,7 +280,7 @@ test("all 10 singular routes match their aliases on stdout and aliases print the
       exitCode: 0,
     });
     expect(newHuman.stderr).toBe("");
-    expect(oldHuman.stderr).toBe(notice);
+    expect(oldHuman.stderr).toBe("");
     expect(newHuman.stdout.length).toBeGreaterThan(0);
     const isNoteCheck = pair.newIdentity === "wiki-personal.note.check";
     expect(
@@ -311,26 +300,14 @@ test("all 10 singular routes match their aliases on stdout and aliases print the
     const newMeta = readEnvelopeIdentityAndRunId(newJson.stdout);
     const oldMeta = readEnvelopeIdentityAndRunId(oldJson.stdout);
     expect(newMeta.commandIdentity).toBe(pair.newIdentity);
-    expect(oldMeta.commandIdentity).toBe(pair.oldIdentity);
+    expect(oldMeta.commandIdentity).toBe(pair.newIdentity);
     expect(
-      normalizeJsonStdout(
-        oldJson.stdout,
-        oldMeta.commandIdentity,
-        oldMeta.runId,
-        isNoteCheck,
-      ),
-    ).toBe(
-      normalizeJsonStdout(
-        newJson.stdout,
-        newMeta.commandIdentity,
-        newMeta.runId,
-        isNoteCheck,
-      ),
-    );
+      normalizeJsonStdout(oldJson.stdout, oldMeta.runId, isNoteCheck),
+    ).toBe(normalizeJsonStdout(newJson.stdout, newMeta.runId, isNoteCheck));
   }
 });
 
-test("help and discovery list every singular route and every old route marked as an alias", () => {
+test("help and discovery omit the 10 old identities and old route --help prints Renamed to", () => {
   const help = runCli(["--help"]);
   expect(help.exitCode).toBe(0);
   expect(help.stderr).toBe("");
@@ -367,14 +344,22 @@ test("help and discovery list every singular route and every old route marked as
       (item) => item.commandIdentity === pair.oldIdentity,
     );
     expect(canonical?.route).toEqual([...pair.newRoute]);
-    expect(alias?.route).toEqual([...pair.oldRoute]);
-    expect(alias?.summary).toContain(`Alias of "${pair.newRoute.join(" ")}".`);
+    expect(alias).toBeUndefined();
     expect(help.stdout).toContain(
       `${pair.newRoute.join(" ")} (${pair.newIdentity})`,
     );
-    expect(help.stdout).toContain(
-      `${pair.oldRoute.join(" ")} (${pair.oldIdentity})  Alias of "${pair.newRoute.join(" ")}".`,
+    expect(help.stdout).not.toContain(pair.oldIdentity);
+
+    const oldHelp = runCli([...pair.oldRoute, "--help"]);
+    expect({ route: pair.oldRoute, exitCode: oldHelp.exitCode }).toEqual({
+      route: pair.oldRoute,
+      exitCode: 0,
+    });
+    expect(oldHelp.stderr).toBe("");
+    expect(oldHelp.stdout).toContain(
+      `Renamed to \`${pair.newRoute.join(" ")}\`.`,
     );
+    expect(oldHelp.stdout).toContain(pair.newIdentity);
   }
 });
 
@@ -423,25 +408,35 @@ function stripRunIdAndAvailablePaths(
     : stripped;
 }
 
-test("every alias matches main's old route stdout byte for byte apart from runId and availablePaths", () => {
+test("every new and old route matches main's envelope stdout byte for byte apart from runId, availablePaths and commandIdentity", () => {
   const fixtures = makeFixtures();
   const fixturesDir = join(root, "tests/fixtures/main-route-envelopes");
 
   for (const pair of routePairs) {
     const { args, env } = argsFor(pair, fixtures);
-    const ran = runCli([...pair.oldRoute, ...args, "--json"], env);
-    expect({ route: pair.oldRoute, exitCode: ran.exitCode }).toEqual({
-      route: pair.oldRoute,
-      exitCode: 0,
-    });
-    expect(ran.stderr).toBe("");
     const expectedMainStdout = readFileSync(
       join(fixturesDir, `${pair.fixtureName}.stdout.txt`),
       "utf8",
+    ).replace(
+      `"commandIdentity":"${pair.oldIdentity}"`,
+      `"commandIdentity":"${pair.newIdentity}"`,
     );
-    const isNoteCheck = pair.oldIdentity === "wiki-personal.notes.check";
-    expect(stripRunIdAndAvailablePaths(ran.stdout, isNoteCheck)).toBe(
-      stripRunIdAndAvailablePaths(expectedMainStdout, isNoteCheck),
+    const isNoteCheck = pair.newIdentity === "wiki-personal.note.check";
+    const expectedStripped = stripRunIdAndAvailablePaths(
+      expectedMainStdout,
+      isNoteCheck,
     );
+
+    for (const route of [pair.newRoute, pair.oldRoute]) {
+      const ran = runCli([...route, ...args, "--json"], env);
+      expect({ route, exitCode: ran.exitCode }).toEqual({
+        route,
+        exitCode: 0,
+      });
+      expect(ran.stderr).toBe("");
+      expect(stripRunIdAndAvailablePaths(ran.stdout, isNoteCheck)).toBe(
+        expectedStripped,
+      );
+    }
   }
 });

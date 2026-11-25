@@ -71,33 +71,30 @@ function readRefusalRepairFields(stdout: string): {
   });
 }
 
-test("repair text on contact check, contacts check, note check and notes check names the route that ran", () => {
+test("repair text on contact check, contacts check, note check and notes check always names the new route", () => {
   const wikiRoot = wikiFixture({
     "wiki/people/ada-lovelace.md": "# Ada\n",
   });
   const missingGog = join(testFolder("no-gog-"), "no-such-gog");
 
-  const contactRoutes: readonly (readonly [
-    readonly [string, string],
-    string,
-    string,
-  ])[] = [
-    [["contact", "check"], "contact check", "contacts check"],
-    [["contacts", "check"], "contacts check", "contact check"],
+  const contactRoutes: readonly (readonly [string, string])[] = [
+    ["contact", "check"],
+    ["contacts", "check"],
   ];
 
-  for (const [route, expectedRoute, otherRoute] of contactRoutes) {
+  for (const route of contactRoutes) {
     const ran = runCli([...route, "--wiki", wikiRoot, "--json"], {
       WIKI_GOG_PATH: missingGog,
     });
     expect(ran.exitCode).toBe(3);
+    expect(ran.stderr).toBe("");
     const fields = readRefusalRepairFields(ran.stdout);
-    expect(fields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.message).not.toContain(`then run ${otherRoute} again.`);
-    expect(fields.repairAction).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.repairAction).not.toContain(`then run ${otherRoute} again.`);
-    expect(fields.nextText).toContain(`then run ${expectedRoute} again.`);
-    expect(fields.nextText).not.toContain(`then run ${otherRoute} again.`);
+    expect(fields.message).toContain("then run contact check again.");
+    expect(fields.message).not.toContain("then run contacts check again.");
+    expect(fields.repairAction).toContain("then run contact check again.");
+    expect(fields.repairAction).not.toContain("then run contacts check again.");
+    expect(fields.nextText).toContain("then run contact check again.");
+    expect(fields.nextText).not.toContain("then run contacts check again.");
   }
 
   const symlinkWiki = wikiFixture({
@@ -106,39 +103,31 @@ test("repair text on contact check, contacts check, note check and notes check n
   const linkedTemplatesTarget = testFolder("linked-templates-");
   symlinkSync(linkedTemplatesTarget, join(symlinkWiki, "templates"));
 
-  const noteRoutes: readonly (readonly [
-    readonly [string, string],
-    string,
-    string,
-  ])[] = [
-    [["note", "check"], "note check", "notes check"],
-    [["notes", "check"], "notes check", "note check"],
+  const noteRoutes: readonly (readonly [string, string])[] = [
+    ["note", "check"],
+    ["notes", "check"],
   ];
 
-  for (const [route, expectedRoute, otherRoute] of noteRoutes) {
+  for (const route of noteRoutes) {
     const envRefusal = runCli([...route, "--wiki", wikiRoot, "--json"], {
       WIKI_NOTES_CHECK_BUDGET_MS: "0",
     });
     expect(envRefusal.exitCode).toBe(3);
+    expect(envRefusal.stderr).toBe("");
     const envFields = readRefusalRepairFields(envRefusal.stdout);
-    expect(envFields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(envFields.message).not.toContain(`then run ${otherRoute} again.`);
-    expect(envFields.repairAction).toContain(
-      `then run ${expectedRoute} again.`,
-    );
-    expect(envFields.repairAction).not.toContain(
-      `then run ${otherRoute} again.`,
-    );
-    expect(envFields.nextText).toContain(`then run ${expectedRoute} again.`);
-    expect(envFields.nextText).not.toContain(`then run ${otherRoute} again.`);
+    expect(envFields.message).toContain("then run note check again.");
+    expect(envFields.message).not.toContain("then run notes check again.");
+    expect(envFields.repairAction).toContain("then run note check again.");
+    expect(envFields.repairAction).not.toContain("then run notes check again.");
+    expect(envFields.nextText).toContain("then run note check again.");
+    expect(envFields.nextText).not.toContain("then run notes check again.");
 
     const symlinkRefusal = runCli([...route, "--wiki", symlinkWiki, "--json"]);
     expect(symlinkRefusal.exitCode).toBe(3);
+    expect(symlinkRefusal.stderr).toBe("");
     const symlinkFields = readRefusalRepairFields(symlinkRefusal.stdout);
-    expect(symlinkFields.message).toContain(`then run ${expectedRoute} again.`);
-    expect(symlinkFields.message).not.toContain(
-      `then run ${otherRoute} again.`,
-    );
+    expect(symlinkFields.message).toContain("then run note check again.");
+    expect(symlinkFields.message).not.toContain("then run notes check again.");
   }
 });
 
@@ -225,7 +214,7 @@ function toCanonicalRefusal(
   };
 }
 
-test("every alias refusal matches main text and canonical routes use new names throughout", () => {
+test("every declined input through an old or new route produces the new route's refusal text word for word", () => {
   const rawFixtures = parseJson(
     readFileSync(join(root, "tests/fixtures/main-route-refusals.json"), "utf8"),
     "main-route-refusals.json",
@@ -404,7 +393,10 @@ test("every alias refusal matches main text and canonical routes use new names t
       : observed;
 
   for (const item of cases) {
-    const expectedMain = readRefusalFixture(fixtures, item.fixtureKey);
+    const expectedCanonical = toCanonicalRefusal(
+      readRefusalFixture(fixtures, item.fixtureKey),
+      item.canonicalIdentity,
+    );
     const normalizeDuration = item.normalizeDuration === true;
 
     const aliasRan = runCli(
@@ -421,7 +413,7 @@ test("every alias refusal matches main text and canonical routes use new names t
     }).toEqual({
       case: item.fixtureKey,
       stderr: "",
-      observed: expectedMain,
+      observed: expectedCanonical,
     });
 
     const canonicalRan = runCli(
@@ -438,7 +430,7 @@ test("every alias refusal matches main text and canonical routes use new names t
     }).toEqual({
       case: item.fixtureKey,
       stderr: "",
-      observed: toCanonicalRefusal(expectedMain, item.canonicalIdentity),
+      observed: expectedCanonical,
     });
   }
 });
