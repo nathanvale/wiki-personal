@@ -39,7 +39,7 @@ These are Nathan's always-on personal rules; every agent session loads this file
 ## Routes
 
 - Agent-facing writing: read
-  `$HOME/code/dotfiles/docs/agents/instruction-maintenance.md` before changing
+  `$HOME/code/agent-engineering/docs/agents/instruction-maintenance.md` before changing
   `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, or a document they point to.
 - Skill or plugin authoring, installation, or routing (personal, Matt Pocock,
   pstack, Pi): read `$HOME/code/dotfiles/docs/agents/skills.md` and follow its
@@ -101,11 +101,11 @@ These are Nathan's always-on personal rules; every agent session loads this file
 - Beads-backed research, planning, implementation, or review: read
   `$HOME/code/dotfiles/docs/agents/beads.md` before work.
 - Architecture decision proposal or lifecycle change: read
-  `$HOME/code/dotfiles/docs/agents/architecture-decisions.md` first.
+  `$HOME/code/agent-engineering/docs/agents/architecture-decisions.md` first.
 - Sorting a rule into gate, clause, or delete: read
-  `$HOME/code/dotfiles/docs/agents/determinism-and-steering.md` first.
+  `$HOME/code/agent-engineering/docs/agents/determinism-and-steering.md` first.
 - Code or test authoring, review, execution, coverage, repair or triage: read
-  `$HOME/code/dotfiles/docs/standards/CODING_STANDARDS.md`. A package's own
+  `$HOME/code/agent-engineering/docs/standards/CODING_STANDARDS.md`. A package's own
   `CODING_STANDARDS.md` extends it; neither restates the other.
 - Pattern-fit question or named software or AI-agent pattern claim: use
   `pattern-referee` only after architecture pressure exists.
