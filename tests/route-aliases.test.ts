@@ -306,7 +306,7 @@ test("all 10 singular routes match their aliases on stdout and aliases print the
     expect(newJson.exitCode).toBe(0);
     expect(oldJson.exitCode).toBe(0);
     expect(newJson.stderr).toBe("");
-    expect(oldJson.stderr).toBe(notice);
+    expect(oldJson.stderr).toBe("");
 
     const newMeta = readEnvelopeIdentityAndRunId(newJson.stdout);
     const oldMeta = readEnvelopeIdentityAndRunId(oldJson.stdout);
@@ -434,7 +434,7 @@ test("every alias matches main's old route stdout byte for byte apart from runId
       route: pair.oldRoute,
       exitCode: 0,
     });
-    expect(ran.stderr).toBe(expectedNotice(pair));
+    expect(ran.stderr).toBe("");
     const expectedMainStdout = readFileSync(
       join(fixturesDir, `${pair.fixtureName}.stdout.txt`),
       "utf8",

@@ -1,0 +1,137 @@
+{
+  "notes-check-broken-link": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_BROKEN_LINKS",
+    "message": "2 Markdown findings in 1 file across 1 group:\n[DOMAIN_NOTES_BROKEN_LINKS] links and references (2):\n  - [note] wiki/people/ada.md:3 [MD057] Relative link 'missing.md' does not exist\n    Repair: A note links to a file that is not in this wiki: point it at an existing record with find record, or remove the link.\n  - [note] wiki/people/ada.md:5 [MD042] Empty link found: [Empty]()\n    Repair: Fill in the empty link target by pointing at an existing record with find record, or remove the link.",
+    "repairAction": "Point each broken link at an existing record using find record, fix malformed link syntax, or remove the link, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Apply each link Repair named in the message (use find record to locate an existing record), then run notes check again."
+  },
+  "notes-check-invalid-env": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_PRECONDITION_UNMET",
+    "message": "WIKI_NOTES_CHECK_BUDGET_MS is set to \"0\", which is not a whole number of milliseconds above 0. Repair: Set WIKI_NOTES_CHECK_BUDGET_MS to a whole number of milliseconds above 0, or unset it to use the default 10000 ms, then run notes check again.",
+    "repairAction": "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again."
+  },
+  "notes-check-blank-env": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_PRECONDITION_UNMET",
+    "message": "WIKI_RUMDL_PATH is set to \" \", which is blank. Repair: Set WIKI_RUMDL_PATH to a file path, or unset it to use the pinned rumdl, then run notes check again.",
+    "repairAction": "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again."
+  },
+  "notes-check-linked-templates": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_PRECONDITION_UNMET",
+    "message": "The templates/ folder in that wiki root is a symlink, and notes check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run notes check again.",
+    "repairAction": "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again."
+  },
+  "notes-check-linked-note": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_PRECONDITION_UNMET",
+    "message": "wiki/people/linked.md is a symlink inside the wiki root, and notes check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace wiki/people/linked.md with the real file or folder it points at, or remove it, then run notes check again.",
+    "repairAction": "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run notes check again."
+  },
+  "notes-check-linter-missing": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_LINTER_MISSING",
+    "message": "Pinned rumdl 0.3.5 is missing or not executable. Repair: Run bun install --frozen-lockfile in the repository root to install pinned rumdl 0.3.5.",
+    "repairAction": "Run bun install --frozen-lockfile in the repository root to install pinned rumdl 0.3.5.",
+    "nextKind": "instruction",
+    "nextText": "Run bun install --frozen-lockfile to install pinned rumdl 0.3.5, then run notes check again."
+  },
+  "notes-check-heading-structure": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_HEADING_STRUCTURE",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_HEADING_STRUCTURE] heading and properties structure (1):\n  - [note] wiki/people/ada.md:3 [MD001] Expected heading level 2, but found heading level 3\n    Repair: Change the heading level so headings step down by one level at a time without skipping.",
+    "repairAction": "Apply each heading Repair named in the message so headings increment cleanly without skipping levels, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Fix each heading finding named in the message, then run notes check again."
+  },
+  "notes-check-list-format": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_LIST_AND_TABLE_FORMAT] list, table and quote layout (1):\n  - [note] wiki/people/ada.md:4 [MD004] List marker '*' does not match expected style '-'\n    Repair: Use '-' consistently for every unordered list marker in the note.",
+    "repairAction": "Apply each list or table Repair named in the message (use '-' bullets consistently), then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Fix each list or table finding named in the message, then run notes check again."
+  },
+  "notes-check-code-syntax": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX] code block and inline Markdown syntax (1):\n  - [note] wiki/people/ada.md:3 [MD040] Code block (```) missing language\n    Repair: Add a language name after the opening code fence (for example text).",
+    "repairAction": "Apply each code-fence or inline Markdown Repair named in the message, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Fix each code or inline syntax finding named in the message, then run notes check again."
+  },
+  "notes-check-whitespace": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.notes.check",
+    "causeCode": "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_WHITESPACE_AND_ENCODING] whitespace, encoding and text hygiene (1):\n  - [note] wiki/people/ada.md:1 [MD009] 3 trailing spaces found\n    Repair: Remove trailing spaces at the end of the line.",
+    "repairAction": "Apply each whitespace or encoding Repair named in the message, then run notes check again.",
+    "nextKind": "instruction",
+    "nextText": "Fix each whitespace or encoding finding named in the message, then run notes check again."
+  },
+  "contacts-check-not-wiki-root": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.contacts.check",
+    "causeCode": "DOMAIN_PRECONDITION_UNMET",
+    "message": "That path is not a wiki root: it has no wiki/ folder inside it.",
+    "repairAction": "Pass --wiki a folder that has a wiki/ folder inside it, then run contacts check again.",
+    "nextKind": "instruction",
+    "nextText": "Correct the --wiki path, then run contacts check again."
+  },
+  "contacts-check-missing-gog": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.contacts.check",
+    "causeCode": "DOMAIN_CONTACTS_GOG_MISSING",
+    "message": "The gog program is missing. WIKI_GOG_PATH names \"/nonexistent/no-such-gog\", which is not an executable file. Repair: Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run contacts check again.",
+    "repairAction": "Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run contacts check again.",
+    "nextKind": "instruction",
+    "nextText": "Install gog or point WIKI_GOG_PATH at it, then run contacts check again."
+  },
+  "contacts-check-credentials-missing": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.contacts.check",
+    "causeCode": "DOMAIN_CONTACTS_CREDENTIALS_MISSING",
+    "message": "gog has no OAuth client credentials or stored login for client personal. gog exited with 4: No stored credentials for client personal Repair: Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set up client personal with gog auth credentials and gog auth add, then run contacts check again.",
+    "repairAction": "Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set that client up with gog auth credentials and gog auth add, then run contacts check again.",
+    "nextKind": "instruction",
+    "nextText": "Choose a gog client with a stored login and pass it with --client, then run contacts check again."
+  },
+  "contacts-check-network-failed": {
+    "exitCode": 75,
+    "commandIdentity": "wiki-personal.contacts.check",
+    "causeCode": "TRANSIENT_NOT_STARTED",
+    "message": "gog could not reach Google. gog exited with 7: dial tcp: i/o timeout Repair: Check the network connection to Google, then run contacts check again.",
+    "repairAction": "Check the network connection to Google, then run contacts check again.",
+    "nextKind": "retry",
+    "nextText": null
+  },
+  "contacts-check-lookup-failed": {
+    "exitCode": 3,
+    "commandIdentity": "wiki-personal.contacts.check",
+    "causeCode": "DOMAIN_CONTACTS_LOOKUP_FAILED",
+    "message": "gog could not look up a contact. gog exited with 1: unexpected gog failure Repair: Run the gog command in the message by hand to see the full answer, fix what it names, then run contacts check again.",
+    "repairAction": "Run the gog command named in the message by hand to see its full answer, fix what it names, then run contacts check again.",
+    "nextKind": "instruction",
+    "nextText": "Read gog's answer in the message, fix what it names, then run contacts check again."
+  }
+}
