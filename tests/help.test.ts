@@ -125,18 +125,25 @@ test("help says what a wiki root looks like, and a wrong path is refused with th
   ]);
 });
 
-test("help says how record find matches a name and what freshness report runs", () => {
-  expect(optionOf("wiki-personal.record.find", "--query")).toContain(
-    "part of a name",
-  );
-  expect(optionOf("wiki-personal.family.drift", "--gate-policy")).toContain(
-    "Without it",
-  );
-  const freshness =
-    described().find(
-      (item) =>
-        item.command.commandIdentity === "wiki-personal.freshness.report",
-    )?.command.summary ?? "";
-  expect(freshness).toContain("first failing day");
-  expect(freshness).toContain("writes nothing");
-});
+const measuredHostedMaxMs = 4_949;
+const helpTestLimitMs = Math.ceil((measuredHostedMaxMs * 3) / 1_000) * 1_000;
+
+test(
+  "help says how record find matches a name and what freshness report runs",
+  () => {
+    expect(optionOf("wiki-personal.record.find", "--query")).toContain(
+      "part of a name",
+    );
+    expect(optionOf("wiki-personal.family.drift", "--gate-policy")).toContain(
+      "Without it",
+    );
+    const freshness =
+      described().find(
+        (item) =>
+          item.command.commandIdentity === "wiki-personal.freshness.report",
+      )?.command.summary ?? "";
+    expect(freshness).toContain("first failing day");
+    expect(freshness).toContain("writes nothing");
+  },
+  helpTestLimitMs,
+);

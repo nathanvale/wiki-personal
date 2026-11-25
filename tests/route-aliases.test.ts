@@ -2,7 +2,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeGog } from "./support/contacts.ts";
-import { git, gitFixture } from "./support/git-fixture.ts";
+import { gitFixture } from "./support/git-fixture.ts";
 import {
   parseJson,
   readObject,
@@ -11,11 +11,12 @@ import {
   readStringArray,
 } from "./support/json.ts";
 import { testFolder } from "./support/test-folder.ts";
-import { record, root, wikiFixture } from "./support/wiki.ts";
+import { root, wikiFixture } from "./support/wiki.ts";
 
 setDefaultTimeout(30_000);
 
 type RoutePair = {
+  readonly fixtureName: string;
   readonly oldRoute: readonly [string, string];
   readonly newRoute: readonly [string, string];
   readonly oldIdentity: string;
@@ -24,60 +25,70 @@ type RoutePair = {
 
 const routePairs: readonly RoutePair[] = [
   {
+    fixtureName: "families-check",
     oldRoute: ["families", "check"],
     newRoute: ["family", "check"],
     oldIdentity: "wiki-personal.families.check",
     newIdentity: "wiki-personal.family.check",
   },
   {
+    fixtureName: "families-drift",
     oldRoute: ["families", "drift"],
     newRoute: ["family", "drift"],
     oldIdentity: "wiki-personal.families.drift",
     newIdentity: "wiki-personal.family.drift",
   },
   {
+    fixtureName: "families-list",
     oldRoute: ["families", "list"],
     newRoute: ["family", "list"],
     oldIdentity: "wiki-personal.families.list",
     newIdentity: "wiki-personal.family.list",
   },
   {
+    fixtureName: "families-render",
     oldRoute: ["families", "render"],
     newRoute: ["family", "render"],
     oldIdentity: "wiki-personal.families.render",
     newIdentity: "wiki-personal.family.render",
   },
   {
+    fixtureName: "renames-plan",
     oldRoute: ["renames", "plan"],
     newRoute: ["rename", "plan"],
     oldIdentity: "wiki-personal.renames.plan",
     newIdentity: "wiki-personal.rename.plan",
   },
   {
+    fixtureName: "notes-check",
     oldRoute: ["notes", "check"],
     newRoute: ["note", "check"],
     oldIdentity: "wiki-personal.notes.check",
     newIdentity: "wiki-personal.note.check",
   },
   {
+    fixtureName: "find-record",
     oldRoute: ["find", "record"],
     newRoute: ["record", "find"],
     oldIdentity: "wiki-personal.find.record",
     newIdentity: "wiki-personal.record.find",
   },
   {
+    fixtureName: "contacts-check",
     oldRoute: ["contacts", "check"],
     newRoute: ["contact", "check"],
     oldIdentity: "wiki-personal.contacts.check",
     newIdentity: "wiki-personal.contact.check",
   },
   {
+    fixtureName: "duplicates-check",
     oldRoute: ["duplicates", "check"],
     newRoute: ["duplicate", "check"],
     oldIdentity: "wiki-personal.duplicates.check",
     newIdentity: "wiki-personal.duplicate.check",
   },
   {
+    fixtureName: "sections-history",
     oldRoute: ["sections", "history"],
     newRoute: ["section", "history"],
     oldIdentity: "wiki-personal.sections.history",
@@ -162,15 +173,31 @@ function normalizeJsonStdout(
     : base;
 }
 
+type AliasFixtures = ReturnType<typeof makeFixtures>;
+
 function makeFixtures() {
   const wikiRoot = wikiFixture({
-    "wiki/people/ada-lovelace.md": record(
-      "person",
-      "Ada Lovelace",
-      "ada-lovelace",
-      ["Ada"],
-      ["google-contacts:people/c100"],
-    ),
+    "wiki/people/ada-lovelace.md": [
+      "---",
+      "type: entity",
+      'title: "Ada Lovelace"',
+      "status: active",
+      'created: "2026-11-23"',
+      'updated: "2026-11-23"',
+      "tags: [vault-pilot]",
+      "record_id: ada-lovelace",
+      "family: person",
+      'aliases: ["Ada"]',
+      'contact_sources: ["google-contacts:people/c100"]',
+      "---",
+      "",
+      "# Ada Lovelace",
+      "",
+      "## Context",
+      "",
+      "Ada Lovelace is a clean fixture note.",
+      "",
+    ].join("\n"),
   });
   const historyRoot = gitFixture("route-alias-history-");
   const historyRecord = "wiki/me/robin.md";
@@ -179,50 +206,77 @@ function makeFixtures() {
     join(historyRoot, historyRecord),
     '---\ntitle: "Robin"\nfamily: me\n---\n\n# Robin\n\n## Identity\n\nFirst.\n',
   );
-  git(historyRoot, "add", "--", historyRecord);
-  git(historyRoot, "commit", "-q", "-m", "initial");
+  const commitEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "Fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "Fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    GIT_AUTHOR_DATE: "2026-11-23T00:00:00Z",
+    GIT_COMMITTER_DATE: "2026-11-23T00:00:00Z",
+  };
+  for (const args of [
+    ["add", "--", historyRecord],
+    ["commit", "-q", "-m", "initial"],
+  ]) {
+    const ran = Bun.spawnSync(["git", ...args], {
+      cwd: historyRoot,
+      env: commitEnv,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (ran.exitCode !== 0)
+      throw new Error(`git ${args.join(" ")} failed: ${ran.stderr.toString()}`);
+  }
   const gog = fakeGog([{ id: "people/c100", name: "Ada Lovelace" }]);
   return { wikiRoot, historyRoot, historyRecord, gog };
 }
 
-test("all 10 singular routes match their aliases on stdout and aliases print the stderr notice", () => {
-  const { wikiRoot, historyRoot, historyRecord, gog } = makeFixtures();
+function argsFor(
+  pair: RoutePair,
+  fixtures: AliasFixtures,
+): {
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>>;
+} {
+  switch (pair.newIdentity) {
+    case "wiki-personal.family.list":
+    case "wiki-personal.family.render":
+      return { args: [] };
+    case "wiki-personal.family.check":
+    case "wiki-personal.family.drift":
+    case "wiki-personal.rename.plan":
+    case "wiki-personal.note.check":
+    case "wiki-personal.duplicate.check":
+      return { args: ["--wiki", fixtures.wikiRoot] };
+    case "wiki-personal.record.find":
+      return { args: ["--wiki", fixtures.wikiRoot, "--query", "Ada"] };
+    case "wiki-personal.contact.check":
+      return {
+        args: ["--wiki", fixtures.wikiRoot],
+        env: { WIKI_GOG_PATH: fixtures.gog.path },
+      };
+    case "wiki-personal.section.history":
+      return {
+        args: [
+          "--wiki",
+          fixtures.historyRoot,
+          "--record",
+          fixtures.historyRecord,
+        ],
+      };
+    default:
+      throw new Error(`Unexpected pair: ${pair.newIdentity}`);
+  }
+}
 
-  const argsFor = (
-    pair: RoutePair,
-  ): {
-    readonly args: readonly string[];
-    readonly env?: Readonly<Record<string, string | undefined>>;
-  } => {
-    switch (pair.newIdentity) {
-      case "wiki-personal.family.list":
-      case "wiki-personal.family.render":
-        return { args: [] };
-      case "wiki-personal.family.check":
-      case "wiki-personal.family.drift":
-      case "wiki-personal.rename.plan":
-      case "wiki-personal.duplicate.check":
-        return { args: ["--wiki", wikiRoot] };
-      case "wiki-personal.note.check":
-        return { args: ["--wiki", root] };
-      case "wiki-personal.record.find":
-        return { args: ["--wiki", wikiRoot, "--query", "Ada"] };
-      case "wiki-personal.contact.check":
-        return {
-          args: ["--wiki", wikiRoot],
-          env: { WIKI_GOG_PATH: gog.path },
-        };
-      case "wiki-personal.section.history":
-        return {
-          args: ["--wiki", historyRoot, "--record", historyRecord],
-        };
-      default:
-        throw new Error(`Unexpected pair: ${pair.newIdentity}`);
-    }
-  };
+test("all 10 singular routes match their aliases on stdout and aliases print the stderr notice", () => {
+  const fixtures = makeFixtures();
 
   for (const pair of routePairs) {
-    const { args, env } = argsFor(pair);
+    const { args, env } = argsFor(pair, fixtures);
     const notice = expectedNotice(pair);
 
     const newHuman = runCli([...pair.newRoute, ...args], env);
@@ -351,4 +405,43 @@ test("package.json check:notes runs the singular note check route and passes", (
   );
   expect(ran.exitCode).toBe(0);
   expect(ran.stderr.toString()).toBe("");
+});
+
+function stripRunIdAndAvailablePaths(
+  stdout: string,
+  isNoteCheck: boolean,
+): string {
+  const { runId } = readEnvelopeIdentityAndRunId(stdout);
+  const stripped = stdout
+    .replace(`"runId":"${runId}",`, "")
+    .replace(/,"availablePaths":\[[^\]]*\]/, "");
+  return isNoteCheck
+    ? normalizeNoteCheckText(stripped).replaceAll(
+        /"file":"[^"]+\.jsonl"/g,
+        '"file":"<diagnostics-file>"',
+      )
+    : stripped;
+}
+
+test("every alias matches main's old route stdout byte for byte apart from runId and availablePaths", () => {
+  const fixtures = makeFixtures();
+  const fixturesDir = join(root, "tests/fixtures/main-route-envelopes");
+
+  for (const pair of routePairs) {
+    const { args, env } = argsFor(pair, fixtures);
+    const ran = runCli([...pair.oldRoute, ...args, "--json"], env);
+    expect({ route: pair.oldRoute, exitCode: ran.exitCode }).toEqual({
+      route: pair.oldRoute,
+      exitCode: 0,
+    });
+    expect(ran.stderr).toBe(expectedNotice(pair));
+    const expectedMainStdout = readFileSync(
+      join(fixturesDir, `${pair.fixtureName}.stdout.txt`),
+      "utf8",
+    );
+    const isNoteCheck = pair.oldIdentity === "wiki-personal.notes.check";
+    expect(stripRunIdAndAvailablePaths(ran.stdout, isNoteCheck)).toBe(
+      stripRunIdAndAvailablePaths(expectedMainStdout, isNoteCheck),
+    );
+  }
 });
