@@ -5,6 +5,7 @@ import { canonicalWikiRoot, isWikiRoot } from "../shared/markdown-files.ts";
 import { programPath } from "../shared/program-path.ts";
 import { aliasRoute, canonicalRoute } from "../shared/route-alias.ts";
 import type { RouteSpec } from "../shared/route-alias.ts";
+import type { RenamedCommandNames } from "../shared/rules.ts";
 import {
   noWikiRoot,
   report,
@@ -43,13 +44,13 @@ const refusalCauses = {
 function refusalMessage(
   refusal: GogRefusal,
   client: string,
-  routeName: string,
+  names: RenamedCommandNames,
 ): string {
   const repairs = {
-    "gog-missing": `Repair: Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run ${routeName} again.`,
-    "credentials-missing": `Repair: Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set up client ${client} with gog auth credentials and gog auth add, then run ${routeName} again.`,
-    "network-failed": `Repair: Check the network connection to Google, then run ${routeName} again.`,
-    "lookup-failed": `Repair: Run the gog command in the message by hand to see the full answer, fix what it names, then run ${routeName} again.`,
+    "gog-missing": `Repair: Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run ${names.contactCheck} again.`,
+    "credentials-missing": `Repair: Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set up client ${client} with gog auth credentials and gog auth add, then run ${names.contactCheck} again.`,
+    "network-failed": `Repair: Check the network connection to Google, then run ${names.contactCheck} again.`,
+    "lookup-failed": `Repair: Run the gog command in the message by hand to see the full answer, fix what it names, then run ${names.contactCheck} again.`,
   } as const;
   const lead = {
     "gog-missing": "The gog program is missing.",
@@ -67,7 +68,7 @@ function summary(check: ContactsCheck): string {
 
 function contactCheckStations<const Identity extends string>(
   identity: Identity,
-  routeName: string,
+  names: RenamedCommandNames,
 ) {
   return [
     station(wikiCauses, {
@@ -85,11 +86,11 @@ function contactCheckStations<const Identity extends string>(
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       trigger: "The --wiki path is not a wiki root.",
-      repairAction: `Pass --wiki a folder that has a wiki/ folder inside it, then run ${routeName} again.`,
+      repairAction: `Pass --wiki a folder that has a wiki/ folder inside it, then run ${names.contactCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Correct the --wiki path, then run ${routeName} again.`,
+          text: `Correct the --wiki path, then run ${names.contactCheck} again.`,
         },
       },
       independentObservable: `${identity}:precondition`,
@@ -100,11 +101,11 @@ function contactCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_CONTACTS_GOG_MISSING",
       trigger:
         "No gog program is on PATH, or WIKI_GOG_PATH names a file that is not an executable program.",
-      repairAction: `Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run ${routeName} again.`,
+      repairAction: `Install gog so it is on PATH, or set WIKI_GOG_PATH to the gog program, then run ${names.contactCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Install gog or point WIKI_GOG_PATH at it, then run ${routeName} again.`,
+          text: `Install gog or point WIKI_GOG_PATH at it, then run ${names.contactCheck} again.`,
         },
       },
       independentObservable: `${identity}:gog-missing`,
@@ -115,11 +116,11 @@ function contactCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_CONTACTS_CREDENTIALS_MISSING",
       trigger:
         "gog has no OAuth client credentials, or no stored login, for the client that --client names.",
-      repairAction: `Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set that client up with gog auth credentials and gog auth add, then run ${routeName} again.`,
+      repairAction: `Pass --client with a gog OAuth client that has a stored login (gog auth list shows them), or set that client up with gog auth credentials and gog auth add, then run ${names.contactCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Choose a gog client with a stored login and pass it with --client, then run ${routeName} again.`,
+          text: `Choose a gog client with a stored login and pass it with --client, then run ${names.contactCheck} again.`,
         },
       },
       independentObservable: `${identity}:credentials-missing`,
@@ -132,7 +133,7 @@ function contactCheckStations<const Identity extends string>(
       causeCode: "TRANSIENT_NOT_STARTED" satisfies keyof typeof commonCauses,
       trigger:
         "gog could not reach Google: the network failed, gog timed out, or Google asked it to slow down.",
-      repairAction: `Check the network connection to Google, then run ${routeName} again.`,
+      repairAction: `Check the network connection to Google, then run ${names.contactCheck} again.`,
       guidance: { next: { kind: "retry" } },
       independentObservable: `${identity}:network-failed`,
     }),
@@ -142,11 +143,11 @@ function contactCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_CONTACTS_LOOKUP_FAILED",
       trigger:
         "gog refused a lookup for another reason, or answered with output that is not its documented JSON.",
-      repairAction: `Run the gog command named in the message by hand to see its full answer, fix what it names, then run ${routeName} again.`,
+      repairAction: `Run the gog command named in the message by hand to see its full answer, fix what it names, then run ${names.contactCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Read gog's answer in the message, fix what it names, then run ${routeName} again.`,
+          text: `Read gog's answer in the message, fix what it names, then run ${names.contactCheck} again.`,
         },
       },
       independentObservable: `${identity}:lookup-failed`,
@@ -160,7 +161,6 @@ const contactCheckSummary =
 function makeContactCheck<const Identity extends string>(
   spec: RouteSpec<Identity>,
 ) {
-  const routeName = spec.route.join(" ");
   return command({
     identity: spec.identity,
     route: spec.route,
@@ -179,7 +179,7 @@ function makeContactCheck<const Identity extends string>(
       ],
     },
     capabilities: { programs: true },
-    stations: contactCheckStations(spec.identity, routeName),
+    stations: contactCheckStations(spec.identity, spec.names),
     run: async (input, context) => {
       await spec.beforeRun?.();
       const client = input["--client"] ?? "personal";
@@ -214,7 +214,7 @@ function makeContactCheck<const Identity extends string>(
           },
           report(summary(checked.check), checked.check),
         );
-      const message = refusalMessage(checked.refusal, client, routeName);
+      const message = refusalMessage(checked.refusal, client, spec.names);
       if (checked.refusal.kind === "network-failed")
         return context.result(
           {

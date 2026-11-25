@@ -1,3 +1,5 @@
+import { canonicalRouteNames } from "../shared/rules.ts";
+import type { RenamedCommandNames } from "../shared/rules.ts";
 import {
   defaultNotesBudgetMilliseconds,
   defaultNotesTimeoutMilliseconds,
@@ -5,7 +7,7 @@ import {
 
 type NotesEnvironment = Readonly<Record<string, string | undefined>>;
 
-type ProblemFormatter = (routeName: string) => string;
+type ProblemFormatter = (names: RenamedCommandNames) => string;
 
 type ParsedOverride<Value> = {
   readonly value: Value;
@@ -49,8 +51,8 @@ function pathOverride(
   }
   return {
     value: undefined,
-    problem: (routeName) =>
-      `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run ${routeName} again.`,
+    problem: (names) =>
+      `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run ${names.noteCheck} again.`,
   };
 }
 
@@ -65,8 +67,8 @@ function millisecondsOverride(
   if (Number.isSafeInteger(parsed)) return { value: parsed, problem: null };
   return {
     value: fallback,
-    problem: (routeName) =>
-      `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run ${routeName} again.`,
+    problem: (names) =>
+      `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run ${names.noteCheck} again.`,
   };
 }
 
@@ -102,12 +104,14 @@ export function useNotesCheckEnvironment(environment: NotesEnvironment): void {
   };
 }
 
-export function notesCheckOverrides(routeName = "note check"): NotesOverrides {
+export function notesCheckOverrides(
+  names: RenamedCommandNames = canonicalRouteNames,
+): NotesOverrides {
   return {
     rumdlPath: overrides.rumdlPath,
     configPath: overrides.configPath,
     budgetMilliseconds: overrides.budgetMilliseconds,
     timeoutMilliseconds: overrides.timeoutMilliseconds,
-    problems: overrides.problemFormatters.map((format) => format(routeName)),
+    problems: overrides.problemFormatters.map((format) => format(names)),
   };
 }

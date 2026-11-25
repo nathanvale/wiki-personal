@@ -9,6 +9,7 @@ import { canonicalWikiRoot } from "../shared/markdown-files.ts";
 import { programPath } from "../shared/program-path.ts";
 import { aliasRoute, canonicalRoute } from "../shared/route-alias.ts";
 import type { RouteSpec } from "../shared/route-alias.ts";
+import type { RenamedCommandNames } from "../shared/rules.ts";
 import { refused, report, wikiInput } from "../shared/wiki-command.ts";
 
 const defaultRepoRoot = resolve(import.meta.dirname, "../..");
@@ -21,7 +22,7 @@ const stationWords = {
 
 function noteCheckStations<const Identity extends string>(
   identity: Identity,
-  routeName: string,
+  names: RenamedCommandNames,
 ) {
   return [
     station(wikiCauses, {
@@ -38,12 +39,12 @@ function noteCheckStations<const Identity extends string>(
       commandIdentity: identity,
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      trigger: `The wiki root, a symlink under wiki/ or templates/, the rumdl settings file or a ${routeName} environment override cannot be used as given.`,
-      repairAction: `Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run ${routeName} again.`,
+      trigger: `The wiki root, a symlink under wiki/ or templates/, the rumdl settings file or a ${names.noteCheck} environment override cannot be used as given.`,
+      repairAction: `Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run ${routeName} again.`,
+          text: `Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:precondition`,
@@ -57,7 +58,7 @@ function noteCheckStations<const Identity extends string>(
       guidance: {
         next: {
           kind: "instruction",
-          text: `Run bun install --frozen-lockfile to install pinned rumdl ${pinnedRumdlVersion}, then run ${routeName} again.`,
+          text: `Run bun install --frozen-lockfile to install pinned rumdl ${pinnedRumdlVersion}, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:linter-missing`,
@@ -71,7 +72,7 @@ function noteCheckStations<const Identity extends string>(
       guidance: {
         next: {
           kind: "instruction",
-          text: `Reinstall dependencies with bun install --frozen-lockfile to restore rumdl ${pinnedRumdlVersion}, then run ${routeName} again.`,
+          text: `Reinstall dependencies with bun install --frozen-lockfile to restore rumdl ${pinnedRumdlVersion}, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:version-mismatch`,
@@ -82,11 +83,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
       trigger:
         "rumdl timed out, exited with an unexpected status, reported an unknown configured rule, produced unreadable JSON output, or .rumdl.toml could not be read or parsed.",
-      repairAction: `Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run ${routeName} again.`,
+      repairAction: `Inspect the rumdl output in the message and verify .rumdl.toml syntax, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Inspect the rumdl failure details and .rumdl.toml, fix the setup, and run ${routeName} again.`,
+          text: `Inspect the rumdl failure details and .rumdl.toml, fix the setup, and run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:linter-failed`,
@@ -96,11 +97,11 @@ function noteCheckStations<const Identity extends string>(
       commandIdentity: identity,
       causeCode: "DOMAIN_NOTES_CHECK_BUDGET_EXCEEDED",
       trigger: `rumdl check took longer than the ${String(defaultNotesBudgetMilliseconds)} ms duration budget.`,
-      repairAction: `Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (${routeName} reads every Markdown file there, whatever .gitignore says), and run ${routeName} again.`,
+      repairAction: `Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (${names.noteCheck} reads every Markdown file there, whatever .gitignore says), and run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Inspect the diagnostics log for the cause of the slowdown, remove oversized non-wiki files or move them out of wiki/ and templates/, and run ${routeName} again.`,
+          text: `Inspect the diagnostics log for the cause of the slowdown, remove oversized non-wiki files or move them out of wiki/ and templates/, and run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:budget-exceeded`,
@@ -110,11 +111,11 @@ function noteCheckStations<const Identity extends string>(
       commandIdentity: identity,
       causeCode: "DOMAIN_NOTES_BROKEN_LINKS",
       trigger: "One or more notes contain broken or malformed links.",
-      repairAction: `Point each broken link at an existing record using record find, fix malformed link syntax, or remove the link, then run ${routeName} again.`,
+      repairAction: `Point each broken link at an existing record using ${names.recordFind}, fix malformed link syntax, or remove the link, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Apply each link Repair named in the message (use record find to locate an existing record), then run ${routeName} again.`,
+          text: `Apply each link Repair named in the message (use ${names.recordFind} to locate an existing record), then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:broken-links`,
@@ -125,11 +126,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_HEADING_STRUCTURE",
       trigger:
         "One or more notes break heading level, spacing, or properties-block structure rules.",
-      repairAction: `Apply each heading Repair named in the message so headings increment cleanly without skipping levels, then run ${routeName} again.`,
+      repairAction: `Apply each heading Repair named in the message so headings increment cleanly without skipping levels, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Fix each heading finding named in the message, then run ${routeName} again.`,
+          text: `Fix each heading finding named in the message, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:heading-structure`,
@@ -140,11 +141,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_LIST_AND_TABLE_FORMAT",
       trigger:
         "One or more notes use inconsistent list markers, list spacing, blockquote spacing, or table columns.",
-      repairAction: `Apply each list or table Repair named in the message (use '-' bullets consistently), then run ${routeName} again.`,
+      repairAction: `Apply each list or table Repair named in the message (use '-' bullets consistently), then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Fix each list or table finding named in the message, then run ${routeName} again.`,
+          text: `Fix each list or table finding named in the message, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:list-and-table`,
@@ -155,11 +156,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_CODE_AND_INLINE_SYNTAX",
       trigger:
         "One or more notes contain malformed code fences, emphasis markers, or inline HTML.",
-      repairAction: `Apply each code-fence or inline Markdown Repair named in the message, then run ${routeName} again.`,
+      repairAction: `Apply each code-fence or inline Markdown Repair named in the message, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Fix each code or inline syntax finding named in the message, then run ${routeName} again.`,
+          text: `Fix each code or inline syntax finding named in the message, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:code-and-inline`,
@@ -170,11 +171,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_WHITESPACE_AND_ENCODING",
       trigger:
         "One or more notes contain trailing whitespace, tabs, encoding findings, or merge conflict markers.",
-      repairAction: `Apply each whitespace or encoding Repair named in the message, then run ${routeName} again.`,
+      repairAction: `Apply each whitespace or encoding Repair named in the message, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Fix each whitespace or encoding finding named in the message, then run ${routeName} again.`,
+          text: `Fix each whitespace or encoding finding named in the message, then run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:whitespace-and-encoding`,
@@ -185,11 +186,11 @@ function noteCheckStations<const Identity extends string>(
       causeCode: "DOMAIN_NOTES_UNMAPPED_RULE",
       trigger:
         "rumdl reported a rule that does not yet have a wiki repair mapping.",
-      repairAction: `Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run ${routeName} again.`,
+      repairAction: `Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run ${names.noteCheck} again.`,
       guidance: {
         next: {
           kind: "instruction",
-          text: `Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run ${routeName} again.`,
+          text: `Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run ${names.noteCheck} again.`,
         },
       },
       independentObservable: `${identity}:unmapped-rule`,
@@ -203,17 +204,16 @@ const noteCheckSummary =
 function makeNoteCheck<const Identity extends string>(
   spec: RouteSpec<Identity>,
 ) {
-  const routeName = spec.route.join(" ");
   return command({
     identity: spec.identity,
     route: spec.route,
     summary: spec.summary,
     input: wikiInput,
     capabilities: { programs: true, diagnostics: true },
-    stations: noteCheckStations(spec.identity, routeName),
+    stations: noteCheckStations(spec.identity, spec.names),
     run: async (input, context) => {
       await spec.beforeRun?.();
-      const overrides = notesCheckOverrides(routeName);
+      const overrides = notesCheckOverrides(spec.names);
       if (overrides.problems.length > 0) {
         return context.result(
           {
@@ -231,7 +231,7 @@ function makeNoteCheck<const Identity extends string>(
         configOverride: overrides.configPath,
         budgetMilliseconds: overrides.budgetMilliseconds,
         timeoutMilliseconds: overrides.timeoutMilliseconds,
-        routeName,
+        routeNames: spec.names,
         programs: context.programs,
         diagnostics: context.diagnostics,
         parsePath: programPath,

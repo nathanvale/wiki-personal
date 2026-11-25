@@ -9,6 +9,7 @@ import { useContactsEnvironment } from "./contacts/gog.ts";
 import { useNotesCheckEnvironment } from "./notes/check-environment.ts";
 import { wikiCauses } from "./shared/causes.ts";
 import { usePathParser } from "./shared/program-path.ts";
+import { useAliasNoticeForArgv } from "./shared/route-alias.ts";
 
 function resolveStateRoot(): string {
   const xdg = process.env.XDG_STATE_HOME;
@@ -32,6 +33,7 @@ const contract = contractFor({
   installedAddons: ["state", "programs", "diagnostics"],
 });
 usePathParser(contract.boundary.path);
+useAliasNoticeForArgv(argv);
 useNotesCheckEnvironment(process.env);
 useContactsEnvironment(process.env);
 

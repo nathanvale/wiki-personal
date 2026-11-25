@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import type { InputSchema, ParsedInput } from "agent-cli-kernel";
 import { isWikiRoot } from "./markdown-files.ts";
+import { renamedCommandTable } from "./rules.ts";
+import type { RenamedCommandNames } from "./rules.ts";
 import {
   noInput,
   noWikiRoot,
@@ -13,10 +15,25 @@ import {
 
 const stderrDescriptor = 2;
 
+let writeAliasNotice = true;
+
+function isJsonOutput(argv: readonly string[]): boolean {
+  for (const token of argv) {
+    if (token === "--") return false;
+    if (token === "--json") return true;
+  }
+  return false;
+}
+
+export function useAliasNoticeForArgv(argv: readonly string[]): void {
+  writeAliasNotice = !isJsonOutput(argv);
+}
+
 export type RouteSpec<Identity extends string> = {
   readonly identity: Identity;
   readonly route: readonly string[];
   readonly summary: string;
+  readonly names: RenamedCommandNames;
   readonly beforeRun?: () => Promise<void>;
 };
 
@@ -25,7 +42,12 @@ export function canonicalRoute<const Identity extends string>(
   route: readonly string[],
   summary: string,
 ): RouteSpec<Identity> {
-  return { identity, route, summary };
+  return {
+    identity,
+    route,
+    summary,
+    names: renamedCommandTable.canonical,
+  };
 }
 
 export function aliasRoute<const Identity extends string>(
@@ -38,7 +60,9 @@ export function aliasRoute<const Identity extends string>(
     identity,
     route: oldRoute,
     summary: `Alias of "${newRoute.join(" ")}". ${summary}`,
+    names: renamedCommandTable.alias,
     beforeRun: async () => {
+      if (!writeAliasNotice) return;
       await Bun.write(
         Bun.file(stderrDescriptor),
         `Note: "${oldRoute.join(" ")}" is now "${newRoute.join(" ")}"; the old name still works for now.\n`,

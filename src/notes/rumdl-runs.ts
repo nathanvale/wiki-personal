@@ -5,6 +5,8 @@ import type {
   ProgramsCapability,
 } from "agent-cli-kernel";
 import { programDetails } from "agent-cli-kernel/addons/programs";
+import { canonicalRouteNames } from "../shared/rules.ts";
+import type { RenamedCommandNames } from "../shared/rules.ts";
 import {
   parseRumdlFindings,
   parseRumdlVersion,
@@ -24,7 +26,7 @@ type RumdlTools = {
   readonly programs: ProgramsCapability;
   readonly diagnostics: DiagnosticsCapability;
   readonly executable: ParsedPath;
-  readonly routeName?: string;
+  readonly routeNames?: RenamedCommandNames;
 };
 
 export type RumdlCheckRequest = RumdlTools & {
@@ -123,7 +125,7 @@ export async function verifyRumdlVersion(
       ? "timed out"
       : versionRun.stderr.trim() || versionRun.stdout.trim() || "no output";
     return linterFailed(
-      `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}. Repair: Inspect the rumdl installation and run bun install --frozen-lockfile, then run ${tools.routeName ?? "note check"} again.`,
+      `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}. Repair: Inspect the rumdl installation and run bun install --frozen-lockfile, then run ${(tools.routeNames ?? canonicalRouteNames).noteCheck} again.`,
     );
   }
 
@@ -185,11 +187,11 @@ function parseUnknownRuleWarnings(stderr: string): string[] {
 function unknownRuleMessage(
   unknownRules: readonly string[],
   stderr: string,
-  routeName: string,
+  names: RenamedCommandNames,
 ): string {
   const codeList = unknownRules.join(", ");
   const plural = unknownRules.length === 1 ? "" : "s";
-  return `rumdl reported unknown configured rule${plural} (${codeList}): ${boundedDetail(stderr.trim())}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run ${routeName} again.`;
+  return `rumdl reported unknown configured rule${plural} (${codeList}): ${boundedDetail(stderr.trim())}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run ${names.noteCheck} again.`;
 }
 
 type RunState = {
@@ -232,22 +234,22 @@ function refuseRun(
 }
 
 function timedOutMessage(state: RunState, exitCode: number | null): string {
-  const routeName = state.request.routeName ?? "note check";
-  return `rumdl check timed out after ${String(state.request.timeoutMilliseconds)} ms (exit ${String(exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run ${routeName} again.`;
+  const names = state.request.routeNames ?? canonicalRouteNames;
+  return `rumdl check timed out after ${String(state.request.timeoutMilliseconds)} ms (exit ${String(exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run ${names.noteCheck} again.`;
 }
 
 function cutOutputMessage(
   exitCode: number | null,
   stderr: string,
   stdout: string,
-  routeName: string,
+  names: RenamedCommandNames,
 ): string {
   const start = boundedDetail(stderr.trim() || stdout.trim());
-  return `rumdl check output exceeded the ${String(rumdlOutputLimitBytes)}-byte limit and was cut, so its findings could not be read (exit ${String(exitCode)}). Start of the output: ${start}. Repair: Run rumdl check on the wiki/ and templates/ folders directly to see the full output, fix the notes that produce the most findings, then run ${routeName} again.`;
+  return `rumdl check output exceeded the ${String(rumdlOutputLimitBytes)}-byte limit and was cut, so its findings could not be read (exit ${String(exitCode)}). Start of the output: ${start}. Repair: Run rumdl check on the wiki/ and templates/ folders directly to see the full output, fix the notes that produce the most findings, then run ${names.noteCheck} again.`;
 }
 
 function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
-  const routeName = state.request.routeName ?? "note check";
+  const names = state.request.routeNames ?? canonicalRouteNames;
   const timedOut = programDetails(checkRun)?.timedOut === true;
   const facts = {
     exitCode: checkRun.exitCode,
@@ -262,7 +264,7 @@ function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
     return refuseRun(
       state,
       { ...facts, unknownRules },
-      unknownRuleMessage(unknownRules, checkRun.stderr, routeName),
+      unknownRuleMessage(unknownRules, checkRun.stderr, names),
     );
   }
   if (checkRun.outputTruncated) {
@@ -273,7 +275,7 @@ function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
         checkRun.exitCode,
         checkRun.stderr,
         checkRun.stdout,
-        routeName,
+        names,
       ),
     );
   }
@@ -296,7 +298,7 @@ function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
   return refuseRun(
     state,
     facts,
-    `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run ${routeName} again.`,
+    `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run ${names.noteCheck} again.`,
   );
 }
 
@@ -321,7 +323,7 @@ async function runOneBatch(
     return refuseRun(
       state,
       { exitCode: null, outputTruncated: true, timedOut: false },
-      cutOutputMessage(null, "", "", request.routeName ?? "note check"),
+      cutOutputMessage(null, "", "", request.routeNames ?? canonicalRouteNames),
     );
   }
   const checkRun = await request.programs.inspect({

@@ -13,6 +13,8 @@ import {
   ownedMarkdownFiles,
   resolvePinnedRumdl,
 } from "../shared/markdown-files.ts";
+import { canonicalRouteNames } from "../shared/rules.ts";
+import type { RenamedCommandNames } from "../shared/rules.ts";
 import type { NotesFindingGroupCause } from "./rules.ts";
 import {
   countFindingsByLabel,
@@ -61,7 +63,7 @@ export type NotesCheckContext = {
   readonly configOverride?: string | undefined;
   readonly budgetMilliseconds: number;
   readonly timeoutMilliseconds?: number;
-  readonly routeName?: string;
+  readonly routeNames?: RenamedCommandNames;
   readonly programs: ProgramsCapability;
   readonly diagnostics: DiagnosticsCapability;
   readonly parsePath: (value: string) => ParsedPath;
@@ -85,9 +87,10 @@ function buildCheckOutcome(options: {
     rumdlVersion,
     durationMilliseconds,
   } = options;
+  const routeNames = request.routeNames ?? canonicalRouteNames;
   const { inWikiFindings, skippedExternalLinks } =
     partitionExternalRelativeLinks(rawFindings, request.wikiRoot);
-  const groups = groupFindings(inWikiFindings, request.wikiRoot);
+  const groups = groupFindings(inWikiFindings, request.wikiRoot, routeNames);
   const findingsByLabel = countFindingsByLabel(groups);
   const groupSummary: JsonValue = groups.map((group) => ({
     causeCode: group.causeCode,
@@ -117,8 +120,7 @@ function buildCheckOutcome(options: {
     budgetExceeded ? "error" : "info",
   );
 
-  const routeName = request.routeName ?? "note check";
-  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (${routeName} reads every Markdown file there, whatever .gitignore says), and run ${routeName} again.`;
+  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (${routeNames.noteCheck} reads every Markdown file there, whatever .gitignore says), and run ${routeNames.noteCheck} again.`;
   const primary = groups[0];
   if (primary === undefined) {
     if (budgetExceeded) {
@@ -160,7 +162,7 @@ function buildCheckOutcome(options: {
 export async function runNotesCheck(
   request: NotesCheckContext,
 ): Promise<NotesCheckOutcome> {
-  const routeName = request.routeName ?? "note check";
+  const routeNames = request.routeNames ?? canonicalRouteNames;
   if (!isWikiRoot(request.wikiRoot)) {
     return {
       kind: "refused",
@@ -175,7 +177,7 @@ export async function runNotesCheck(
       kind: "refused",
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `The templates/ folder in that wiki root is a symlink, and ${routeName} does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run ${routeName} again.`,
+      message: `The templates/ folder in that wiki root is a symlink, and ${routeNames.noteCheck} does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run ${routeNames.noteCheck} again.`,
     };
   }
   const configPath =
@@ -215,7 +217,7 @@ export async function runNotesCheck(
     programs: request.programs,
     diagnostics: request.diagnostics,
     executable,
-    routeName,
+    routeNames,
   });
   if (!versionCheck.ok) return versionCheck.outcome;
 
@@ -232,7 +234,7 @@ export async function runNotesCheck(
     return {
       kind: "refused",
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run ${routeName} again.`,
+      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run ${routeNames.noteCheck} again.`,
     };
   }
   if (owned.kind === "linked") {
@@ -240,7 +242,7 @@ export async function runNotesCheck(
       kind: "refused",
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `${owned.linkedPath} is a symlink inside the wiki root, and ${routeName} does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run ${routeName} again.`,
+      message: `${owned.linkedPath} is a symlink inside the wiki root, and ${routeNames.noteCheck} does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run ${routeNames.noteCheck} again.`,
     };
   }
   const executed = await runRumdlCheck({
@@ -252,7 +254,7 @@ export async function runNotesCheck(
     rumdlVersion: versionCheck.version,
     timeoutMilliseconds:
       request.timeoutMilliseconds ?? defaultNotesTimeoutMilliseconds,
-    routeName,
+    routeNames,
   });
   if (!executed.ok) return executed.outcome;
 
