@@ -1,14 +1,14 @@
 import { command, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
-import { contactsCheckCommand } from "./contacts/check.ts";
-import { duplicatesCheck } from "./duplicates/check.ts";
+import { contactCheckCommand, contactsCheckAlias } from "./contacts/check.ts";
+import { duplicateCheck, duplicatesCheckAlias } from "./duplicates/check.ts";
 import { evidenceCheck } from "./evidence/check.ts";
-import { familiesCheck } from "./families/check.ts";
-import { familiesDrift } from "./families/drift.ts";
-import { familiesList } from "./families/list.ts";
-import { familiesRender } from "./families/render.ts";
+import { familiesCheckAlias, familyCheck } from "./families/check.ts";
+import { familiesDriftAlias, familyDrift } from "./families/drift.ts";
+import { familiesListAlias, familyList } from "./families/list.ts";
+import { familiesRenderAlias, familyRender } from "./families/render.ts";
 import { filingCommands } from "./filing/plan.ts";
-import { findRecord } from "./find/record.ts";
+import { findRecordAlias, recordFind } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
 import { noteNameApplyFor } from "./note-name/apply.ts";
@@ -17,9 +17,12 @@ import {
   noteNameApplyIdentity,
   unfinishedCaseForOperation,
 } from "./note-name/unfinished.ts";
-import { notesCheck } from "./notes/check.ts";
-import { renamesPlan } from "./renames/plan.ts";
-import { sectionsHistory } from "./sections/history.ts";
+import { noteCheck, notesCheckAlias } from "./notes/check.ts";
+import { renamePlan, renamesPlanAlias } from "./renames/plan.ts";
+import {
+  sectionHistoryCommand,
+  sectionsHistoryAlias,
+} from "./sections/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
@@ -144,20 +147,30 @@ function statusCommand(state?: StateAddon) {
 }
 
 const readOnlyCommands = [
-  familiesList,
-  familiesRender,
-  familiesCheck,
-  familiesDrift,
-  renamesPlan,
+  familyList,
+  familiesListAlias,
+  familyRender,
+  familiesRenderAlias,
+  familyCheck,
+  familiesCheckAlias,
+  familyDrift,
+  familiesDriftAlias,
+  renamePlan,
+  renamesPlanAlias,
   ...filingCommands,
   evidenceCheck,
   freshnessReport,
-  duplicatesCheck,
-  findRecord,
-  sectionsHistory,
+  duplicateCheck,
+  duplicatesCheckAlias,
+  recordFind,
+  findRecordAlias,
+  sectionHistoryCommand,
+  sectionsHistoryAlias,
   inboxShortlistCommand,
-  notesCheck,
-  contactsCheckCommand,
+  noteCheck,
+  notesCheckAlias,
+  contactCheckCommand,
+  contactsCheckAlias,
 ] as const;
 
 export const commands = [

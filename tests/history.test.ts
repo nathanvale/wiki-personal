@@ -45,9 +45,9 @@ function repository(
 }
 
 const history = (folder: string) =>
-  wiki("sections", "history", "--wiki", folder, "--record", record);
+  wiki("section", "history", "--wiki", folder, "--record", record);
 
-test("sections history dates each section's edits and carries a renamed section's history", () => {
+test("section history dates each section's edits and carries a renamed section's history", () => {
   const folder = repository([
     [
       "2026-01-05",
@@ -124,7 +124,7 @@ test("sections history dates each section's edits and carries a renamed section'
   expect(fingerprint(folder)).toBe(before);
 });
 
-test("sections history reports a removed section with the day it went", () => {
+test("section history reports a removed section with the day it went", () => {
   const folder = repository([
     ["2026-01-05", { Identity: "A.", Routines: "R." }],
     ["2026-02-20", { Identity: "A2.", Routines: "R." }],
@@ -135,7 +135,7 @@ test("sections history reports a removed section with the day it went", () => {
   ]);
 });
 
-test("sections history says plainly when a record has too little history to judge", () => {
+test("section history says plainly when a record has too little history to judge", () => {
   const folder = repository([
     ["2026-11-22", { Identity: "A.", Signals: "S." }],
   ]);
@@ -147,7 +147,7 @@ test("sections history says plainly when a record has too little history to judg
   expect(envelope.message).toContain("Too little history to judge");
 });
 
-test("sections history refuses a wiki that is not in a git repository", () => {
+test("section history refuses a wiki that is not in a git repository", () => {
   const folder = testFolder("wiki-history-plain-");
   mkdirSync(join(folder, "wiki/me"), { recursive: true });
   writeFileSync(join(folder, record), page({ Identity: "A." }));

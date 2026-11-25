@@ -294,14 +294,14 @@ function citationFixture(): string {
 let familiesFindings: Finding[] | undefined;
 
 function absoluteFindingsAt(path: string): Finding[] {
-  familiesFindings ??= findings("families", citationFixture());
+  familiesFindings ??= findings("family", citationFixture());
   return familiesFindings.filter(
     (row) => row.kind === "absolute-link" && row.path === path,
   );
 }
 
 test.each(citationRows)(
-  "families check reads $form the way the Markdown renderer does",
+  "family check reads $form the way the Markdown renderer does",
   (row) => {
     expect(absoluteFindingsAt(row.path)).toEqual(
       row.absoluteTarget === null
@@ -317,12 +317,12 @@ test.each(citationRows)(
   },
 );
 
-test("evidence check leaves absolute citations to the families check", () => {
+test("evidence check leaves absolute citations to the family check", () => {
   const reported = findings("evidence", citationFixture());
   expect(reported).toEqual([]);
 });
 
-test("families check names the record's own folder in the repair for a record filed directly under wiki/", () => {
+test("family check names the record's own folder in the repair for a record filed directly under wiki/", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
     "wiki/alex-river.md": citingRecord([
@@ -330,7 +330,7 @@ test("families check names the record's own folder in the repair for a record fi
     ]),
   });
   expect(
-    findings("families", folder).filter((row) => row.kind === "absolute-link"),
+    findings("family", folder).filter((row) => row.kind === "absolute-link"),
   ).toEqual([
     {
       path: "wiki/alex-river.md",

@@ -89,7 +89,7 @@ export function runNotesCheck(
 ): { readonly exitCode: number; readonly envelope: NotesCheckEnvelope } {
   const stateHome = wikiFixture({});
   const run = Bun.spawnSync(
-    ["bun", join(root, "src/cli.ts"), "notes", "check", ...args, "--json"],
+    ["bun", join(root, "src/cli.ts"), "note", "check", ...args, "--json"],
     {
       cwd: workingDirectory,
       env: {

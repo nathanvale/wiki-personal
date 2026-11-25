@@ -8,7 +8,7 @@ import {
 } from "./support/notes-check.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
 
-test("refuses malformed or unreadable rumdl settings files through notes check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
+test("refuses malformed or unreadable rumdl settings files through note check with DOMAIN_NOTES_LINTER_FAILED and the reason", () => {
   const folder = wikiFixture({
     "wiki/people/ada-lovelace.md": cleanTargetNote,
     "wiki/inbox/draft.md": cleanTargetNote,

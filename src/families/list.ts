@@ -1,4 +1,3 @@
-import { command } from "agent-cli-kernel";
 import {
   baseTag,
   discoveryTagLimit,
@@ -7,26 +6,42 @@ import {
   renames,
   reservedFamilies,
 } from "./rules.ts";
-import { noInput, report, succeeded } from "../shared/wiki-command.ts";
+import {
+  aliasRoute,
+  canonicalRoute,
+  noInputCommand,
+} from "../shared/route-alias.ts";
 
-const listIdentity = "wiki-personal.families.list";
+const familyListSummary =
+  "List the record families, their folders, headings and tags.";
 
-export const familiesList = command({
-  identity: listIdentity,
-  route: ["families", "list"],
-  summary: "List the record families, their folders, headings and tags.",
-  input: noInput,
-  capabilities: {},
-  run: (_input, context) =>
-    context.result(
-      succeeded(listIdentity),
-      report(`${families.length} defined families.`, {
-        families,
-        reservedFamilies,
-        baseTag,
-        discoveryTags,
-        discoveryTagLimit,
-        renames,
-      }),
-    ),
+const familyListAnswer = () => ({
+  message: `${families.length} defined families.`,
+  data: {
+    families,
+    reservedFamilies,
+    baseTag,
+    discoveryTags,
+    discoveryTagLimit,
+    renames,
+  },
 });
+
+export const familyList = noInputCommand(
+  canonicalRoute(
+    "wiki-personal.family.list",
+    ["family", "list"],
+    familyListSummary,
+  ),
+  familyListAnswer,
+);
+
+export const familiesListAlias = noInputCommand(
+  aliasRoute(
+    "wiki-personal.families.list",
+    ["families", "list"],
+    ["family", "list"],
+    familyListSummary,
+  ),
+  familyListAnswer,
+);

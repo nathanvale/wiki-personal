@@ -59,11 +59,11 @@ test("every folder the family table defines, reserves or leaves family-free is a
 
 test("the empty home passes every wiki check with no findings", () => {
   for (const command of [
-    ["families", "check"],
-    ["families", "drift"],
+    ["family", "check"],
+    ["family", "drift"],
     ["evidence", "check"],
-    ["duplicates", "check"],
-    ["notes", "check"],
+    ["duplicate", "check"],
+    ["note", "check"],
   ] as const) {
     const { exitCode, envelope } = wiki(...command, "--wiki", root);
     const data = envelopeData(envelope);

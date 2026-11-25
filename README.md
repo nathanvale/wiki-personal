@@ -31,18 +31,18 @@ A command gets an add-on's capability only when `installedAddons` in
 Every command only reads the wiki. `<wiki root>` is the folder that has the `wiki/` folder inside it.
 
 ```sh
-bun run start families list
-bun run start families render --json
-bun run start families check --wiki <wiki root>
-bun run start families drift --wiki <wiki root> [--gate-policy <gate policy>]
-bun run start renames plan --wiki <wiki root>
-bun run start duplicates check --wiki <wiki root>
-bun run start find record --wiki <wiki root> --query <name, ID or source> [--filed-only]
+bun run start family list
+bun run start family render --json
+bun run start family check --wiki <wiki root>
+bun run start family drift --wiki <wiki root> [--gate-policy <gate policy>]
+bun run start rename plan --wiki <wiki root>
+bun run start duplicate check --wiki <wiki root>
+bun run start record find --wiki <wiki root> --query <name, ID or source> [--filed-only]
 bun run start evidence check --wiki <wiki root>
 bun run start freshness report --wiki <wiki root> --engine <engine script> [--as-of <date>] [--within <days>]
-bun run start sections history --wiki <wiki root> --record <record path>
+bun run start section history --wiki <wiki root> --record <record path>
 bun run start filing plan --wiki <wiki root> --record <inbox note> --family <family> [--title "First Last"]
 bun run start inbox shortlist --wiki <wiki root> [--person-cards]
 ```
 
-`freshness report` runs the engine with `python3` from the path. `sections history` reads git history: for each section of one record, when it was added, when it last changed and how many times; it needs at least 3 commits over 30 days before it calls a section untouched. `GLOSSARY.md` owns this CLI's words.
+`freshness report` runs the engine with `python3` from the path. `section history` reads git history: for each section of one record, when it was added, when it last changed and how many times; it needs at least 3 commits over 30 days before it calls a section untouched. `GLOSSARY.md` owns this CLI's words.

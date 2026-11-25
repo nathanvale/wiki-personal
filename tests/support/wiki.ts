@@ -199,7 +199,7 @@ const addedFamilies = [
 ];
 
 function rendered(): Record<string, unknown> {
-  return envelopeData(wiki("families", "render").envelope);
+  return envelopeData(wiki("family", "render").envelope);
 }
 
 export function addedFamilyTemplates(): Record<string, string> {

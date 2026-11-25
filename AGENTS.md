@@ -17,9 +17,9 @@ Template source: c8ff27c8752d96ae7f7d12f87508b90e8f95cf0c
 
 This repository is Nathan's private Personal home: its wiki, its CLI and its instructions.
 
-- Read `wiki/README.md` for what belongs in each folder. Most folders are still empty: look in the folder, or run find record, before you report context as missing.
+- Read `wiki/README.md` for what belongs in each folder. Most folders are still empty: look in the folder, or run `record find`, before you report context as missing.
 - Read `wiki/me/` only for the part a task needs. The me note is not written yet.
-- Run `bun run start find record --wiki . --query <name or contact source ID>` before drafting a note, so an existing record is updated instead of duplicated.
+- Run `bun run start record find --wiki . --query <name or contact source ID>` before drafting a note, so an existing record is updated instead of duplicated.
 - Before renaming or moving any filed note, run `bun run start note-name plan --wiki .` and apply with `note-name apply` so relative links, `startup.md` routes and `replaced_by` stay intact.
 - Leave `wiki/inbox/` to Nathan: he files each copied note himself. Sort or move unfiled notes only when he asks.
 - Plans, decisions and open work live in Linear: team myagentdojo, project "Agent ecosystem", epic MAG-90.

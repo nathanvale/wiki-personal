@@ -1,37 +1,40 @@
-import { resolve } from "node:path";
-import { command } from "agent-cli-kernel";
 import { findDuplicates } from "../shared/duplicate-groups.ts";
-import { isWikiRoot, readRecords } from "../shared/markdown-files.ts";
+import { readRecords } from "../shared/markdown-files.ts";
 import {
-  noWikiRoot,
-  preconditionUnmet,
-  report,
-  succeeded,
+  aliasRoute,
+  canonicalRoute,
+  wikiReadCommand,
+} from "../shared/route-alias.ts";
+import { wikiInput } from "../shared/wiki-command.ts";
+
+const duplicateCheckSummary =
+  "Report notes that share a record ID, or a title or alias within one family.";
+
+const duplicateCheckAnswer = (wikiRoot: string) => {
+  const found = findDuplicates(readRecords(wikiRoot));
+  return {
+    message: `${found.duplicates.length} duplicate groups in ${found.notes} notes.`,
+    data: found,
+  };
+};
+
+export const duplicateCheck = wikiReadCommand(
+  canonicalRoute(
+    "wiki-personal.duplicate.check",
+    ["duplicate", "check"],
+    duplicateCheckSummary,
+  ),
   wikiInput,
-  wikiStations,
-} from "../shared/wiki-command.ts";
+  duplicateCheckAnswer,
+);
 
-const duplicatesIdentity = "wiki-personal.duplicates.check";
-
-export const duplicatesCheck = command({
-  identity: duplicatesIdentity,
-  route: ["duplicates", "check"],
-  summary:
-    "Report notes that share a record ID, or a title or alias within one family.",
-  input: wikiInput,
-  capabilities: {},
-  stations: wikiStations(duplicatesIdentity),
-  run: (input, context) => {
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(duplicatesIdentity), noWikiRoot);
-    const found = findDuplicates(readRecords(wikiRoot));
-    return context.result(
-      succeeded(duplicatesIdentity),
-      report(
-        `${found.duplicates.length} duplicate groups in ${found.notes} notes.`,
-        found,
-      ),
-    );
-  },
-});
+export const duplicatesCheckAlias = wikiReadCommand(
+  aliasRoute(
+    "wiki-personal.duplicates.check",
+    ["duplicates", "check"],
+    ["duplicate", "check"],
+    duplicateCheckSummary,
+  ),
+  wikiInput,
+  duplicateCheckAnswer,
+);

@@ -88,7 +88,7 @@ export function contactsCheck(
     [
       process.execPath,
       join(root, "src/cli.ts"),
-      "contacts",
+      "contact",
       "check",
       ...args,
       "--json",

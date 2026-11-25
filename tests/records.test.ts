@@ -38,7 +38,7 @@ const people = {
 
 function duplicates(folder: string): string[] {
   const data = envelopeData(
-    wiki("duplicates", "check", "--wiki", folder).envelope,
+    wiki("duplicate", "check", "--wiki", folder).envelope,
   );
   return readRecordArray(data["duplicates"], "data.duplicates", (d, path) => {
     const family = readNullableString(d["family"], `${path}.family`);
@@ -47,7 +47,7 @@ function duplicates(folder: string): string[] {
   }).sort();
 }
 
-test("duplicates check groups a shared record ID, title or alias, and keeps families apart", () => {
+test("duplicate check groups a shared record ID, title or alias, and keeps families apart", () => {
   const folder = wikiFixture(people);
   const before = fingerprint(folder);
   expect(duplicates(folder)).toEqual([
@@ -58,7 +58,7 @@ test("duplicates check groups a shared record ID, title or alias, and keeps fami
   expect(fingerprint(folder)).toBe(before);
 });
 
-test("duplicates check ignores blank names and unrelated folders, and reads IDs and accents as written", () => {
+test("duplicate check ignores blank names and unrelated folders, and reads IDs and accents as written", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
     "wiki/people/blank-a.md": record("person", "Ana", "p1", [""]),
@@ -79,7 +79,7 @@ test("duplicates check ignores blank names and unrelated folders, and reads IDs 
 
 function find(folder: string, query: string): string {
   const data = envelopeData(
-    wiki("find", "record", "--wiki", folder, "--query", query).envelope,
+    wiki("record", "find", "--wiki", folder, "--query", query).envelope,
   );
   const matches = readRecordArray(
     data["matches"],
@@ -92,8 +92,8 @@ function find(folder: string, query: string): string {
 
 function filed(folder: string, query: string) {
   const result = wiki(
-    "find",
     "record",
+    "find",
     "--wiki",
     folder,
     "--query",
@@ -236,7 +236,7 @@ test("filed-only leaves out an inbox product card until a filed copy exists", ()
   expect(fingerprint(folder)).toBe(before);
 });
 
-test("find record answers one, several or none, and says what matched", () => {
+test("record find answers one, several or none, and says what matched", () => {
   const folder = wikiFixture(people);
   expect(find(folder, "lamp-1")).toBe("one wiki/products/alex.md:record-id");
   expect(find(folder, "abc123")).toBe("one wiki/projects/stop.md:source");
@@ -253,7 +253,7 @@ test("find record answers one, several or none, and says what matched", () => {
   expect(find(folder, "123")).toBe("none");
 });
 
-test("find record reports a note the source ledger names that no longer exists and survives a broken ledger", () => {
+test("record find reports a note the source ledger names that no longer exists and survives a broken ledger", () => {
   const gone = wikiFixture({
     ...people,
     "wiki/meta/ledgers/source-ledger.json": ledger({
@@ -261,7 +261,7 @@ test("find record reports a note the source ledger names that no longer exists a
     }),
   });
   const data = envelopeData(
-    wiki("find", "record", "--wiki", gone, "--query", "abc123").envelope,
+    wiki("record", "find", "--wiki", gone, "--query", "abc123").envelope,
   );
   expect([
     data["answer"],
@@ -274,8 +274,8 @@ test("find record reports a note the source ledger names that no longer exists a
     "wiki/meta/ledgers/source-ledger.json": "{not json",
   });
   const { exitCode, envelope } = wiki(
-    "find",
     "record",
+    "find",
     "--wiki",
     broken,
     "--query",

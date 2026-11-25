@@ -114,7 +114,7 @@ function rowLabel(index: number): string {
   return `${first}${second}`;
 }
 
-test("families check flags a phone number or email in a person, me or organization body however its digits are separated, and leaves dates, times, business numbers, commit IDs, file links, plain URLs and whole Google contact IDs alone", () => {
+test("family check flags a phone number or email in a person, me or organization body however its digits are separated, and leaves dates, times, business numbers, commit IDs, file links, plain URLs and whole Google contact IDs alone", () => {
   expect(contactRuleRows).toHaveLength(52);
   const paths = contactFamilies.flatMap(({ family, folder, title }) =>
     contactRuleRows.map((row, index) => {
@@ -132,7 +132,7 @@ test("families check flags a phone number or email in a person, me or organizati
   const folder = wikiFixture(
     Object.fromEntries(paths.map(({ path, text }) => [path, text])),
   );
-  const { exitCode, envelope } = wiki("families", "check", "--wiki", folder);
+  const { exitCode, envelope } = wiki("family", "check", "--wiki", folder);
   const findings = readObjectArray(
     envelopeData(envelope)["findings"],
     "data.findings",

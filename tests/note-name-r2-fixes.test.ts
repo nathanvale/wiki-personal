@@ -247,9 +247,9 @@ test("R2 P1: replaced_by handles valid YAML forms or refuses unrewritable block 
   );
   expect(spaceApplied.exitCode).toBe(0);
   expect(
-    envelopeData(
-      wiki("families", "check", "--wiki", spaceBeforeColon).envelope,
-    )["findings"],
+    envelopeData(wiki("family", "check", "--wiki", spaceBeforeColon).envelope)[
+      "findings"
+    ],
   ).toEqual([]);
 
   const unrewritableHeaders = [
