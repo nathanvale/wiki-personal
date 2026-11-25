@@ -134,6 +134,46 @@ Remove the skill at its source: its plugin or folder. Do not use a settings
 toggle. A toggle hides it in one tool only, and the skill returns elsewhere.
 Nathan's rule is "a true archival".
 
+## Pi
+
+Pi is the fourth tool (Nathan, 26 November 2026: "Keep Pi"). The same homes
+apply: Pi should load each plugin home as a Pi package, never from a loose
+folder. The pointer cutover is tracked in MAG-230.
+
+How Pi loads skills:
+
+- Packages listed under `packages` in `~/.pi/agent/settings.json`, each with a
+  `pi.skills` list in its `package.json`. Install with
+  `pi install git:git@github.com:nathanvale/<repo>@<commit>`; `-l` installs for
+  one project only (`.pi/settings.json`).
+- Folders listed under `skills` in the same settings file.
+- Folders in `~/.pi/agent/skills`, and Pi also discovers `~/.agents/skills`.
+- `pi --skill <path>` for one session.
+
+Today (read 26 November 2026), before the cutover:
+
+- `skills` loads `one-password` and `timesheets` from an old dotfiles worktree.
+  Both now live in `nathanvale-skills-private`.
+- `~/.pi/agent/skills` holds 22 entries, mostly links into `~/.agents/skills`.
+  These are floating skills.
+- `packages` holds connectors and pstack as local copies, and `monash-plugins`
+  from git, whose Pi list names only `bitbucket`.
+
+Target under ADR 0003:
+
+- Each plugin home ships a `pi.skills` list in its `package.json` naming its
+  promoted skill folders, and Pi installs it as a package at an exact commit.
+  `nathanvale/skills` and `nathanvale/skills-private` do not have one yet.
+- `monash-tools` installs with `-l` inside the Experience SDK project only.
+- The `skills` list in settings is empty, and `~/.pi/agent/skills` holds no
+  skill. Repository-local skills load only in their repository.
+- pstack stays its own package; its Pi skill names keep the `pstack-<name>`
+  form so Matt Pocock's unprefixed names stay free. Invoke a skill by name
+  with `/skill:<name>`.
+- Pi honours `disable-model-invocation: true` only as a plain boolean: a probe
+  on 26 November 2026 left such a skill out of Pi's model prompt, while the
+  quoted string `'true'` did not. Write the marker unquoted.
+
 ## Checks
 
 Find strays in user folders from a checkout of `nathanvale/skills`:
