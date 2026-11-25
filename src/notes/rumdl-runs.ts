@@ -122,7 +122,7 @@ export async function verifyRumdlVersion(
       ? "timed out"
       : versionRun.stderr.trim() || versionRun.stdout.trim() || "no output";
     return linterFailed(
-      `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}. Repair: Inspect the rumdl installation and run bun install --frozen-lockfile, then run notes check again.`,
+      `Could not read rumdl version (exit ${String(versionRun.exitCode)}): ${detail}. Repair: Inspect the rumdl installation and run bun install --frozen-lockfile, then run note check again.`,
     );
   }
 
@@ -187,7 +187,7 @@ function unknownRuleMessage(
 ): string {
   const codeList = unknownRules.join(", ");
   const plural = unknownRules.length === 1 ? "" : "s";
-  return `rumdl reported unknown configured rule${plural} (${codeList}): ${boundedDetail(stderr.trim())}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run notes check again.`;
+  return `rumdl reported unknown configured rule${plural} (${codeList}): ${boundedDetail(stderr.trim())}. Repair: Remove or rename ${codeList} in .rumdl.toml or the inherited agent-gates profile (or update pinned rumdl ${pinnedRumdlVersion}), then run note check again.`;
 }
 
 type RunState = {
@@ -230,7 +230,7 @@ function refuseRun(
 }
 
 function timedOutMessage(state: RunState, exitCode: number | null): string {
-  return `rumdl check timed out after ${String(state.request.timeoutMilliseconds)} ms (exit ${String(exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run notes check again.`;
+  return `rumdl check timed out after ${String(state.request.timeoutMilliseconds)} ms (exit ${String(exitCode)}). Repair: Inspect the diagnostics log for slow files or a stuck rumdl process and .rumdl.toml syntax, then run note check again.`;
 }
 
 function cutOutputMessage(
@@ -239,7 +239,7 @@ function cutOutputMessage(
   stdout: string,
 ): string {
   const start = boundedDetail(stderr.trim() || stdout.trim());
-  return `rumdl check output exceeded the ${String(rumdlOutputLimitBytes)}-byte limit and was cut, so its findings could not be read (exit ${String(exitCode)}). Start of the output: ${start}. Repair: Run rumdl check on the wiki/ and templates/ folders directly to see the full output, fix the notes that produce the most findings, then run notes check again.`;
+  return `rumdl check output exceeded the ${String(rumdlOutputLimitBytes)}-byte limit and was cut, so its findings could not be read (exit ${String(exitCode)}). Start of the output: ${start}. Repair: Run rumdl check on the wiki/ and templates/ folders directly to see the full output, fix the notes that produce the most findings, then run note check again.`;
 }
 
 function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
@@ -286,7 +286,7 @@ function judgeRun(state: RunState, checkRun: ProgramResult): RunVerdict {
   return refuseRun(
     state,
     facts,
-    `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run notes check again.`,
+    `rumdl check failed unexpectedly (exit ${String(checkRun.exitCode)}): ${detail}. Repair: Inspect the rumdl output and .rumdl.toml syntax, then run note check again.`,
   );
 }
 

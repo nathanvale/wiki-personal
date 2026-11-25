@@ -1,35 +1,41 @@
-import { resolve } from "node:path";
-import { command } from "agent-cli-kernel";
 import { planRenames } from "./accepted-renames.ts";
 import { renames } from "../families/rules.ts";
-import { isWikiRoot, readRenameInputs } from "../shared/markdown-files.ts";
+import { readRenameInputs } from "../shared/markdown-files.ts";
 import {
-  noWikiRoot,
-  preconditionUnmet,
-  report,
-  succeeded,
+  aliasRoute,
+  canonicalRoute,
+  wikiReadCommand,
+} from "../shared/route-alias.ts";
+import { wikiInput } from "../shared/wiki-command.ts";
+
+const renamePlanSummary =
+  "Report every change the accepted renames would make. It changes nothing.";
+
+const renamePlanAnswer = (wikiRoot: string) => {
+  const changes = planRenames(readRenameInputs(wikiRoot));
+  return {
+    message: `${changes.length} planned changes.`,
+    data: { renames, changes },
+  };
+};
+
+export const renamePlan = wikiReadCommand(
+  canonicalRoute(
+    "wiki-personal.rename.plan",
+    ["rename", "plan"],
+    renamePlanSummary,
+  ),
   wikiInput,
-  wikiStations,
-} from "../shared/wiki-command.ts";
+  renamePlanAnswer,
+);
 
-const planIdentity = "wiki-personal.renames.plan";
-
-export const renamesPlan = command({
-  identity: planIdentity,
-  route: ["renames", "plan"],
-  summary:
-    "Report every change the accepted renames would make. It changes nothing.",
-  input: wikiInput,
-  capabilities: {},
-  stations: wikiStations(planIdentity),
-  run: (input, context) => {
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(planIdentity), noWikiRoot);
-    const changes = planRenames(readRenameInputs(wikiRoot));
-    return context.result(
-      succeeded(planIdentity),
-      report(`${changes.length} planned changes.`, { renames, changes }),
-    );
-  },
-});
+export const renamesPlanAlias = wikiReadCommand(
+  aliasRoute(
+    "wiki-personal.renames.plan",
+    ["renames", "plan"],
+    ["rename", "plan"],
+    renamePlanSummary,
+  ),
+  wikiInput,
+  renamePlanAnswer,
+);

@@ -39,7 +39,7 @@ function pathOverride(
   }
   return {
     value: undefined,
-    problem: `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run notes check again.`,
+    problem: `${variable} is set to ${JSON.stringify(value)}, which is blank. Repair: Set ${variable} to a file path, or unset it to use ${unsetMeaning}, then run note check again.`,
   };
 }
 
@@ -54,7 +54,7 @@ function millisecondsOverride(
   if (Number.isSafeInteger(parsed)) return { value: parsed, problem: null };
   return {
     value: fallback,
-    problem: `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run notes check again.`,
+    problem: `${variable} is set to ${JSON.stringify(value)}, which is not a whole number of milliseconds above 0. Repair: Set ${variable} to a whole number of milliseconds above 0, or unset it to use the default ${String(fallback)} ms, then run note check again.`,
   };
 }
 

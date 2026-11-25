@@ -116,7 +116,7 @@ function buildCheckOutcome(options: {
     budgetExceeded ? "error" : "info",
   );
 
-  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (notes check reads every Markdown file there, whatever .gitignore says), and run notes check again.`;
+  const budgetMessage = `Markdown check took ${String(durationMilliseconds)} ms for ${String(filesChecked)} file${filesChecked === 1 ? "" : "s"}, exceeding the ${String(request.budgetMilliseconds)} ms budget. Repair: Inspect the diagnostics log for slow files, move generated Markdown out of wiki/ and templates/ (note check reads every Markdown file there, whatever .gitignore says), and run note check again.`;
   const primary = groups[0];
   if (primary === undefined) {
     if (budgetExceeded) {
@@ -173,7 +173,7 @@ export async function runNotesCheck(
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
       message:
-        "The templates/ folder in that wiki root is a symlink, and notes check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run notes check again.",
+        "The templates/ folder in that wiki root is a symlink, and note check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run note check again.",
     };
   }
   const configPath =
@@ -229,7 +229,7 @@ export async function runNotesCheck(
     return {
       kind: "refused",
       causeCode: "DOMAIN_NOTES_LINTER_FAILED",
-      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run notes check again.`,
+      message: `${owned.reason}. Repair: Inspect .rumdl.toml permissions and TOML syntax, then run note check again.`,
     };
   }
   if (owned.kind === "linked") {
@@ -237,7 +237,7 @@ export async function runNotesCheck(
       kind: "refused",
       causeCode:
         "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-      message: `${owned.linkedPath} is a symlink inside the wiki root, and notes check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run notes check again.`,
+      message: `${owned.linkedPath} is a symlink inside the wiki root, and note check does not follow a link under wiki/ or templates/, so what it points at would go unchecked. Repair: Replace ${owned.linkedPath} with the real file or folder it points at, or remove it, then run note check again.`,
     };
   }
   const executed = await runRumdlCheck({
