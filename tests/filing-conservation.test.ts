@@ -12,6 +12,7 @@ const everyFamilyName = [
   "product",
   "project",
   "reference",
+  "research",
   "system",
 ];
 

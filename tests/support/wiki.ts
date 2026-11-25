@@ -195,6 +195,7 @@ const addedFamilies = [
   "place",
   "system",
   "reference",
+  "research",
 ];
 
 function rendered(): Record<string, unknown> {
