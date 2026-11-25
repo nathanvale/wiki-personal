@@ -7,11 +7,12 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import {
   asWritten,
   bodyOf,
@@ -29,7 +30,16 @@ import type {
   MarkdownSection,
   Note,
 } from "./markdown-sections.ts";
-import { fieldsOf, texts } from "./values.ts";
+import { matchesRecordedHash, sha256Bytes } from "./note-hashes.ts";
+import type { MoveApplyOptions, MoveSnapshot } from "./note-hashes.ts";
+import {
+  errorCode,
+  errorReason,
+  isRumdlMarkdownName,
+  nativeRumdlPackageNames,
+  parseRumdlExcludeGlobs,
+} from "./rumdl-config.ts";
+import type { ExcludeGlobsResult, OwnedFiles } from "./rumdl-config.ts";
 
 export {
   asWritten,
@@ -109,42 +119,9 @@ export function isExecutableFile(path: string): boolean {
   }
 }
 
-const rumdlFolderScanExtensions: ReadonlySet<string> = new Set([
-  ".md",
-  ".markdown",
-  ".mdx",
-  ".mkd",
-  ".mkdn",
-  ".mdown",
-  ".mdwn",
-  ".qmd",
-  ".rmd",
-]);
+export type { OwnedFiles };
 
 const ownedFolders = ["wiki", "templates"] as const;
-
-export type OwnedFiles =
-  | { readonly kind: "listed"; readonly files: readonly string[] }
-  | { readonly kind: "unreadable-settings"; readonly reason: string }
-  | { readonly kind: "linked"; readonly linkedPath: string };
-
-type ExcludeGlobsResult =
-  | { readonly ok: true; readonly globs: readonly Bun.Glob[] }
-  | { readonly ok: false; readonly reason: string };
-
-function errorCode(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  if (!Object.hasOwn(error, "code")) return undefined;
-  const code: unknown = Reflect.get(error, "code");
-  return typeof code === "string" ? code : undefined;
-}
-
-function errorReason(error: unknown): string {
-  if (error instanceof Error && error.message.trim() !== "") {
-    return error.message.trim();
-  }
-  return String(error);
-}
 
 function excludeGlobsFromConfig(
   configPath: string | undefined,
@@ -160,25 +137,7 @@ function excludeGlobsFromConfig(
       reason: `Could not read rumdl settings file at ${configPath}: ${errorReason(error)}`,
     };
   }
-  try {
-    const parsedConfig = fieldsOf(Bun.TOML.parse(raw));
-    const globalSection = fieldsOf(parsedConfig?.["global"]);
-    return {
-      ok: true,
-      globs: texts(globalSection?.["exclude"]).map(
-        (pattern) => new Bun.Glob(pattern),
-      ),
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      reason: `Could not parse rumdl settings file at ${configPath}: ${errorReason(error)}`,
-    };
-  }
-}
-
-function isRumdlMarkdownName(name: string): boolean {
-  return rumdlFolderScanExtensions.has(extname(name).toLowerCase());
+  return parseRumdlExcludeGlobs(configPath, raw);
 }
 
 type Walk = {
@@ -240,19 +199,8 @@ export function ownedMarkdownFiles(
   return { kind: "listed", files: walk.files };
 }
 
-const nativeRumdlPackages: Readonly<Record<string, readonly string[]>> = {
-  "darwin-arm64": ["cli-darwin-arm64"],
-  "darwin-x64": ["cli-darwin-x64"],
-  "linux-x64": ["cli-linux-x64", "cli-linux-x64-musl"],
-  "linux-arm64": ["cli-linux-arm64", "cli-linux-arm64-musl"],
-};
-
 function nativeRumdlBinary(repoRoot: string): string | null {
-  const key = `${process.platform}-${process.arch}`;
-  const packages = Object.hasOwn(nativeRumdlPackages, key)
-    ? (nativeRumdlPackages[key] ?? [])
-    : [];
-  for (const name of packages) {
+  for (const name of nativeRumdlPackageNames()) {
     const candidate = join(repoRoot, "node_modules/@rumdl", name, "rumdl");
     if (isExecutableFile(candidate)) return candidate;
   }
@@ -394,21 +342,90 @@ export function readWikiMarkdownTexts(
   );
 }
 
-export type MoveSnapshot = {
-  readonly from: string;
-  readonly to: string;
-  readonly bytes: Buffer;
+export function filesHaveEqualBytes(
+  wikiRoot: string,
+  leftPath: string,
+  rightPath: string,
+): boolean {
+  const leftFull = join(wikiRoot, leftPath);
+  const rightFull = join(wikiRoot, rightPath);
+  if (!isFile(leftFull) || !isFile(rightFull)) return false;
+  return readFileSync(leftFull).equals(readFileSync(rightFull));
+}
+
+export function readBytesInWiki(
+  wikiRoot: string,
+  relativePath: string,
+): Buffer {
+  return readFileSync(join(wikiRoot, relativePath));
+}
+
+const atomicTempSuffix = ".note-name-tmp";
+
+function tempPathFor(destination: string): string {
+  return `${destination}${atomicTempSuffix}`;
+}
+
+function writeFileAtomicVerified(destination: string, bytes: Buffer): void {
+  const temp = tempPathFor(destination);
+  writeFileSync(temp, bytes);
+  if (!readFileSync(temp).equals(bytes)) {
+    rmSync(temp, { force: true });
+    throw new Error(`Temporary read-back mismatch for ${destination}.`);
+  }
+  renameSync(temp, destination);
+  if (!readFileSync(destination).equals(bytes)) {
+    throw new Error(`Destination read-back mismatch for ${destination}.`);
+  }
+}
+
+type PlannedMoveSnapshot = MoveSnapshot & {
+  readonly alreadyWritten: boolean;
 };
+
+function snapshotForMove(
+  wikiRoot: string,
+  move: { readonly from: string; readonly to: string },
+  options?: MoveApplyOptions,
+): PlannedMoveSnapshot {
+  const toFull = join(wikiRoot, move.to);
+  if (isFile(toFull)) {
+    const existingBytes = readFileSync(toFull);
+    if (
+      matchesRecordedHash(
+        move.to,
+        sha256Bytes(existingBytes),
+        options?.moveHashes,
+        options?.targetHashes,
+      )
+    ) {
+      return {
+        from: move.from,
+        to: move.to,
+        bytes: existingBytes,
+        alreadyWritten: true,
+      };
+    }
+  }
+  const sourceBytes = readFileSync(join(wikiRoot, move.from));
+  const alreadyWritten =
+    isFile(toFull) && readFileSync(toFull).equals(sourceBytes);
+  return {
+    from: move.from,
+    to: move.to,
+    bytes: sourceBytes,
+    alreadyWritten,
+  };
+}
 
 export function applyMovesOnDisk(
   wikiRoot: string,
   moves: readonly { readonly from: string; readonly to: string }[],
+  options?: MoveApplyOptions,
 ): readonly MoveSnapshot[] {
-  const snapshots: MoveSnapshot[] = moves.map((move) => ({
-    from: move.from,
-    to: move.to,
-    bytes: readFileSync(join(wikiRoot, move.from)),
-  }));
+  const snapshots: PlannedMoveSnapshot[] = moves.map((move) =>
+    snapshotForMove(wikiRoot, move, options),
+  );
   const sources = new Set(moves.map((move) => move.from));
   const targets = new Set(moves.map((move) => move.to));
   for (const snapshot of snapshots) {
@@ -420,17 +437,20 @@ export function applyMovesOnDisk(
   ];
   for (const snapshot of ordered) {
     const destination = join(wikiRoot, snapshot.to);
-    writeFileSync(destination, snapshot.bytes);
-    if (!readFileSync(destination).equals(snapshot.bytes)) {
-      throw new Error(`Destination read-back mismatch for ${snapshot.to}.`);
+    if (snapshot.alreadyWritten) {
+      rmSync(tempPathFor(destination), { force: true });
+      continue;
     }
+    writeFileAtomicVerified(destination, snapshot.bytes);
   }
   for (const snapshot of snapshots) {
     if (!targets.has(snapshot.from)) {
-      rmSync(join(wikiRoot, snapshot.from), { force: true });
+      const source = join(wikiRoot, snapshot.from);
+      rmSync(source, { force: true });
+      rmSync(tempPathFor(source), { force: true });
     }
   }
-  return snapshots;
+  return snapshots.map(({ from, to, bytes }) => ({ from, to, bytes }));
 }
 
 export function verifyMovesOnDisk(
@@ -455,11 +475,15 @@ export function verifyMovesOnDisk(
 export function applyTextUpdatesOnDisk(
   wikiRoot: string,
   updates: ReadonlyMap<string, string>,
+  staleTempPaths: readonly string[] = [],
 ): void {
   for (const [relativePath, content] of updates) {
     const full = join(wikiRoot, relativePath);
     mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, content, "utf8");
+    writeFileAtomicVerified(full, Buffer.from(content, "utf8"));
+  }
+  for (const relativePath of staleTempPaths) {
+    rmSync(tempPathFor(join(wikiRoot, relativePath)), { force: true });
   }
 }
 

@@ -3,6 +3,7 @@ import { familyTable } from "../families/rules.ts";
 import { linkTargets } from "../shared/link-targets.ts";
 import {
   blockingParentPath,
+  filesHaveEqualBytes,
   folderOf,
   parseNote,
   pathExistsInWiki,
@@ -36,14 +37,18 @@ export type UnrewritableLink = {
   readonly target: string;
 };
 
+export type NoteNamePlanOk = {
+  readonly kind: "ok";
+  readonly moves: readonly NoteMove[];
+  readonly rewrites: readonly NoteRewrite[];
+  readonly unrewritable: readonly UnrewritableLink[];
+  readonly fileUpdates: ReadonlyMap<string, string>;
+  readonly movedResearchBases: ReadonlyMap<string, string>;
+  readonly alreadyRewrittenPaths: readonly string[];
+};
+
 export type NoteNamePlanResult =
-  | {
-      readonly kind: "ok";
-      readonly moves: readonly NoteMove[];
-      readonly rewrites: readonly NoteRewrite[];
-      readonly unrewritable: readonly UnrewritableLink[];
-      readonly fileUpdates: ReadonlyMap<string, string>;
-    }
+  | NoteNamePlanOk
   | {
       readonly kind: "refused";
       readonly causeCode:
@@ -145,7 +150,7 @@ function rewriteReplacedByHeader(
   );
 }
 
-type CollectedTargets = {
+export type CollectedTargets = {
   readonly emptyTitlePaths: readonly string[];
   readonly plannedPaths: ReadonlyMap<string, readonly string[]>;
   readonly plannedBaseNames: ReadonlyMap<string, readonly string[]>;
@@ -206,9 +211,42 @@ function collectExpectedTargets(filedNotes: readonly Note[]): CollectedTargets {
   };
 }
 
+function findWrittenMoveTargets(
+  wikiRoot: string,
+  filedNotes: readonly Note[],
+): ReadonlySet<string> {
+  const moversByTarget = new Map<string, string[]>();
+  const atTarget = new Set<string>();
+  for (const note of filedNotes) {
+    const expected = expectedNotePath(
+      note.family,
+      noteTitle(note),
+      note.path,
+      familyTable,
+    );
+    if (expected.kind === "empty-title") continue;
+    if (note.path === expected.path) {
+      atTarget.add(note.path);
+    } else {
+      pushGrouped(moversByTarget, expected.path, note.path);
+    }
+  }
+  const written = new Set<string>();
+  for (const [targetPath, sources] of moversByTarget) {
+    if (sources.length !== 1) continue;
+    const sourcePath = sources[0];
+    if (sourcePath === undefined || !atTarget.has(targetPath)) continue;
+    if (filesHaveEqualBytes(wikiRoot, sourcePath, targetPath)) {
+      written.add(targetPath);
+    }
+  }
+  return written;
+}
+
 function findCollisions(
   wikiRoot: string,
   collected: CollectedTargets,
+  writtenMoveTargets: ReadonlySet<string>,
 ): string[] {
   const collisions: string[] = [];
   const seenGroups = new Set<string>();
@@ -233,7 +271,9 @@ function findCollisions(
     }
     if (
       !collected.movedMap.has(move.to) &&
-      pathExistsInWiki(wikiRoot, move.to)
+      !writtenMoveTargets.has(move.to) &&
+      pathExistsInWiki(wikiRoot, move.to) &&
+      !filesHaveEqualBytes(wikiRoot, move.from, move.to)
     ) {
       collisions.push(`${move.to} already exists`);
     }
@@ -269,7 +309,7 @@ function unrewritableInBody(
   return [...missing];
 }
 
-function rewriteStartupFile(
+export function rewriteStartupFile(
   wikiRoot: string,
   movedMap: ReadonlyMap<string, string>,
   rewrites: NoteRewrite[],
@@ -301,7 +341,7 @@ function rewriteStartupFile(
   }
 }
 
-function planSingleFile(
+export function planSingleFile(
   path: string,
   rawText: string,
   collected: CollectedTargets,
@@ -359,52 +399,14 @@ function planSingleFile(
   if (nextText !== rawText) fileUpdates.set(nextPath, nextText);
 }
 
-export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
-  const filedNotes = readRecords(wikiRoot).filter(
-    (note) => folderOf(note.path) !== familyTable.unfiledFolder,
-  );
-  const collected = collectExpectedTargets(filedNotes);
-  if (collected.emptyTitlePaths.length > 0) {
-    return {
-      kind: "refused",
-      causeCode: "DOMAIN_NOTE_NAME_TITLE_EMPTY",
-      message: `Title gives an empty slug for: ${collected.emptyTitlePaths.join(", ")}.`,
-    };
-  }
-  const collisions = findCollisions(wikiRoot, collected);
-  if (collisions.length > 0) {
-    return {
-      kind: "refused",
-      causeCode: "DOMAIN_NOTE_NAME_COLLISION",
-      message: `Note name collision: ${collisions.join("; ")}.`,
-    };
-  }
-  const rewrites: NoteRewrite[] = [];
-  const unrewritable: UnrewritableLink[] = [];
-  const fileUpdates = new Map<string, string>();
-  if (collected.moves.length === 0) {
-    return {
-      kind: "ok",
-      moves: collected.moves,
-      rewrites,
-      unrewritable,
-      fileUpdates,
-    };
-  }
-  for (const [path, rawText] of readWikiMarkdownTexts(
-    wikiRoot,
-    familyTable.unfiledFolder,
-  )) {
-    planSingleFile(
-      path,
-      rawText,
-      collected,
-      rewrites,
-      unrewritable,
-      fileUpdates,
-    );
-  }
-  rewriteStartupFile(wikiRoot, collected.movedMap, rewrites, fileUpdates);
+export function finishNoteNamePlan(
+  moves: readonly NoteMove[],
+  rewrites: readonly NoteRewrite[],
+  unrewritable: readonly UnrewritableLink[],
+  fileUpdates: ReadonlyMap<string, string>,
+  movedResearchBases: ReadonlyMap<string, string>,
+  alreadyRewrittenPaths: readonly string[],
+): NoteNamePlanResult {
   if (unrewritable.length > 0) {
     const detail = unrewritable
       .map((item) => `${item.path}: ${item.target}`)
@@ -417,9 +419,74 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
   }
   return {
     kind: "ok",
-    moves: collected.moves,
+    moves,
     rewrites,
     unrewritable,
     fileUpdates,
+    movedResearchBases,
+    alreadyRewrittenPaths,
   };
+}
+
+export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
+  const filedNotes = readRecords(wikiRoot).filter(
+    (note) => folderOf(note.path) !== familyTable.unfiledFolder,
+  );
+  const writtenMoveTargets = findWrittenMoveTargets(wikiRoot, filedNotes);
+  const effectiveNotes =
+    writtenMoveTargets.size === 0
+      ? filedNotes
+      : filedNotes.filter((note) => !writtenMoveTargets.has(note.path));
+  const collected = collectExpectedTargets(effectiveNotes);
+  if (collected.emptyTitlePaths.length > 0) {
+    return {
+      kind: "refused",
+      causeCode: "DOMAIN_NOTE_NAME_TITLE_EMPTY",
+      message: `Title gives an empty slug for: ${collected.emptyTitlePaths.join(", ")}.`,
+    };
+  }
+  const collisions = findCollisions(wikiRoot, collected, writtenMoveTargets);
+  if (collisions.length > 0) {
+    return {
+      kind: "refused",
+      causeCode: "DOMAIN_NOTE_NAME_COLLISION",
+      message: `Note name collision: ${collisions.join("; ")}.`,
+    };
+  }
+  const rewrites: NoteRewrite[] = [];
+  const unrewritable: UnrewritableLink[] = [];
+  const fileUpdates = new Map<string, string>();
+  if (collected.moves.length === 0) {
+    return finishNoteNamePlan(
+      collected.moves,
+      rewrites,
+      unrewritable,
+      fileUpdates,
+      collected.movedResearchBases,
+      [],
+    );
+  }
+  for (const [path, rawText] of readWikiMarkdownTexts(
+    wikiRoot,
+    familyTable.unfiledFolder,
+  )) {
+    if (writtenMoveTargets.has(path)) continue;
+    planSingleFile(
+      path,
+      rawText,
+      collected,
+      rewrites,
+      unrewritable,
+      fileUpdates,
+    );
+  }
+  rewriteStartupFile(wikiRoot, collected.movedMap, rewrites, fileUpdates);
+  return finishNoteNamePlan(
+    collected.moves,
+    rewrites,
+    unrewritable,
+    fileUpdates,
+    collected.movedResearchBases,
+    [],
+  );
 }

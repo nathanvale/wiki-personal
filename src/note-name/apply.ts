@@ -17,6 +17,12 @@ import {
   wikiInput,
 } from "../shared/wiki-command.ts";
 import { planNoteNames } from "./planner.ts";
+import {
+  encodeRecordedPlanRevisions,
+  findUnfinishedPlan,
+  planFromRecordedMoves,
+  recordPlanFromFresh,
+} from "./resume.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
@@ -202,20 +208,31 @@ export function noteNameApplyFor(state: StateAddon) {
       const wikiRoot = resolve(input["--wiki"]);
       if (!isWikiRoot(wikiRoot))
         return context.result(preconditionUnmet(applyIdentity), noWikiRoot);
-      const planned = planNoteNames(wikiRoot);
+      const canonical = canonicalWikiRoot(wikiRoot);
+      const unfinished = await findUnfinishedPlan(
+        state,
+        applyIdentity,
+        canonical,
+      );
+      const planned =
+        unfinished !== null
+          ? planFromRecordedMoves(wikiRoot, unfinished)
+          : planNoteNames(wikiRoot);
       if (planned.kind === "refused") {
         return context.result(
           { commandIdentity: applyIdentity, causeCode: planned.causeCode },
           refused(planned.message),
         );
       }
+      const recorded = unfinished ?? recordPlanFromFresh(wikiRoot, planned);
       const changeCount = planned.moves.length + planned.rewrites.length;
-      const canonical = canonicalWikiRoot(wikiRoot);
       const outcome = await state.transaction(
         context.state,
         {
           command: applyIdentity,
           scope: { resources: [{ resource: "wiki", key: canonical }] },
+          revisions: encodeRecordedPlanRevisions(recorded),
+          supersedeUnresolved: true,
           facts: {
             wikiRoot: canonical,
             moves: planned.moves.length,
@@ -226,7 +243,13 @@ export function noteNameApplyFor(state: StateAddon) {
           let movesConfirmed = false;
           await transaction.record(
             "note.move",
-            () => Promise.resolve(applyMovesOnDisk(wikiRoot, planned.moves)),
+            () =>
+              Promise.resolve(
+                applyMovesOnDisk(wikiRoot, planned.moves, {
+                  moveHashes: recorded.moveHashes,
+                  targetHashes: recorded.targetHashes,
+                }),
+              ),
             (snapshots) => {
               movesConfirmed = verifyMovesOnDisk(wikiRoot, snapshots);
               return Promise.resolve(movesConfirmed);
@@ -237,7 +260,11 @@ export function noteNameApplyFor(state: StateAddon) {
             "note.rewrite",
             () =>
               Promise.resolve(
-                applyTextUpdatesOnDisk(wikiRoot, planned.fileUpdates),
+                applyTextUpdatesOnDisk(
+                  wikiRoot,
+                  planned.fileUpdates,
+                  planned.alreadyRewrittenPaths,
+                ),
               ),
             () =>
               Promise.resolve(
