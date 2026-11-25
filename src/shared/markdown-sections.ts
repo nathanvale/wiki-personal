@@ -117,20 +117,6 @@ function nextFence(fence: string | null, line: string): string | null {
   return fence === marker ? null : fence;
 }
 
-export function nonFencedLines(markdown: string): string[] {
-  const lines: string[] = [];
-  let fence: string | null = null;
-  for (const line of unixLineEndings(markdown).split("\n")) {
-    const next = nextFence(fence, line);
-    if (next !== fence) {
-      fence = next;
-      continue;
-    }
-    if (fence === null) lines.push(line);
-  }
-  return lines;
-}
-
 export function splitMarkdownSections(
   body: string,
   level: 2 | 3,

@@ -9,6 +9,7 @@ export type MoveSnapshot = {
 export type MoveApplyOptions = {
   readonly moveHashes?: ReadonlyMap<string, string>;
   readonly targetHashes?: ReadonlyMap<string, string>;
+  readonly stagePaths?: ReadonlyMap<string, string>;
 };
 
 export function sha256Bytes(bytes: Buffer): string {
@@ -17,6 +18,11 @@ export function sha256Bytes(bytes: Buffer): string {
 
 export function sha256Text(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+export function stagePathForMove(from: string, to: string): string {
+  const id = sha256Text(`${from}\0${to}`).slice(0, 12);
+  return `${from}.note-name-stage-${id}`;
 }
 
 export function matchesRecordedHash(

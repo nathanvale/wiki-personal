@@ -2,7 +2,7 @@ import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { familyTable } from "../families/rules.ts";
 import {
   blockingParentPath,
-  filesHaveEqualBytes,
+  moveDiskState,
   pathExistsInWiki,
   readBytesInWiki,
   readTextIfExists,
@@ -12,6 +12,7 @@ import {
   matchesRecordedHash,
   sha256Bytes,
   sha256Text,
+  stagePathForMove,
 } from "../shared/note-hashes.ts";
 import { fieldsOf } from "../shared/values.ts";
 import {
@@ -35,9 +36,10 @@ export type RecordedNoteNamePlan = {
   readonly movedResearchBases: ReadonlyMap<string, string>;
   readonly moveHashes: ReadonlyMap<string, string>;
   readonly targetHashes: ReadonlyMap<string, string>;
+  readonly stagePaths: ReadonlyMap<string, string>;
 };
 
-const planVersion = "1";
+const planVersion = "2";
 
 function parseJsonValue(raw: string | undefined): unknown {
   if (raw === undefined) return undefined;
@@ -88,11 +90,15 @@ function decodePlanRevisions(
   const targetHashes = parseStringMap(
     parseJsonValue(revisions["planTargetHashes"]),
   );
+  const stagePaths = parseStringMap(
+    parseJsonValue(revisions["planStagePaths"]),
+  );
   if (
     movePairs === null ||
     researchPairs === null ||
     moveHashes === null ||
-    targetHashes === null
+    targetHashes === null ||
+    stagePaths === null
   ) {
     return null;
   }
@@ -102,6 +108,7 @@ function decodePlanRevisions(
     movedResearchBases: new Map(researchPairs),
     moveHashes,
     targetHashes,
+    stagePaths,
   };
 }
 
@@ -119,6 +126,7 @@ export function encodeRecordedPlanRevisions(
     ]),
     planMoveHashes: JSON.stringify(Object.fromEntries(recorded.moveHashes)),
     planTargetHashes: JSON.stringify(Object.fromEntries(recorded.targetHashes)),
+    planStagePaths: JSON.stringify(Object.fromEntries(recorded.stagePaths)),
   };
 }
 
@@ -127,8 +135,10 @@ export function recordPlanFromFresh(
   plan: NoteNamePlanOk,
 ): RecordedNoteNamePlan {
   const moveHashes = new Map<string, string>();
+  const stagePaths = new Map<string, string>();
   for (const move of plan.moves) {
     moveHashes.set(move.to, sha256Bytes(readBytesInWiki(wikiRoot, move.from)));
+    stagePaths.set(move.from, stagePathForMove(move.from, move.to));
   }
   const targetHashes = new Map<string, string>();
   for (const [path, content] of plan.fileUpdates) {
@@ -139,6 +149,7 @@ export function recordPlanFromFresh(
     movedResearchBases: plan.movedResearchBases,
     moveHashes,
     targetHashes,
+    stagePaths,
   };
 }
 
@@ -170,69 +181,118 @@ export async function findUnfinishedPlan(
   return matched;
 }
 
-function matchesRecordedDestination(
-  wikiRoot: string,
-  path: string,
-  movedMap: ReadonlyMap<string, string>,
-  recorded: RecordedNoteNamePlan,
-): boolean {
-  const text = readTextIfExists(wikiRoot, path);
-  if (text === null) return false;
-  const hash = sha256Text(text);
-  if (
-    matchesRecordedHash(path, hash, recorded.moveHashes, recorded.targetHashes)
-  ) {
-    return true;
-  }
-  const chainTarget = movedMap.get(path);
-  return (
-    chainTarget !== undefined && recorded.moveHashes.get(chainTarget) === hash
-  );
-}
-
 function findRecordedCollisions(
   wikiRoot: string,
   movedMap: ReadonlyMap<string, string>,
+  targets: ReadonlySet<string>,
   recorded: RecordedNoteNamePlan,
 ): string[] {
   const collisions: string[] = [];
+  const moveOptions = {
+    moveHashes: recorded.moveHashes,
+    targetHashes: recorded.targetHashes,
+    stagePaths: recorded.stagePaths,
+  };
   for (const move of recorded.moves) {
     const blocker = blockingParentPath(wikiRoot, move.to);
     if (blocker !== null) {
       collisions.push(`${blocker} is not a folder (blocks ${move.to})`);
       continue;
     }
+    const stage =
+      recorded.stagePaths.get(move.from) ??
+      stagePathForMove(move.from, move.to);
+    const state = moveDiskState(wikiRoot, move, targets, stage, moveOptions);
     if (
-      pathExistsInWiki(wikiRoot, move.from) &&
-      pathExistsInWiki(wikiRoot, move.to) &&
-      !filesHaveEqualBytes(wikiRoot, move.from, move.to) &&
-      !matchesRecordedDestination(wikiRoot, move.to, movedMap, recorded)
+      state !== "placed" &&
+      !movedMap.has(move.to) &&
+      pathExistsInWiki(wikiRoot, move.to)
     ) {
-      collisions.push(`${move.to} already exists`);
+      const existingHash = sha256Bytes(readBytesInWiki(wikiRoot, move.to));
+      if (
+        !matchesRecordedHash(
+          move.to,
+          existingHash,
+          recorded.moveHashes,
+          recorded.targetHashes,
+        )
+      ) {
+        collisions.push(`${move.to} already exists`);
+      }
     }
   }
   return collisions;
 }
 
-function logicalPathForRecorded(
-  currentPath: string,
-  rawText: string,
-  movedMap: ReadonlyMap<string, string>,
-  inverseMovedMap: ReadonlyMap<string, string>,
+type RecordedPlanBuffers = {
+  readonly rewrites: NoteRewrite[];
+  readonly unrewritable: UnrewritableLink[];
+  readonly fileUpdates: Map<string, string>;
+  readonly alreadyRewrittenPaths: string[];
+};
+
+function planRecordedMovedNotes(
+  wikiRoot: string,
   recorded: RecordedNoteNamePlan,
-): string {
-  const sourcePath = inverseMovedMap.get(currentPath);
-  if (sourcePath !== undefined && movedMap.has(currentPath)) {
-    const alreadyReceived = matchesRecordedHash(
-      currentPath,
-      sha256Text(rawText),
-      recorded.moveHashes,
-      recorded.targetHashes,
+  targets: ReadonlySet<string>,
+  collected: CollectedTargets,
+  buffers: RecordedPlanBuffers,
+): void {
+  const moveOptions = {
+    moveHashes: recorded.moveHashes,
+    targetHashes: recorded.targetHashes,
+    stagePaths: recorded.stagePaths,
+  };
+  for (const move of recorded.moves) {
+    const stage =
+      recorded.stagePaths.get(move.from) ??
+      stagePathForMove(move.from, move.to);
+    const state = moveDiskState(wikiRoot, move, targets, stage, moveOptions);
+    const currentPath =
+      state === "staged" ? stage : state === "placed" ? move.to : move.from;
+    const rawText = readTextIfExists(wikiRoot, currentPath);
+    if (rawText === null) continue;
+    if (recorded.targetHashes.get(move.to) === sha256Text(rawText)) {
+      buffers.alreadyRewrittenPaths.push(move.to);
+      continue;
+    }
+    planSingleFile(
+      move.from,
+      rawText,
+      collected,
+      buffers.rewrites,
+      buffers.unrewritable,
+      buffers.fileUpdates,
     );
-    return alreadyReceived ? sourcePath : currentPath;
   }
-  if (movedMap.has(currentPath)) return currentPath;
-  return sourcePath ?? currentPath;
+}
+
+function planRecordedStationaryNotes(
+  wikiRoot: string,
+  recorded: RecordedNoteNamePlan,
+  movedMap: ReadonlyMap<string, string>,
+  targets: ReadonlySet<string>,
+  collected: CollectedTargets,
+  buffers: RecordedPlanBuffers,
+): void {
+  for (const [currentPath, rawText] of readWikiMarkdownTexts(
+    wikiRoot,
+    familyTable.unfiledFolder,
+  )) {
+    if (movedMap.has(currentPath) || targets.has(currentPath)) continue;
+    if (recorded.targetHashes.get(currentPath) === sha256Text(rawText)) {
+      buffers.alreadyRewrittenPaths.push(currentPath);
+      continue;
+    }
+    planSingleFile(
+      currentPath,
+      rawText,
+      collected,
+      buffers.rewrites,
+      buffers.unrewritable,
+      buffers.fileUpdates,
+    );
+  }
 }
 
 export function planFromRecordedMoves(
@@ -240,7 +300,13 @@ export function planFromRecordedMoves(
   recorded: RecordedNoteNamePlan,
 ): NoteNamePlanResult {
   const movedMap = new Map(recorded.moves.map((move) => [move.from, move.to]));
-  const collisions = findRecordedCollisions(wikiRoot, movedMap, recorded);
+  const targets = new Set(recorded.moves.map((move) => move.to));
+  const collisions = findRecordedCollisions(
+    wikiRoot,
+    movedMap,
+    targets,
+    recorded,
+  );
   if (collisions.length > 0) {
     return {
       kind: "refused",
@@ -248,9 +314,6 @@ export function planFromRecordedMoves(
       message: `Note name collision: ${collisions.join("; ")}.`,
     };
   }
-  const inverseMovedMap = new Map(
-    recorded.moves.map((move) => [move.to, move.from]),
-  );
   const collected: CollectedTargets = {
     emptyTitlePaths: [],
     plannedPaths: new Map(),
@@ -259,60 +322,42 @@ export function planFromRecordedMoves(
     movedMap,
     movedResearchBases: recorded.movedResearchBases,
   };
-  const rewrites: NoteRewrite[] = [];
-  const unrewritable: UnrewritableLink[] = [];
-  const fileUpdates = new Map<string, string>();
-  const alreadyRewrittenPaths: string[] = [];
-
-  for (const [currentPath, rawText] of readWikiMarkdownTexts(
+  const buffers: RecordedPlanBuffers = {
+    rewrites: [],
+    unrewritable: [],
+    fileUpdates: new Map<string, string>(),
+    alreadyRewrittenPaths: [],
+  };
+  planRecordedMovedNotes(wikiRoot, recorded, targets, collected, buffers);
+  planRecordedStationaryNotes(
     wikiRoot,
-    familyTable.unfiledFolder,
-  )) {
-    const sourcePath = inverseMovedMap.get(currentPath);
-    if (
-      sourcePath !== undefined &&
-      !movedMap.has(currentPath) &&
-      pathExistsInWiki(wikiRoot, sourcePath)
-    ) {
-      continue;
-    }
-    const logicalPath = logicalPathForRecorded(
-      currentPath,
-      rawText,
-      movedMap,
-      inverseMovedMap,
-      recorded,
-    );
-    const finalPath = movedMap.get(logicalPath) ?? logicalPath;
-    if (recorded.targetHashes.get(finalPath) === sha256Text(rawText)) {
-      alreadyRewrittenPaths.push(finalPath);
-      continue;
-    }
-    planSingleFile(
-      logicalPath,
-      rawText,
-      collected,
-      rewrites,
-      unrewritable,
-      fileUpdates,
-    );
-  }
+    recorded,
+    movedMap,
+    targets,
+    collected,
+    buffers,
+  );
 
   const startupText = readTextIfExists(wikiRoot, "startup.md");
   if (startupText !== null) {
     if (recorded.targetHashes.get("startup.md") === sha256Text(startupText)) {
-      alreadyRewrittenPaths.push("startup.md");
+      buffers.alreadyRewrittenPaths.push("startup.md");
     } else {
-      rewriteStartupFile(wikiRoot, movedMap, rewrites, fileUpdates);
+      rewriteStartupFile(
+        wikiRoot,
+        movedMap,
+        buffers.rewrites,
+        buffers.fileUpdates,
+      );
     }
   }
 
   return finishNoteNamePlan(
     recorded.moves,
-    rewrites,
-    unrewritable,
-    fileUpdates,
+    buffers.rewrites,
+    buffers.unrewritable,
+    buffers.fileUpdates,
     recorded.movedResearchBases,
-    alreadyRewrittenPaths,
+    buffers.alreadyRewrittenPaths,
   );
 }

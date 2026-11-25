@@ -1,5 +1,5 @@
 import { readTextIfExists } from "./markdown-files.ts";
-import { nonFencedLines } from "./markdown-sections.ts";
+import { headingAnchorsOf } from "./note-name.ts";
 
 export const startupRoutePrefix = "$HOME/code/wiki-personal/";
 
@@ -27,33 +27,6 @@ export function findStartupRoutes(text: string): StartupRouteMatch[] {
     relativePath: match[1] ?? "",
     anchor: match[2] ?? null,
   }));
-}
-
-function headingSlug(headingText: string): string {
-  return headingText
-    .trim()
-    .toLowerCase()
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .trim()
-    .replace(/\s+/g, "-");
-}
-
-function headingAnchorsOf(markdown: string): ReadonlySet<string> {
-  const counts = new Map<string, number>();
-  const anchors = new Set<string>();
-  for (const line of nonFencedLines(markdown)) {
-    const headingMatch = /^#{1,6}[ \t]+(.+?)[ \t]*$/.exec(line);
-    if (headingMatch === null) continue;
-    const raw = (headingMatch[1] ?? "").replace(/[ \t]+#+[ \t]*$/, "");
-    const base = headingSlug(raw);
-    if (base === "") continue;
-    const seen = counts.get(base) ?? 0;
-    counts.set(base, seen + 1);
-    anchors.add(seen === 0 ? base : `${base}-${seen}`);
-  }
-  return anchors;
 }
 
 export function checkStartupRoutes(

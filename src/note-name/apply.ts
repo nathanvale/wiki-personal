@@ -248,10 +248,15 @@ export function noteNameApplyFor(state: StateAddon) {
                 applyMovesOnDisk(wikiRoot, planned.moves, {
                   moveHashes: recorded.moveHashes,
                   targetHashes: recorded.targetHashes,
+                  stagePaths: recorded.stagePaths,
                 }),
               ),
             (snapshots) => {
-              movesConfirmed = verifyMovesOnDisk(wikiRoot, snapshots);
+              movesConfirmed = verifyMovesOnDisk(
+                wikiRoot,
+                snapshots,
+                recorded.stagePaths,
+              );
               return Promise.resolve(movesConfirmed);
             },
           );

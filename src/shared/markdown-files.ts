@@ -30,7 +30,11 @@ import type {
   MarkdownSection,
   Note,
 } from "./markdown-sections.ts";
-import { matchesRecordedHash, sha256Bytes } from "./note-hashes.ts";
+import {
+  matchesRecordedHash,
+  sha256Bytes,
+  stagePathForMove,
+} from "./note-hashes.ts";
 import type { MoveApplyOptions, MoveSnapshot } from "./note-hashes.ts";
 import {
   errorCode,
@@ -342,17 +346,6 @@ export function readWikiMarkdownTexts(
   );
 }
 
-export function filesHaveEqualBytes(
-  wikiRoot: string,
-  leftPath: string,
-  rightPath: string,
-): boolean {
-  const leftFull = join(wikiRoot, leftPath);
-  const rightFull = join(wikiRoot, rightPath);
-  if (!isFile(leftFull) || !isFile(rightFull)) return false;
-  return readFileSync(leftFull).equals(readFileSync(rightFull));
-}
-
 export function readBytesInWiki(
   wikiRoot: string,
   relativePath: string,
@@ -379,89 +372,94 @@ function writeFileAtomicVerified(destination: string, bytes: Buffer): void {
   }
 }
 
-type PlannedMoveSnapshot = MoveSnapshot & {
-  readonly alreadyWritten: boolean;
-};
+export type MoveDiskState = "staged" | "placed" | "pending";
 
-function snapshotForMove(
+export function moveDiskState(
   wikiRoot: string,
   move: { readonly from: string; readonly to: string },
+  targets: ReadonlySet<string>,
+  stagePath: string,
   options?: MoveApplyOptions,
-): PlannedMoveSnapshot {
+): MoveDiskState {
+  if (isFile(join(wikiRoot, stagePath))) return "staged";
+  const fromFull = join(wikiRoot, move.from);
+  if (!isFile(fromFull)) return "placed";
+  if (!targets.has(move.from)) return "pending";
   const toFull = join(wikiRoot, move.to);
-  if (isFile(toFull)) {
-    const existingBytes = readFileSync(toFull);
-    if (
-      matchesRecordedHash(
-        move.to,
-        sha256Bytes(existingBytes),
-        options?.moveHashes,
-        options?.targetHashes,
-      )
-    ) {
-      return {
-        from: move.from,
-        to: move.to,
-        bytes: existingBytes,
-        alreadyWritten: true,
-      };
-    }
-  }
-  const sourceBytes = readFileSync(join(wikiRoot, move.from));
-  const alreadyWritten =
-    isFile(toFull) && readFileSync(toFull).equals(sourceBytes);
-  return {
-    from: move.from,
-    to: move.to,
-    bytes: sourceBytes,
-    alreadyWritten,
-  };
+  if (!isFile(toFull)) return "pending";
+  const toMatches = matchesRecordedHash(
+    move.to,
+    sha256Bytes(readFileSync(toFull)),
+    options?.moveHashes,
+    options?.targetHashes,
+  );
+  const fromMatches = matchesRecordedHash(
+    move.from,
+    sha256Bytes(readFileSync(fromFull)),
+    options?.moveHashes,
+    options?.targetHashes,
+  );
+  return toMatches && fromMatches ? "placed" : "pending";
 }
+
+type PlannedStagedMove = MoveSnapshot & {
+  readonly stage: string;
+  readonly state: MoveDiskState;
+};
 
 export function applyMovesOnDisk(
   wikiRoot: string,
   moves: readonly { readonly from: string; readonly to: string }[],
   options?: MoveApplyOptions,
 ): readonly MoveSnapshot[] {
-  const snapshots: PlannedMoveSnapshot[] = moves.map((move) =>
-    snapshotForMove(wikiRoot, move, options),
-  );
-  const sources = new Set(moves.map((move) => move.from));
-  const targets = new Set(moves.map((move) => move.to));
-  for (const snapshot of snapshots) {
-    mkdirSync(dirname(join(wikiRoot, snapshot.to)), { recursive: true });
+  for (const move of moves) {
+    mkdirSync(dirname(join(wikiRoot, move.to)), { recursive: true });
   }
-  const ordered = [
-    ...snapshots.filter((snapshot) => !sources.has(snapshot.to)),
-    ...snapshots.filter((snapshot) => sources.has(snapshot.to)),
-  ];
-  for (const snapshot of ordered) {
-    const destination = join(wikiRoot, snapshot.to);
-    if (snapshot.alreadyWritten) {
-      rmSync(tempPathFor(destination), { force: true });
+  const targets = new Set(moves.map((move) => move.to));
+  const entries: PlannedStagedMove[] = moves.map((move) => {
+    const stage =
+      options?.stagePaths?.get(move.from) ??
+      stagePathForMove(move.from, move.to);
+    const state = moveDiskState(wikiRoot, move, targets, stage, options);
+    const sourcePath =
+      state === "staged" ? stage : state === "placed" ? move.to : move.from;
+    const bytes = readFileSync(join(wikiRoot, sourcePath));
+    return { from: move.from, to: move.to, stage, state, bytes };
+  });
+  for (const entry of entries) {
+    if (entry.state !== "pending") continue;
+    renameSync(join(wikiRoot, entry.from), join(wikiRoot, entry.stage));
+  }
+  for (const entry of entries) {
+    if (entry.state === "placed") {
+      rmSync(tempPathFor(join(wikiRoot, entry.to)), { force: true });
       continue;
     }
-    writeFileAtomicVerified(destination, snapshot.bytes);
+    renameSync(join(wikiRoot, entry.stage), join(wikiRoot, entry.to));
+    rmSync(tempPathFor(join(wikiRoot, entry.to)), { force: true });
   }
-  for (const snapshot of snapshots) {
-    if (!targets.has(snapshot.from)) {
-      const source = join(wikiRoot, snapshot.from);
-      rmSync(source, { force: true });
-      rmSync(tempPathFor(source), { force: true });
+  for (const entry of entries) {
+    if (!targets.has(entry.from)) {
+      rmSync(tempPathFor(join(wikiRoot, entry.from)), { force: true });
     }
   }
-  return snapshots.map(({ from, to, bytes }) => ({ from, to, bytes }));
+  return entries.map(({ from, to, bytes }) => ({ from, to, bytes }));
 }
 
 export function verifyMovesOnDisk(
   wikiRoot: string,
   snapshots: readonly MoveSnapshot[],
+  stagePaths?: ReadonlyMap<string, string>,
 ): boolean {
   const targets = new Set(snapshots.map((snapshot) => snapshot.to));
   for (const snapshot of snapshots) {
     const destination = join(wikiRoot, snapshot.to);
     if (!existsSync(destination)) return false;
     if (!readFileSync(destination).equals(snapshot.bytes)) return false;
+    const stage =
+      stagePaths?.get(snapshot.from) ??
+      stagePathForMove(snapshot.from, snapshot.to);
+    if (existsSync(join(wikiRoot, stage))) return false;
     if (
       !targets.has(snapshot.from) &&
       existsSync(join(wikiRoot, snapshot.from))

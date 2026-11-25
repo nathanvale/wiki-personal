@@ -1,10 +1,25 @@
 import { posix } from "node:path";
 import type { FamilyTable } from "../families/rules.ts";
 import { decodeEntities, inertMarkup } from "./html-markup.ts";
-import { bodyOf, folderOf } from "./markdown-files.ts";
+import { bodyOf, folderOf, parseHeader } from "./markdown-files.ts";
 import type { Note } from "./markdown-files.ts";
 
 const inertPattern = new RegExp(inertMarkup.join("|"), "g");
+
+export function headingAnchorsOf(markdown: string): ReadonlySet<string> {
+  const { body } = parseHeader(markdown);
+  const html = Bun.markdown
+    .html(body, { headings: { ids: true } })
+    .replace(inertPattern, "");
+  const anchors = new Set<string>();
+  for (const match of html.matchAll(/<h[1-6]\b([^>]*)>/gi)) {
+    const idMatch = /\bid="([^"]+)"/i.exec(match[1] ?? "");
+    if (idMatch?.[1]) {
+      anchors.add(decodeEntities(idMatch[1]));
+    }
+  }
+  return anchors;
+}
 
 export type ExpectedNotePath =
   | {

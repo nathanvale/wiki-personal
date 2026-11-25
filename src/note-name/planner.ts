@@ -1,10 +1,9 @@
 import { posix } from "node:path";
 import { familyTable } from "../families/rules.ts";
-import { linkTargets } from "../shared/link-targets.ts";
 import {
   blockingParentPath,
-  filesHaveEqualBytes,
   folderOf,
+  parseHeader,
   parseNote,
   pathExistsInWiki,
   readRecords,
@@ -17,7 +16,8 @@ import {
   findStartupRoutes,
   startupRoutePrefix,
 } from "../shared/startup-routes.ts";
-import { computeRewrittenTarget, decodeSafe } from "./link-target.ts";
+import { nonBlank } from "../shared/values.ts";
+import { unrewritableInBody } from "./link-target.ts";
 import { rewriteMarkdownBodyLinks } from "./markdown-links.ts";
 
 export type NoteMove = {
@@ -137,17 +137,24 @@ function rewriteReplacedByHeader(
   header: string,
   oldBase: string,
   newBase: string,
-): string {
-  return header.replace(
-    /^(replaced_by:[ \t]*)([^\r\n]*)(\r?)$/m,
+): string | null {
+  let replaced = false;
+  const candidate = header.replace(
+    /^(replaced_by[ \t]*:[ \t]*)([^\r\n]*)(\r?)$/m,
     (full, prefix: string, rest: string, lineEnding: string) => {
       if (parseYamlString(rest) !== oldBase) return full;
       const parts = splitYamlScalarAndTrailing(rest);
       if (parts === null) return full;
       if (parseYamlString(parts.rawScalar) !== oldBase) return full;
+      replaced = true;
       return `${prefix}${parts.quote}${newBase}${parts.quote}${parts.trailing}${lineEnding}`;
     },
   );
+  if (!replaced || candidate === header) return null;
+  const parsed = parseHeader(candidate);
+  return nonBlank(parsed.properties["replaced_by"]) === newBase
+    ? candidate
+    : null;
 }
 
 export type CollectedTargets = {
@@ -211,42 +218,9 @@ function collectExpectedTargets(filedNotes: readonly Note[]): CollectedTargets {
   };
 }
 
-function findWrittenMoveTargets(
-  wikiRoot: string,
-  filedNotes: readonly Note[],
-): ReadonlySet<string> {
-  const moversByTarget = new Map<string, string[]>();
-  const atTarget = new Set<string>();
-  for (const note of filedNotes) {
-    const expected = expectedNotePath(
-      note.family,
-      noteTitle(note),
-      note.path,
-      familyTable,
-    );
-    if (expected.kind === "empty-title") continue;
-    if (note.path === expected.path) {
-      atTarget.add(note.path);
-    } else {
-      pushGrouped(moversByTarget, expected.path, note.path);
-    }
-  }
-  const written = new Set<string>();
-  for (const [targetPath, sources] of moversByTarget) {
-    if (sources.length !== 1) continue;
-    const sourcePath = sources[0];
-    if (sourcePath === undefined || !atTarget.has(targetPath)) continue;
-    if (filesHaveEqualBytes(wikiRoot, sourcePath, targetPath)) {
-      written.add(targetPath);
-    }
-  }
-  return written;
-}
-
 function findCollisions(
   wikiRoot: string,
   collected: CollectedTargets,
-  writtenMoveTargets: ReadonlySet<string>,
 ): string[] {
   const collisions: string[] = [];
   const seenGroups = new Set<string>();
@@ -271,42 +245,12 @@ function findCollisions(
     }
     if (
       !collected.movedMap.has(move.to) &&
-      !writtenMoveTargets.has(move.to) &&
-      pathExistsInWiki(wikiRoot, move.to) &&
-      !filesHaveEqualBytes(wikiRoot, move.from, move.to)
+      pathExistsInWiki(wikiRoot, move.to)
     ) {
       collisions.push(`${move.to} already exists`);
     }
   }
   return collisions;
-}
-
-function unrewritableInBody(
-  originalBody: string,
-  rewrittenBody: string,
-  fromDir: string,
-  toDir: string,
-  movedMap: ReadonlyMap<string, string>,
-): string[] {
-  const beforeTargets = linkTargets(originalBody);
-  const afterTargets = linkTargets(rewrittenBody);
-  const missing = new Set<string>();
-  for (let index = 0; index < beforeTargets.length; index += 1) {
-    const item = beforeTargets[index];
-    if (item === undefined) continue;
-    const rewritten = computeRewrittenTarget(
-      item.target,
-      fromDir,
-      toDir,
-      movedMap,
-    );
-    if (rewritten === null) continue;
-    const expected = decodeSafe(rewritten);
-    if (afterTargets[index]?.target !== expected) {
-      missing.add(item.target);
-    }
-  }
-  return [...missing];
 }
 
 export function rewriteStartupFile(
@@ -364,7 +308,7 @@ export function planSingleFile(
         note.replacedBy,
         nextBase,
       );
-      if (updatedHeader !== nextHeader) {
+      if (updatedHeader !== null) {
         nextHeader = updatedHeader;
         rewrites.push({
           path,
@@ -372,6 +316,8 @@ export function planSingleFile(
           from: note.replacedBy,
           to: nextBase,
         });
+      } else {
+        unrewritable.push({ path, target: `replaced_by: "${nextBase}"` });
       }
     }
   }
@@ -408,13 +354,31 @@ export function finishNoteNamePlan(
   alreadyRewrittenPaths: readonly string[],
 ): NoteNamePlanResult {
   if (unrewritable.length > 0) {
-    const detail = unrewritable
-      .map((item) => `${item.path}: ${item.target}`)
-      .join("; ");
+    const replacedByItems = unrewritable.filter((item) =>
+      item.target.startsWith("replaced_by: "),
+    );
+    const linkItems = unrewritable.filter(
+      (item) => !item.target.startsWith("replaced_by: "),
+    );
+    const parts: string[] = [];
+    if (linkItems.length > 0) {
+      const detail = linkItems
+        .map((item) => `${item.path}: ${item.target}`)
+        .join("; ");
+      parts.push(
+        `Unrewritable links must be written as inline Markdown links before renaming: ${detail}.`,
+      );
+    }
+    if (replacedByItems.length > 0) {
+      const detail = replacedByItems
+        .map((item) => `${item.path}: write ${item.target} on one line`)
+        .join("; ");
+      parts.push(`Unrewritable replaced_by property: ${detail}.`);
+    }
     return {
       kind: "refused",
       causeCode: "DOMAIN_NOTE_NAME_LINK_UNREWRITABLE",
-      message: `Unrewritable links must be written as inline Markdown links before renaming: ${detail}.`,
+      message: parts.join(" "),
     };
   }
   return {
@@ -432,12 +396,7 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
   const filedNotes = readRecords(wikiRoot).filter(
     (note) => folderOf(note.path) !== familyTable.unfiledFolder,
   );
-  const writtenMoveTargets = findWrittenMoveTargets(wikiRoot, filedNotes);
-  const effectiveNotes =
-    writtenMoveTargets.size === 0
-      ? filedNotes
-      : filedNotes.filter((note) => !writtenMoveTargets.has(note.path));
-  const collected = collectExpectedTargets(effectiveNotes);
+  const collected = collectExpectedTargets(filedNotes);
   if (collected.emptyTitlePaths.length > 0) {
     return {
       kind: "refused",
@@ -445,7 +404,7 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
       message: `Title gives an empty slug for: ${collected.emptyTitlePaths.join(", ")}.`,
     };
   }
-  const collisions = findCollisions(wikiRoot, collected, writtenMoveTargets);
+  const collisions = findCollisions(wikiRoot, collected);
   if (collisions.length > 0) {
     return {
       kind: "refused",
@@ -470,7 +429,6 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
     wikiRoot,
     familyTable.unfiledFolder,
   )) {
-    if (writtenMoveTargets.has(path)) continue;
     planSingleFile(
       path,
       rawText,

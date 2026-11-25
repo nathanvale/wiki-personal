@@ -1,4 +1,6 @@
-import { computeRewrittenTarget } from "./link-target.ts";
+import { renderedLinkInspection } from "../shared/link-targets.ts";
+import { computeRewrittenTarget, isVerifiedLinkEdit } from "./link-target.ts";
+import type { CandidateLinkEdit } from "./link-target.ts";
 
 export type LinkRewriteEntry = {
   readonly from: string;
@@ -278,14 +280,13 @@ type RewriteContext = {
   readonly fromDir: string;
   readonly toDir: string;
   readonly movedMap: ReadonlyMap<string, string>;
-  readonly rewrites: LinkRewriteEntry[];
+  readonly candidates: CandidateLinkEdit[];
 };
 
-type StepResult = { readonly chunk: string; readonly nextIndex: number };
+type StepResult = { readonly nextIndex: number };
 
 function rewriteDestinationSpan(
   text: string,
-  chunkStart: number,
   chunkEnd: number,
   span: DestinationSpan,
   ctx: RewriteContext,
@@ -297,17 +298,15 @@ function rewriteDestinationSpan(
     ctx.toDir,
     ctx.movedMap,
   );
-  if (nextDest === null) {
-    return { chunk: text.slice(chunkStart, chunkEnd), nextIndex: chunkEnd };
+  if (nextDest !== null) {
+    ctx.candidates.push({
+      start: span.rawStart,
+      end: span.rawEnd,
+      from: rawDest,
+      to: nextDest,
+    });
   }
-  ctx.rewrites.push({ from: rawDest, to: nextDest });
-  return {
-    chunk:
-      text.slice(chunkStart, span.rawStart) +
-      nextDest +
-      text.slice(span.rawEnd, chunkEnd),
-    nextIndex: chunkEnd,
-  };
+  return { nextIndex: chunkEnd };
 }
 
 function advanceToRefDestination(
@@ -346,7 +345,7 @@ function tryRewriteRefDef(
   const lineEnd =
     span === null ? null : refDefLineEnd(text, span.afterDestination);
   if (span === null || lineEnd === null) return null;
-  return rewriteDestinationSpan(text, lineStart, lineEnd, span, ctx);
+  return rewriteDestinationSpan(text, lineEnd, span, ctx);
 }
 
 function tryRewriteInlineLink(
@@ -362,7 +361,7 @@ function tryRewriteInlineLink(
   if (span === null) return null;
   const closeEnd = skipOptionalTitleAndClose(text, span.afterDestination);
   if (closeEnd === null) return null;
-  return rewriteDestinationSpan(text, openParenIndex, closeEnd, span, ctx);
+  return rewriteDestinationSpan(text, closeEnd, span, ctx);
 }
 
 type LineState = {
@@ -397,10 +396,7 @@ function tryStepAtLineStart(
   const current = lineAt(body, index);
   if (/^[ \t]*$/.test(current.line)) {
     state.canStartIndentedCode = true;
-    return {
-      chunk: body.slice(index, current.nextIndex),
-      nextIndex: current.nextIndex,
-    };
+    return { nextIndex: current.nextIndex };
   }
   if (state.canStartIndentedCode) {
     const afterCode = skipIndentedCodeBlock(
@@ -410,13 +406,13 @@ function tryStepAtLineStart(
     );
     if (afterCode !== null) {
       state.canStartIndentedCode = true;
-      return { chunk: body.slice(index, afterCode), nextIndex: afterCode };
+      return { nextIndex: afterCode };
     }
   }
   const afterFence = skipFencedBlock(body, index);
   if (afterFence !== null) {
     state.canStartIndentedCode = true;
-    return { chunk: body.slice(index, afterFence), nextIndex: afterFence };
+    return { nextIndex: afterFence };
   }
   const refDef = tryRewriteRefDef(body, index, ctx);
   if (refDef !== null) {
@@ -434,12 +430,10 @@ function tryStepInline(
 ): StepResult | null {
   if (body.startsWith("<!--", index)) {
     const close = body.indexOf("-->", index + 4);
-    const end = close === -1 ? body.length : close + 3;
-    return { chunk: body.slice(index, end), nextIndex: end };
+    return { nextIndex: close === -1 ? body.length : close + 3 };
   }
   if (body[index] === "`") {
-    const end = skipCodeSpan(body, index);
-    return { chunk: body.slice(index, end), nextIndex: end };
+    return { nextIndex: skipCodeSpan(body, index) };
   }
   if (
     body[index] === "]" &&
@@ -447,9 +441,7 @@ function tryStepInline(
     body[index - 1] !== "\\"
   ) {
     const inline = tryRewriteInlineLink(body, index + 1, ctx);
-    if (inline !== null) {
-      return { chunk: `]${inline.chunk}`, nextIndex: inline.nextIndex };
-    }
+    if (inline !== null) return inline;
   }
   return null;
 }
@@ -460,13 +452,12 @@ export function rewriteMarkdownBodyLinks(
   toDir: string,
   movedMap: ReadonlyMap<string, string>,
 ): RewriteBodyResult {
-  const rewrites: LinkRewriteEntry[] = [];
-  const ctx: RewriteContext = { fromDir, toDir, movedMap, rewrites };
+  const candidates: CandidateLinkEdit[] = [];
+  const ctx: RewriteContext = { fromDir, toDir, movedMap, candidates };
   const state: LineState = {
     canStartIndentedCode: true,
     listContentIndent: 0,
   };
-  const parts: string[] = [];
   let index = 0;
   while (index < body.length) {
     const lineStep =
@@ -474,13 +465,25 @@ export function rewriteMarkdownBodyLinks(
         ? tryStepAtLineStart(body, index, ctx, state)
         : null;
     const step = lineStep ?? tryStepInline(body, index, ctx);
-    if (step !== null) {
-      parts.push(step.chunk);
-      index = step.nextIndex;
-    } else {
-      parts.push(body[index] ?? "");
-      index += 1;
-    }
+    index = step === null ? index + 1 : step.nextIndex;
   }
+  if (candidates.length === 0) return { text: body, rewrites: [] };
+  const before = renderedLinkInspection(body);
+  const rewrites: LinkRewriteEntry[] = [];
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const candidate of candidates) {
+    if (candidate.start < cursor) continue;
+    if (
+      !isVerifiedLinkEdit(body, before, candidate, fromDir, toDir, movedMap)
+    ) {
+      continue;
+    }
+    parts.push(body.slice(cursor, candidate.start), candidate.to);
+    cursor = candidate.end;
+    rewrites.push({ from: candidate.from, to: candidate.to });
+  }
+  if (rewrites.length === 0) return { text: body, rewrites: [] };
+  parts.push(body.slice(cursor));
   return { text: parts.join(""), rewrites };
 }
