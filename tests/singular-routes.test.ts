@@ -381,14 +381,9 @@ test("package.json check:notes runs the singular note check route and passes", (
   expect(ran.stderr.toString()).toBe("");
 });
 
-function stripRunIdAndAvailablePaths(
-  stdout: string,
-  isNoteCheck: boolean,
-): string {
+function stripRunId(stdout: string, isNoteCheck: boolean): string {
   const { runId } = readEnvelopeResult(stdout);
-  const stripped = stdout
-    .replace(`"runId":"${runId}",`, "")
-    .replace(/,"availablePaths":\[[^\]]*\]/, "");
+  const stripped = stdout.replace(`"runId":"${runId}",`, "");
   return isNoteCheck
     ? normalizeNoteCheckText(stripped).replaceAll(
         /"file":"[^"]+\.jsonl"/g,
@@ -397,7 +392,7 @@ function stripRunIdAndAvailablePaths(
     : stripped;
 }
 
-test("every singular route matches its pinned envelope stdout byte for byte apart from runId and availablePaths", () => {
+test("every singular route matches its pinned envelope stdout byte for byte apart from runId", () => {
   const fixtures = makeFixtures();
   const fixturesDir = join(root, "tests/fixtures/main-route-envelopes");
 
@@ -408,10 +403,7 @@ test("every singular route matches its pinned envelope stdout byte for byte apar
       "utf8",
     );
     const isNoteCheck = spec.identity === "wiki-personal.note.check";
-    const expectedStripped = stripRunIdAndAvailablePaths(
-      expectedStdout,
-      isNoteCheck,
-    );
+    const expectedStripped = stripRunId(expectedStdout, isNoteCheck);
 
     const ran = runCli([...spec.route, ...args, "--json"], env);
     expect({ route: spec.route, exitCode: ran.exitCode }).toEqual({
@@ -419,8 +411,6 @@ test("every singular route matches its pinned envelope stdout byte for byte apar
       exitCode: 0,
     });
     expect(ran.stderr).toBe("");
-    expect(stripRunIdAndAvailablePaths(ran.stdout, isNoteCheck)).toBe(
-      expectedStripped,
-    );
+    expect(stripRunId(ran.stdout, isNoteCheck)).toBe(expectedStripped);
   }
 });
