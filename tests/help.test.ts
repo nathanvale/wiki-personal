@@ -22,7 +22,9 @@ const kernelOwned = [
   "wiki-personal.command-discovery",
   "wiki-personal.discovery",
   "wiki-personal.dispatch",
+  "wiki-personal.full-discovery",
   "wiki-personal.help",
+  "wiki-personal.version",
 ];
 
 function readCommandSummary(
