@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../families/rules.ts";
+import type { Family, FamilyTable } from "../family/rules.ts";
 import { googleContactSources } from "../shared/contact-handles.ts";
 import { normalized } from "../shared/markdown-files.ts";
 import { slugFromTitle } from "../shared/note-name.ts";

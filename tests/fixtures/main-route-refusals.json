@@ -165,9 +165,9 @@
     "exitCode": 3,
     "commandIdentity": "wiki-personal.note.check",
     "causeCode": "DOMAIN_NOTES_UNMAPPED_RULE",
-    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_UNMAPPED_RULE] unmapped rumdl rule (1):\n  - [note] wiki/people/ada.md:1 [MD999] Synthetic rule\n    Repair: Unmapped rumdl rule MD999: Synthetic rule. Add a mapping for MD999 in src/notes/rules.ts and fix the note.",
-    "repairAction": "Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run note check again.",
+    "message": "1 Markdown finding in 1 file across 1 group:\n[DOMAIN_NOTES_UNMAPPED_RULE] unmapped rumdl rule (1):\n  - [note] wiki/people/ada.md:1 [MD999] Synthetic rule\n    Repair: Unmapped rumdl rule MD999: Synthetic rule. Add a mapping for MD999 in src/note/rules.ts and fix the note.",
+    "repairAction": "Add a repair mapping for the reported rumdl rule in src/note/rules.ts and fix the note, then run note check again.",
     "nextKind": "instruction",
-    "nextText": "Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run note check again."
+    "nextText": "Add the missing rule mapping in src/note/rules.ts, fix the finding, and run note check again."
   }
 }

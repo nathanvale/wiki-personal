@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { familyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
 import {
   blockingParentPath,
   folderOf,

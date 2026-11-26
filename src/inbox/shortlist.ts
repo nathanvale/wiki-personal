@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
 import { inboxShortlist } from "./shortlist-groups.ts";
 import { isWikiRoot, readFolderNotes } from "../shared/markdown-files.ts";
 import {

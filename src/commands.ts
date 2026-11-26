@@ -1,25 +1,25 @@
 import { command, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
-import { contactCheckCommand } from "./contacts/check.ts";
-import { duplicateCheck } from "./duplicates/check.ts";
+import { contactCheckCommand } from "./contact/check.ts";
+import { duplicateCheck } from "./duplicate/check.ts";
 import { evidenceCheck } from "./evidence/check.ts";
-import { familyCheck } from "./families/check.ts";
-import { familyDrift } from "./families/drift.ts";
-import { familyList } from "./families/list.ts";
-import { familyRender } from "./families/render.ts";
+import { familyCheck } from "./family/check.ts";
+import { familyDrift } from "./family/drift.ts";
+import { familyList } from "./family/list.ts";
+import { familyRender } from "./family/render.ts";
 import { filingCommands } from "./filing/plan.ts";
-import { recordFind } from "./find/record.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
+import { noteCheck } from "./note/check.ts";
 import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
 import {
   noteNameApplyIdentity,
   unfinishedCaseForOperation,
 } from "./note-name/unfinished.ts";
-import { noteCheck } from "./notes/check.ts";
-import { renamePlan } from "./renames/plan.ts";
-import { sectionHistoryCommand } from "./sections/history.ts";
+import { recordFind } from "./record/record.ts";
+import { renamePlan } from "./rename/plan.ts";
+import { sectionHistoryCommand } from "./section/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;

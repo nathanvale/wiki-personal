@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { familyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
 import { parseHeader, readFolderNotes } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";
 import type { Gog, GogRefusal } from "./gog.ts";

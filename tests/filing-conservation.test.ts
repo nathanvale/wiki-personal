@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/families/rules.ts";
+import { familyTable } from "../src/family/rules.ts";
 import { readObjectArray, readString } from "./support/json.ts";
 import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 

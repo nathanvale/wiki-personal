@@ -1,5 +1,5 @@
-import { familyTable } from "../families/rules.ts";
-import type { Family, FamilyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
+import type { Family, FamilyTable } from "../family/rules.ts";
 import { isoDate } from "./ledgers.ts";
 import {
   bodyOf,

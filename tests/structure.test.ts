@@ -18,7 +18,7 @@ test("only four reader files read from disk, so every rule can be judged on data
     /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
-    "src/families/gate-policy.ts",
+    "src/family/gate-policy.ts",
     "src/filing/contained-note.ts",
     "src/shared/ledgers.ts",
     "src/shared/markdown-files.ts",

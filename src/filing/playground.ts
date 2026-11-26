@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../families/rules.ts";
+import type { Family, FamilyTable } from "../family/rules.ts";
 import { isoDate } from "../shared/ledgers.ts";
 import {
   asWritten,

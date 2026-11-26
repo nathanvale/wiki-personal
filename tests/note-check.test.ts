@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { groupFindings } from "../src/notes/rules.ts";
+import { groupFindings } from "../src/note/rules.ts";
 import {
   parseJson,
   parseJsonRecord,
@@ -373,7 +373,7 @@ test("refuses through real rumdl when settings enable an unknown rule", () => {
   expect(envelope.message).toMatch(/Repair:.*MD999/);
 });
 
-test("every rule enabled in the effective rumdl configuration is known to rumdl and has a repair mapping in src/notes/rules.ts", () => {
+test("every rule enabled in the effective rumdl configuration is known to rumdl and has a repair mapping in src/note/rules.ts", () => {
   const rumdl = join(root, "node_modules/.bin/rumdl");
   const configRun = Bun.spawnSync(
     [

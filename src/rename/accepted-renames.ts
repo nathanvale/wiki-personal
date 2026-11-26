@@ -1,5 +1,5 @@
-import { renames } from "../families/rules.ts";
-import type { Rename } from "../families/rules.ts";
+import { renames } from "../family/rules.ts";
+import type { Rename } from "../family/rules.ts";
 import type { MarkdownFile, RenameInputs } from "../shared/markdown-files.ts";
 
 export type PlannedChange = {
