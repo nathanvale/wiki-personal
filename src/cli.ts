@@ -5,8 +5,8 @@ import { diagnosticsAddon } from "agent-cli-kernel/addons/diagnostics";
 import { programsAddon } from "agent-cli-kernel/addons/programs";
 import { stateAddon } from "agent-cli-kernel/addons/state";
 import { commandsFor } from "./commands.ts";
-import { useContactsEnvironment } from "./contacts/gog.ts";
-import { useNoteCheckEnvironment } from "./notes/check-environment.ts";
+import { useContactsEnvironment } from "./contact/gog.ts";
+import { useNoteCheckEnvironment } from "./note/check-environment.ts";
 import { wikiCauses } from "./shared/causes.ts";
 import { usePathParser } from "./shared/program-path.ts";
 

@@ -1,5 +1,5 @@
 import { planRenames } from "./accepted-renames.ts";
-import { renames } from "../families/rules.ts";
+import { renames } from "../family/rules.ts";
 import { readRenameInputs } from "../shared/markdown-files.ts";
 import { wikiInput, wikiReadCommand } from "../shared/wiki-command.ts";
 

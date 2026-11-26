@@ -1,4 +1,4 @@
-import { familyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
 import type { Ledgers, Source } from "../shared/ledgers.ts";
 import { normalized } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";

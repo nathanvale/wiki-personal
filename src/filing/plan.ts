@@ -1,6 +1,6 @@
 import { posix, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../families/rules.ts";
+import { familyTable } from "../family/rules.ts";
 import { isPlaygroundNote, planPlaygroundFiling } from "./playground.ts";
 import type { FilingPlan } from "./playground.ts";
 import { checkRecord } from "../shared/check-record.ts";

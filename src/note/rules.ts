@@ -349,7 +349,7 @@ export function groupFindings(
       mapped?.group ?? "DOMAIN_NOTES_UNMAPPED_RULE";
     const repair =
       mapped === undefined
-        ? `Unmapped rumdl rule ${finding.rule}: ${finding.message}. Add a mapping for ${finding.rule} in src/notes/rules.ts and fix the note.`
+        ? `Unmapped rumdl rule ${finding.rule}: ${finding.message}. Add a mapping for ${finding.rule} in src/note/rules.ts and fix the note.`
         : mapped.repair;
     const path = relativeNotePath(wikiRoot, finding.file);
     const entry: MappedNoteFinding = {

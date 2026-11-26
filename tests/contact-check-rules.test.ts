@@ -4,7 +4,7 @@ import {
   groupWithoutSource,
   groupWithSource,
   searchQuery,
-} from "../src/contacts/rules.ts";
+} from "../src/contact/rules.ts";
 
 const withSourceRows = [
   ["Ada Lovelace", "Ada Lovelace", "agree"],

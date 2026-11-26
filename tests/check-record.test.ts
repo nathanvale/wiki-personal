@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/families/rules.ts";
+import { familyTable } from "../src/family/rules.ts";
 import { checkRecord } from "../src/shared/check-record.ts";
 import { parseNote } from "../src/shared/markdown-files.ts";
 import { readRecordArray, readString } from "./support/json.ts";

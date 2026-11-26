@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { rumdlFileBatches } from "../src/notes/rumdl-runs.ts";
+import { rumdlFileBatches } from "../src/note/rumdl-runs.ts";
 import {
   makeFakeRumdl,
   pathsGivenToRumdl,

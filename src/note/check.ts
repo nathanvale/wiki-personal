@@ -181,11 +181,11 @@ const noteCheckStations = [
     causeCode: "DOMAIN_NOTES_UNMAPPED_RULE",
     trigger:
       "rumdl reported a rule that does not yet have a wiki repair mapping.",
-    repairAction: `Add a repair mapping for the reported rumdl rule in src/notes/rules.ts and fix the note, then run ${canonicalRouteNames.noteCheck} again.`,
+    repairAction: `Add a repair mapping for the reported rumdl rule in src/note/rules.ts and fix the note, then run ${canonicalRouteNames.noteCheck} again.`,
     guidance: {
       next: {
         kind: "instruction",
-        text: `Add the missing rule mapping in src/notes/rules.ts, fix the finding, and run ${canonicalRouteNames.noteCheck} again.`,
+        text: `Add the missing rule mapping in src/note/rules.ts, fix the finding, and run ${canonicalRouteNames.noteCheck} again.`,
       },
     },
     independentObservable: `${noteCheckIdentity}:unmapped-rule`,
