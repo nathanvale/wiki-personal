@@ -13,7 +13,7 @@ ADR-0011 (`dotfiles: docs/adr/0011-native-harness-browsers.md`): `browser-use`,
 
 For approved unattended website login in Pi, Claude Code or Codex, use the
 dedicated Agent Browser route owned by the
-1Password login reference (`dotfiles: config/agents/plugins/personal/library/one-password/references/agent-browser.md`).
+1Password login reference (`$HOME/code/skills-private/skills/engineering/one-password/references/agent-browser.md`).
 ADR-0015 (`dotfiles: docs/adr/0015-shared-unattended-browser-credentials.md`) records this
 exception. Keep ordinary personal Chrome work on the native surface below.
 
@@ -30,7 +30,7 @@ exception. Keep ordinary personal Chrome work on the native surface below.
   connect Chrome. `@Browser` has none of his sessions, so it is not a
   substitute for signed-in work.
 - A skill that names its own surface keeps it. The
-  timesheets workflow (`dotfiles: config/agents/plugins/personal/library/timesheets/SKILL.md`)
+  timesheets workflow (`$HOME/code/skills-private/skills/productivity/timesheets/SKILL.md`)
   uses its dedicated Agent Browser session for approved login, draft preparation,
   screenshot review and separately approved submission.
 
@@ -38,7 +38,7 @@ exception. Keep ordinary personal Chrome work on the native surface below.
 
 - Nathan completes sign-in unless he has authorised the workflow's
   exact allowlisted username/password login. That scoped exception is owned by
-  one-password login reference (`dotfiles: config/agents/plugins/personal/library/one-password/references/browser-login.md`).
+  one-password login reference (`$HOME/code/skills-private/skills/engineering/one-password/references/browser-login.md`).
   CAPTCHA, MFA, passkey, device-trust and recovery remain human handoffs.
 - Stay in the visible task tab, plus a child tab the task workflow opens in
   the same native browser.

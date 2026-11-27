@@ -341,74 +341,62 @@ scp "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.tar.gz" \
   "$DOTFILES_VM_SSH_TARGET:/tmp/"
 ```
 
-In the guest, derive the candidate from the one transferred archive, verify its
-SHA-256, and extract it into the repository directory:
+In the guest, verify the SHA-256 of the `git archive` created from the `setup`
+commit (`git archive --format=tar.gz --prefix=setup/ -o setup-<sha>.tar.gz <sha>`
+on the host, mounted read-only or copied into the guest) and unpack it into
+`$HOME/code/setup`:
 
 ```bash
-set -- /tmp/dotfiles-*.tar.gz
-[[ "$#" -eq 1 && -f "$1" ]] || {
-  printf 'expected exactly one candidate archive\n' >&2
-  exit 1
-}
-candidate_archive="$1"
-candidate_name="${candidate_archive##*/}"
-export DOTFILES_CANDIDATE="${candidate_name#dotfiles-}"
-DOTFILES_CANDIDATE="${DOTFILES_CANDIDATE%.tar.gz}"
-[[ "$DOTFILES_CANDIDATE" =~ ^[0-9a-f]{40}$ ]] || {
-  printf 'candidate archive does not name one full commit\n' >&2
-  exit 1
-}
-
-cd /tmp
-shasum -a 256 -c "dotfiles-$DOTFILES_CANDIDATE.tar.gz.sha256"
-rm -rf "$HOME/code/dotfiles"
-mkdir -p "$HOME/code/dotfiles"
-tar -xzf "$candidate_archive" -C "$HOME/code/dotfiles"
-test -x "$HOME/code/dotfiles/setup.sh"
+archive="/Volumes/My Shared Files/proof/setup-${SETUP_CANDIDATE}.tar.gz"
+shasum -a 256 "$archive" | grep -q "$SETUP_ARCHIVE_SHA256"
+mkdir -p "$HOME/code"
+test ! -e "$HOME/code/setup"
+tar -xzf "$archive" -C "$HOME/code"
+test -x "$HOME/code/setup/install.sh"
 ```
 
-`git archive` places repository files at the archive root unless it was created
-with `--prefix`. Extracting it directly into `~/code` scatters those files one
-directory too high and invalidates the clone. Do not repair that clone in
-place. Do not mount the host home directory or a live checkout into the guest.
+Because the archive is created with `--prefix=setup/`, extracting into
+`$HOME/code` creates `$HOME/code/setup` cleanly. Do not mount the host home
+directory or a live checkout into the guest.
 
-Capture the baseline inventory before setup. Then run the first setup from the
-extracted source and retain the complete log and exit code:
+Capture the baseline inventory before setup. Then run `./install.sh` in a login
+zsh shell from `$HOME/code/setup`:
 
 ```bash
-cd "$HOME/code/dotfiles"
-set -o pipefail
-./setup.sh --desktop 2>&1 | tee "$HOME/setup-first.log"
-setup_status=$?
-printf 'setup_first_exit=%s\n' "$setup_status"
-exit "$setup_status"
+zsh -lc 'cd "$HOME/code/setup" && ./install.sh'
 ```
 
-Keep `pipefail` enabled so `tee` cannot hide a setup failure. If a harness reads
-the per-command array instead, zsh exposes `pipestatus` and Bash exposes
-`PIPESTATUS`; use the array owned by the shell that actually runs the command.
-Do not assign the result to lowercase `status` in zsh because it is a read-only
-special parameter. Use a name such as `setup_exit` and preserve the outer exit:
+`./install.sh` installs the pinned `mise` into `~/.local/bin/mise`, installs
+`bun` and repository dependencies, and invokes `setup install`. Because `setup`
+is not on `PATH` after bootstrap, run subsequent commands through
+`~/.local/bin/mise exec -- bun run src/cli.ts`:
 
-```zsh
-./setup.sh --desktop 2>&1 | tee "$HOME/setup-first.log"
-setup_exit=${pipestatus[1]}
-printf 'setup_first_exit=%s\n' "$setup_exit"
-exit "$setup_exit"
+```bash
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop'
 ```
 
-The retained first-setup log must show each package-bundle attempt, its exit
-status, and whether the one automatic retry succeeded. Copy those ordered
-attempt records into the per-run manifest. If both attempts fail, the clone
-fails; do not run a third bundle attempt, resume setup, or repair that clone in
-place.
+When the base image already has `~/.zprofile` (or `~/.gitconfig`), `install`
+refuses with exit 3 (`DOMAIN_SETUP_INSTALL_CONFLICT`). Inspect `--json` for the
+repair line, then re-run with `--backup` to back up conflicting regular files
+before linking:
+
+```bash
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop --backup --json'
+```
+
+After `install --profile desktop` succeeds, run `setup check` and `setup plan`:
+
+```bash
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json'
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts plan --profile desktop --json'
+```
 
 After the first setup, measure ownership inside the intended interactive login
 shell:
 
 ```bash
 /bin/zsh -lic '
-  cd "$HOME/code/dotfiles" || exit 1
+  cd "$HOME/code/setup" || exit 1
   git_path="$(command -v git 2>/dev/null || true)"
   [[ "$git_path" == "/usr/bin/git" ]] || {
     printf "expected Git at /usr/bin/git, got %s\n" "${git_path:-unavailable}" >&2
