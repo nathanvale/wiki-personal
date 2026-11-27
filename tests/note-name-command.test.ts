@@ -96,6 +96,7 @@ function ac05FixtureFiles(): Record<string, string> {
     "wiki/reference/peer-note.md": [
       "---",
       "family: reference",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Peer note staying in reference."',
       "---",
@@ -112,6 +113,7 @@ function ac05FixtureFiles(): Record<string, string> {
     "wiki/systems/runbook.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Runbook linking to the moved note."',
       "---",

@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-09-11"
 tags: [vault-pilot]
 summary: "Choose the owner before the first write or move. The current working directory does not acquire ownership because a session started there."
 ---
 
 # Work Placement
+
+Source: `dotfiles@51609b76:docs/agents/work-placement.md`
 
 Choose the owner before the first write or move. The current working directory
 does not acquire ownership because a session started there.

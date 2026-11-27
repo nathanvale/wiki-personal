@@ -12,9 +12,9 @@ import type { Note } from "./markdown-files.ts";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
 import { absoluteLinkTargets } from "./link-targets.ts";
 import {
+  createdFindings,
   crossRecordNameFindings,
   noteNameFindings,
-  researchCreatedFindings,
 } from "./note-name.ts";
 
 type FamilyFindingKind =
@@ -418,7 +418,7 @@ export function checkRecord(note: Note, table: FamilyTable): Finding[] {
     ...contactBodyFindings(note, family, table),
     ...absoluteLinkFindings(note),
     ...noteNameFindings(note, folder, table),
-    ...researchCreatedFindings(note, family?.family),
+    ...createdFindings(note),
   ];
 }
 
