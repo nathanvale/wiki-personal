@@ -74,7 +74,6 @@ test("killed mid-run, then a destination hand-edited, then rerun refuses with DO
   const stateHome = wikiFixture({});
 
   const killed = await killApplyAtPausePoint(fixture, stateHome, "destination");
-  expect(killed.reached).toBe(true);
   expect(killed.exitCode).not.toBe(0);
 
   const placed = notes.find((note) => existsSync(join(fixture, note.to)));
@@ -114,7 +113,6 @@ test("killed mid-run, then an unrelated file placed at a planned destination, th
   const stateHome = wikiFixture({});
 
   const killed = await killApplyAtPausePoint(fixture, stateHome, "stage");
-  expect(killed.reached).toBe(true);
   expect(killed.exitCode).not.toBe(0);
 
   const unplaced = [...notes]

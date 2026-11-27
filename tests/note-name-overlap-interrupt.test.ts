@@ -151,15 +151,11 @@ function assertNamedOriginals(
 async function runOverlapScenario(scenario: OverlapScenario): Promise<void> {
   const fixture = wikiFixture(scenario.files);
   const stateHome = wikiFixture({});
-  const { reached, exitCode: killedExitCode } = await killApplyAtPausePoint(
+  const { exitCode: killedExitCode } = await killApplyAtPausePoint(
     fixture,
     stateHome,
     "stage",
   );
-  expect({ scenario: scenario.name, reached }).toEqual({
-    scenario: scenario.name,
-    reached: true,
-  });
   expect(killedExitCode).not.toBe(0);
 
   const snapshotAfterKill = wikiSnapshot(fixture);

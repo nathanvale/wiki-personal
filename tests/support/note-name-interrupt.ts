@@ -114,28 +114,35 @@ export function wikiSnapshot(folder: string): readonly string[] {
 
 const readyTimeoutMilliseconds = 10_000;
 
+type ReadyWaitResult =
+  | { readonly status: "reached" }
+  | { readonly status: "ended"; readonly stderr: string }
+  | { readonly status: "timed-out"; readonly stderr: string };
+
 async function waitForReadyMarker(
   stream: ReadableStream<Uint8Array>,
-): Promise<boolean> {
+): Promise<ReadyWaitResult> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffered = "";
-  const readLoop = async (): Promise<boolean> => {
+  const readLoop = async (): Promise<ReadyWaitResult> => {
     for (;;) {
       const chunk = await reader.read();
-      if (chunk.done) return false;
+      if (chunk.done) {
+        buffered += decoder.decode();
+        return { status: "ended", stderr: buffered };
+      }
       buffered += decoder.decode(chunk.value, { stream: true });
-      if (buffered.includes(readyMarker)) return true;
+      if (buffered.includes(readyMarker)) {
+        return { status: "reached" };
+      }
     }
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<boolean>((_resolve, reject) => {
+  const timeout = new Promise<ReadyWaitResult>((resolve) => {
     timer = setTimeout(() => {
-      reject(
-        new Error(
-          `note-name apply did not reach interrupt pause point within ${readyTimeoutMilliseconds} ms`,
-        ),
-      );
+      buffered += decoder.decode();
+      resolve({ status: "timed-out", stderr: buffered });
     }, readyTimeoutMilliseconds);
   });
   try {
@@ -150,7 +157,7 @@ export async function killApplyAtPausePoint(
   fixture: string,
   stateHome: string,
   pausePoint: InterruptPausePoint,
-): Promise<{ readonly reached: boolean; readonly exitCode: number | null }> {
+): Promise<{ readonly exitCode: number | null }> {
   const child = Bun.spawn(
     [
       "bun",
@@ -175,15 +182,29 @@ export async function killApplyAtPausePoint(
       detached: true,
     },
   );
-  let reached: boolean;
-  let exitCode: number | null;
   try {
-    reached = await waitForReadyMarker(child.stderr);
-    stopProcess(child.pid, true, "SIGKILL");
-    exitCode = await child.exited;
+    const waitResult = await waitForReadyMarker(child.stderr);
+    if (waitResult.status === "reached") {
+      stopProcess(child.pid, true, "SIGKILL");
+      const exitCode = await child.exited;
+      return { exitCode };
+    }
+    if (waitResult.status === "timed-out") {
+      stopProcess(child.pid, true, "SIGKILL");
+    }
+    const exitCode = await child.exited;
+    const stderrText = waitResult.stderr.trim();
+    const stderrDetail = stderrText === "" ? "(empty)" : stderrText;
+    if (waitResult.status === "timed-out") {
+      throw new Error(
+        `note-name apply did not reach interrupt pause point "${pausePoint}" within ${readyTimeoutMilliseconds} ms (exitCode=${String(exitCode)}): stderr=${stderrDetail}`,
+      );
+    }
+    throw new Error(
+      `note-name apply exited before reaching interrupt pause point "${pausePoint}" (exitCode=${String(exitCode)}): stderr=${stderrDetail}`,
+    );
   } finally {
     stopProcess(child.pid, true, "SIGKILL");
     await child.exited;
   }
-  return { reached, exitCode };
 }
