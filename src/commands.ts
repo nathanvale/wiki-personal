@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { command, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { contactCheckCommand } from "./contact/check.ts";
@@ -10,7 +11,7 @@ import { familyRender } from "./family/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
-import { noteCheck } from "./note/check.ts";
+import { noteCheckFor } from "./note/check.ts";
 import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
 import {
@@ -143,6 +144,8 @@ function statusCommand(state?: StateAddon) {
   });
 }
 
+const repoRoot = resolve(import.meta.dirname, "..");
+
 const readOnlyCommands = [
   familyList,
   familyRender,
@@ -156,7 +159,7 @@ const readOnlyCommands = [
   recordFind,
   sectionHistoryCommand,
   inboxShortlistCommand,
-  noteCheck,
+  noteCheckFor("wiki-personal", repoRoot),
   contactCheckCommand,
 ] as const;
 
