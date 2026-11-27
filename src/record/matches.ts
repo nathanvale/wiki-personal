@@ -1,4 +1,5 @@
 import { familyTable } from "../family/rules.ts";
+import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import type { Ledgers, Source } from "../shared/ledgers.ts";
 import { normalized } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";
@@ -35,7 +36,7 @@ function names(source: Source, query: string): boolean {
 function exactHits(note: Note, query: string, wanted: string): Hit[] {
   const hits: Hit[] = [];
   if (note.recordId === query) hits.push([note.path, "record-id"]);
-  if (note.contactSources.includes(query))
+  if (contactSourcesOf(note).includes(query))
     hits.push([note.path, "contact-source"]);
   if (note.title !== null && normalized(note.title) === wanted)
     hits.push([note.path, "title"]);

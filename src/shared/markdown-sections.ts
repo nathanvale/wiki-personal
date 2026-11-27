@@ -1,4 +1,3 @@
-import { collectContactHandles } from "./contact-handles.ts";
 import {
   dateProperty,
   fieldsOf,
@@ -18,7 +17,7 @@ export type MarkdownFile = {
   readonly replacedBy: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
-  readonly contactSources: readonly string[];
+  readonly headerFields: Readonly<Record<string, unknown>>;
 };
 
 export type Note = MarkdownFile;
@@ -42,7 +41,7 @@ export function parseNote(path: string, text: string): Note {
     replacedBy: nonBlank(properties["replaced_by"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
-    contactSources: collectContactHandles(properties).contactSources,
+    headerFields: properties,
   };
 }
 

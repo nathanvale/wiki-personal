@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { familyTable } from "../family/rules.ts";
+import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import { parseHeader, readFolderNotes } from "../shared/markdown-files.ts";
 import type { Note } from "../shared/markdown-files.ts";
 import type { Gog, GogRefusal } from "./gog.ts";
@@ -118,7 +119,7 @@ function lookUp(gog: Gog, note: Note): Promise<Lookup> {
     path: note.path,
     title: note.title ?? basename(note.path, ".md"),
   };
-  const resources = note.contactSources.flatMap((source) => {
+  const resources = contactSourcesOf(note).flatMap((source) => {
     const resource = googleResourceOf(source);
     return resource === null ? [] : [resource];
   });
