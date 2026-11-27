@@ -100,7 +100,7 @@
       },
       {
         "name": "rules",
-        "patterns": ["src/**/rules.ts"]
+        "patterns": ["src/**/rules.ts", "src/**/causes.ts"]
       },
       {
         "name": "shared",
