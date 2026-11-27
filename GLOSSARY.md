@@ -22,10 +22,6 @@ when the engine runs on it, its ledgers. The engine and Obsidian call it a
 vault.
 _Avoid_: vault, second brain, knowledge base
 
-**Wiki root**:
-The folder that holds one wiki. The CLI's `--wiki` option takes a wiki root.
-_Avoid_: vault, repo; domain home (for a wiki root: a domain home is the repository)
-
 **Wiki folder**:
 The `wiki/` folder inside a wiki root. It holds the family folders, the
 family-free folders and, when present, the ledgers. The engine fixes its name.
@@ -220,33 +216,6 @@ _Avoid_: policy (unqualified), config (for this file), gate (unqualified: the te
 **Finding**:
 One thing a check reports about one path, with a kind and a detail.
 _Avoid_: issue, problem, violation, error
-
-**Note check**:
-The check that runs the pinned rumdl Markdown linter over a wiki root's notes
-and family templates and fails on any Markdown finding. It names each file to
-rumdl, so an ignore file such as `.gitignore` cannot hide one. It leaves out
-the inbox folder and refuses a symlink inside the wiki folder or the
-`templates/` folder.
-_Avoid_: lint (the engine owns Lint), markdown lint
-
-**Checked file**:
-One Markdown file that the note check gave rumdl by name. A file counts when
-it sits under the wiki folder or the `templates/` folder, has an extension that
-rumdl treats as Markdown, such as `.md` or `.markdown` in any case, and is not
-excluded by the rumdl settings file, which excludes the inbox folder. The
-count of checked files is the check's `filesChecked`.
-
-**Markdown finding**:
-A finding of the note check: one rumdl rule that one note or family template
-breaks at one line. The check groups Markdown findings by cause code, and each
-one carries a repair.
-_Avoid_: lint error
-
-**Skipped outside link**:
-A relative link in a checked file whose target lies outside the wiki root,
-such as a link back to an old vault. The note check does not report it as a
-Markdown finding. It lists the link under `externalLinksSkipped` instead.
-_Avoid_: external link (for the skipped link: any web link is external)
 
 **Absolute link**:
 A link or image in a filed record whose target does not move with the wiki: a
