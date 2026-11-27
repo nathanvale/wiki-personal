@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-10-20"
 tags: [vault-pilot]
 summary: "Agent-managed handoff flow, remote loopback return rules, proof states, and limits for connectors or integrations needing browser consent."
 ---
 
 # Browser Authorization
+
+Source: `dotfiles@465473de:docs/agents/browser-authorization.md`
 
 A connector or integration that needs browser consent (OAuth, device code, or
 another provider-issued link) is an agent-managed handoff. Nathan opens one

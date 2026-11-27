@@ -1,3 +1,4 @@
+import { contactSourcesOf } from "./contact-note-sources.ts";
 import { folderOf, normalized } from "./markdown-files.ts";
 import type { Note } from "./markdown-files.ts";
 
@@ -53,7 +54,7 @@ function recordIdDuplicates(notes: readonly Note[]): DuplicateGroup[] {
 
 function contactSourceDuplicates(notes: readonly Note[]): DuplicateGroup[] {
   const claims = notes.flatMap((note) =>
-    [...new Set(note.contactSources)].map((source) => ({
+    [...new Set(contactSourcesOf(note))].map((source) => ({
       source,
       path: note.path,
     })),

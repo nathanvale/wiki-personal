@@ -58,6 +58,12 @@ function filedPerson(options: {
   );
 }
 
+function datedNote(header: readonly string[], body: string): string {
+  return ["---", 'created: "2026-11-22"', ...header, "---", "", body].join(
+    "\n",
+  );
+}
+
 test("summary rule requires a summary of at most 200 characters on every filed record, exempting wiki/inbox/", () => {
   const missing = filedPerson({ summary: null });
   const blank = filedPerson({ summary: "   " });
@@ -65,24 +71,10 @@ test("summary rule requires a summary of at most 200 characters on every filed r
   const exactLimit = filedPerson({ summary: "a".repeat(200) });
   const archivedMissing = parseNote(
     "wiki/archive/old-lamp.md",
-    [
-      "---",
-      'title: "Old Lamp"',
-      "family: product",
-      "tags: [vault-pilot]",
-      "---",
-      "",
-      "# Old Lamp",
-      "",
-      "## Item",
-      "",
-      "A brass desk lamp.",
-      "",
-      "## Evidence",
-      "",
-      "- [receipt](../../evidence/lamp.pdf)",
-      "",
-    ].join("\n"),
+    datedNote(
+      ['title: "Old Lamp"', "family: product", "tags: [vault-pilot]"],
+      "# Old Lamp\n\n## Item\n\nA brass desk lamp.\n\n## Evidence\n\n- [receipt](../../evidence/lamp.pdf)\n",
+    ),
   );
   const inboxMissing = parseNote(
     "wiki/inbox/raw-draft.md",
@@ -147,25 +139,15 @@ test("person title rule requires first and last name for person records only", (
 
   const petSingleWord = parseNote(
     "wiki/pets/pip.md",
-    [
-      "---",
-      'title: "Pip"',
-      "family: pet",
-      "tags: [vault-pilot]",
-      'summary: "Invented household terrier."',
-      "---",
-      "",
-      "# Pip",
-      "",
-      "## Context",
-      "",
-      "Pip is an invented household dog.",
-      "",
-      "## Evidence",
-      "",
-      "- [vet](../../evidence/vet.pdf)",
-      "",
-    ].join("\n"),
+    datedNote(
+      [
+        'title: "Pip"',
+        "family: pet",
+        "tags: [vault-pilot]",
+        'summary: "Invented household terrier."',
+      ],
+      "# Pip\n\n## Context\n\nPip is an invented household dog.\n\n## Evidence\n\n- [vet](../../evidence/vet.pdf)\n",
+    ),
   );
   expect(checkRecord(petSingleWord, familyTable)).toEqual([]);
 });
@@ -218,29 +200,15 @@ test("required section rule refuses missing, blank or hint-comment-only required
   });
   const projectBlankPlan = parseNote(
     "wiki/projects/harbour-stop.md",
-    [
-      "---",
-      'title: "Harbour Stop"',
-      "family: project",
-      "tags: [vault-pilot]",
-      'summary: "Invented overnight stop."',
-      "---",
-      "",
-      "# Harbour Stop",
-      "",
-      "## Purpose",
-      "",
-      "Break up the long drive.",
-      "",
-      "## Plan",
-      "",
-      "<!-- Keep planned and confirmed details clear. -->",
-      "",
-      "## Evidence",
-      "",
-      "- [booking](../../evidence/stop.pdf)",
-      "",
-    ].join("\n"),
+    datedNote(
+      [
+        'title: "Harbour Stop"',
+        "family: project",
+        "tags: [vault-pilot]",
+        'summary: "Invented overnight stop."',
+      ],
+      "# Harbour Stop\n\n## Purpose\n\nBreak up the long drive.\n\n## Plan\n\n<!-- Keep planned and confirmed details clear. -->\n\n## Evidence\n\n- [booking](../../evidence/stop.pdf)\n",
+    ),
   );
 
   expect(checkRecord(hintOnly, familyTable).map((f) => f.kind)).toEqual([
@@ -311,47 +279,27 @@ test("contact body rule catches invented Australian and international phone numb
 
   const meWithPhone = parseNote(
     "wiki/me/nathan-invented.md",
-    [
-      "---",
-      'title: "Nathan Invented"',
-      "family: me",
-      "tags: [vault-pilot]",
-      'summary: "Invented me record."',
-      "---",
-      "",
-      "# Nathan Invented",
-      "",
-      "## Context",
-      "",
-      "Reachable on 0491 570 156.",
-      "",
-      "## Evidence",
-      "",
-      "- [note](../../evidence/me.txt)",
-      "",
-    ].join("\n"),
+    datedNote(
+      [
+        'title: "Nathan Invented"',
+        "family: me",
+        "tags: [vault-pilot]",
+        'summary: "Invented me record."',
+      ],
+      "# Nathan Invented\n\n## Context\n\nReachable on 0491 570 156.\n\n## Evidence\n\n- [note](../../evidence/me.txt)\n",
+    ),
   );
   const orgWithEmail = parseNote(
     "wiki/organizations/harbour-bakery.md",
-    [
-      "---",
-      'title: "Harbour Bakery"',
-      "family: organization",
-      "tags: [vault-pilot]",
-      'summary: "Invented local bakery."',
-      "---",
-      "",
-      "# Harbour Bakery",
-      "",
-      "## Context",
-      "",
-      "Orders go to orders+bread@harbour-bakery.example.com.au.",
-      "",
-      "## Evidence",
-      "",
-      "- [note](../../evidence/bakery.txt)",
-      "",
-    ].join("\n"),
+    datedNote(
+      [
+        'title: "Harbour Bakery"',
+        "family: organization",
+        "tags: [vault-pilot]",
+        'summary: "Invented local bakery."',
+      ],
+      "# Harbour Bakery\n\n## Context\n\nOrders go to orders+bread@harbour-bakery.example.com.au.\n\n## Evidence\n\n- [note](../../evidence/bakery.txt)\n",
+    ),
   );
 
   expect(checkRecord(meWithPhone, familyTable).map((f) => f.kind)).toEqual([
@@ -413,72 +361,34 @@ test("contact body rule catches emails, avoids common false positives and skips 
 
   const projectWithContact = parseNote(
     "wiki/projects/harbour-stop.md",
-    [
-      "---",
-      'title: "Harbour Stop"',
-      "family: project",
-      "tags: [vault-pilot]",
-      'summary: "Invented stop with support contact."',
-      "---",
-      "",
-      "# Harbour Stop",
-      "",
-      "## Purpose",
-      "",
-      "Break up the drive.",
-      "",
-      "## Plan",
-      "",
-      "Helpdesk 0491 570 156 or desk@example.com.",
-      "",
-      "## Evidence",
-      "",
-      "- [booking](../../evidence/stop.pdf)",
-      "",
-    ].join("\n"),
+    datedNote(
+      [
+        'title: "Harbour Stop"',
+        "family: project",
+        "tags: [vault-pilot]",
+        'summary: "Invented stop with support contact."',
+      ],
+      "# Harbour Stop\n\n## Purpose\n\nBreak up the drive.\n\n## Plan\n\nHelpdesk 0491 570 156 or desk@example.com.\n\n## Evidence\n\n- [booking](../../evidence/stop.pdf)\n",
+    ),
   );
   expect(checkRecord(projectWithContact, familyTable)).toEqual([]);
 });
 
 test("family check reports all four record rules from the CLI", () => {
   const folder = wikiFixture({
-    "wiki/people/sam.md": [
-      "---",
-      'title: "Sam"',
-      "family: person",
-      "tags: [vault-pilot]",
-      "---",
-      "",
-      "# Sam",
-      "",
-      "## Context",
-      "",
-      "<!-- Say who this person is to Nathan and why the record exists, in one or two sentences. -->",
-      "",
-      "## Evidence",
-      "",
-      "- [note](../../evidence/sam.txt)",
-      "",
-    ].join("\n"),
-    "wiki/organizations/harbour-bakery.md": [
-      "---",
-      'title: "Harbour Bakery"',
-      "family: organization",
-      "tags: [vault-pilot]",
-      `summary: "${"b".repeat(201)}"`,
-      "---",
-      "",
-      "# Harbour Bakery",
-      "",
-      "## Context",
-      "",
-      "Call 0491 570 156 or write orders@harbour-bakery.example.com.au.",
-      "",
-      "## Evidence",
-      "",
-      "- [note](../../evidence/bakery.txt)",
-      "",
-    ].join("\n"),
+    "wiki/people/sam.md": datedNote(
+      ['title: "Sam"', "family: person", "tags: [vault-pilot]"],
+      "# Sam\n\n## Context\n\n<!-- Say who this person is to Nathan and why the record exists, in one or two sentences. -->\n\n## Evidence\n\n- [note](../../evidence/sam.txt)\n",
+    ),
+    "wiki/organizations/harbour-bakery.md": datedNote(
+      [
+        'title: "Harbour Bakery"',
+        "family: organization",
+        "tags: [vault-pilot]",
+        `summary: "${"b".repeat(201)}"`,
+      ],
+      "# Harbour Bakery\n\n## Context\n\nCall 0491 570 156 or write orders@harbour-bakery.example.com.au.\n\n## Evidence\n\n- [note](../../evidence/bakery.txt)\n",
+    ),
   });
 
   const { exitCode, envelope } = wiki("family", "check", "--wiki", folder);

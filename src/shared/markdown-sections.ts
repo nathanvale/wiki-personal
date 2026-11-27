@@ -1,4 +1,3 @@
-import { collectContactHandles } from "./contact-handles.ts";
 import {
   dateProperty,
   fieldsOf,
@@ -18,7 +17,7 @@ export type MarkdownFile = {
   readonly replacedBy: string | null;
   readonly aliases: readonly string[];
   readonly recordId: string | null;
-  readonly contactSources: readonly string[];
+  readonly headerFields: Readonly<Record<string, unknown>>;
 };
 
 export type Note = MarkdownFile;
@@ -42,7 +41,7 @@ export function parseNote(path: string, text: string): Note {
     replacedBy: nonBlank(properties["replaced_by"]),
     aliases: texts(properties["aliases"]),
     recordId: asWritten(block, "record_id"),
-    contactSources: collectContactHandles(properties).contactSources,
+    headerFields: properties,
   };
 }
 
@@ -87,16 +86,23 @@ function withoutCode(markdown: string): string {
     .replace(/`[^`\n]*`/g, "");
 }
 
-export function sectionBodies(text: string): Map<string, string> {
-  const parts = withoutCode(
-    unixLineEndings(text).replace(headerPattern, ""),
-  ).split(/^## (.+?)[ \t]*$/m);
+function splitSectionBodies(
+  text: string,
+  transformHeading: (heading: string) => string,
+): Map<string, string> {
+  const parts = withoutCode(text.replace(headerPattern, "")).split(
+    /^## (.+?)[ \t]*$/m,
+  );
   const sections = new Map<string, string>();
   for (let index = 1; index < parts.length - 1; index += 2) {
-    const name = parts[index] ?? "";
+    const name = transformHeading(parts[index] ?? "");
     sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
   }
   return sections;
+}
+
+export function sectionBodies(text: string): Map<string, string> {
+  return splitSectionBodies(unixLineEndings(text), (heading) => heading);
 }
 
 export function bodyOf(note: { readonly text: string }): string {
@@ -167,13 +173,5 @@ export function rawSectionsOf(note: {
 export function sectionsOf(note: {
   readonly text: string;
 }): Map<string, string> {
-  const parts = withoutCode(note.text.replace(headerPattern, "")).split(
-    /^## (.+?)[ \t]*$/m,
-  );
-  const sections = new Map<string, string>();
-  for (let index = 1; index < parts.length - 1; index += 2) {
-    const name = (parts[index] ?? "").toLowerCase();
-    sections.set(name, `${sections.get(name) ?? ""}${parts[index + 1] ?? ""}`);
-  }
-  return sections;
+  return splitSectionBodies(note.text, (heading) => heading.toLowerCase());
 }

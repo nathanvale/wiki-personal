@@ -200,7 +200,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
       "Good",
     ),
     "wiki/projects/crlf-trip.md":
-      '\uFEFF---\r\ntype: entity\r\ntitle: "CRLF Trip"\r\nfamily: project # carried over\r\nsummary: "Invented CRLF note."\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
+      '\uFEFF---\r\ntype: entity\r\ntitle: "CRLF Trip"\r\ncreated: "2026-11-19"\r\nfamily: project # carried over\r\nsummary: "Invented CRLF note."\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
     "wiki/products/wrong-family.md": filed(
       "system",
       "vault-pilot",
@@ -233,7 +233,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
     ),
     "wiki/people/no-base.md": filed("person", '"home"', personBody, "No Base"),
     "wiki/people/block-person.md":
-      '---\ntitle: "Block Person"\nfamily: person\nsummary: "Invented block tags note."\ntags:\n- vault-pilot\n- junk\n---\n\n# Block Person\n\n## Context\n\nNeighbour.\n\n## Evidence\n\n- [a](b)\n',
+      '---\ntitle: "Block Person"\ncreated: "2026-11-19"\nfamily: person\nsummary: "Invented block tags note."\ntags:\n- vault-pilot\n- junk\n---\n\n# Block Person\n\n## Context\n\nNeighbour.\n\n## Evidence\n\n- [a](b)\n',
     "wiki/stray-person.md": filed(
       "person",
       "vault-pilot",

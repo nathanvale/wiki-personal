@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-09-15"
 tags: [vault-pilot]
 summary: "Where each of Nathan's skills lives, how to add or change one, how it is installed in Claude Code, Codex and Antigravity, and how to make it typed-only."
 ---
 
 # Skills
+
+Source: `dotfiles@185e19da:docs/agents/skills.md`
 
 Place a skill before you write it. The rule that decides where it lives is
 agent-engineering ADR 0003 (`docs/adr/0003-where-a-skill-lives.md`). This page

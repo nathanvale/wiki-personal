@@ -72,6 +72,7 @@ test("AC-02: family check reports name-mismatch for plain and date-prefixed syst
     "wiki/systems/browser-access.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Browser automation setup."',
       "---",
@@ -84,6 +85,7 @@ test("AC-02: family check reports name-mismatch for plain and date-prefixed syst
     "wiki/systems/2026-09-09-calendar-sync.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Calendar sync setup."',
       "---",
@@ -113,6 +115,7 @@ test("AC-03: family check reports one shared-note-name naming both paths and ign
     "wiki/systems/x.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "System X."',
       "---",
@@ -125,6 +128,7 @@ test("AC-03: family check reports one shared-note-name naming both paths and ign
     "wiki/archive/x.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Archived X."',
       "---",
@@ -361,6 +365,7 @@ test("AC-08: real repository passes family check with 0 findings and flags uncon
     "wiki/systems/old-name.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Unconformed note."',
       "---",
@@ -377,6 +382,7 @@ test("P1: family check ignores H1 headings inside HTML comments and uses the fir
     "wiki/systems/real-title.md": [
       "---",
       "family: system",
+      'created: "2026-09-09"',
       "tags: [vault-pilot]",
       'summary: "Note with a commented H1 before the real H1."',
       "---",
@@ -392,4 +398,88 @@ test("P1: family check ignores H1 headings inside HTML comments and uses the fir
     ].join("\n"),
   });
   expect(findingsOf(folder)).toEqual([]);
+});
+
+test("MAG-260: family check requires an ISO created date on every filed note and exempts inbox notes", () => {
+  const missingSystem = wikiFixture({
+    "wiki/systems/backup-routine.md": [
+      "---",
+      "family: system",
+      "tags: [vault-pilot]",
+      'summary: "Nightly backup routine."',
+      "---",
+      "",
+      "# Backup Routine",
+      "",
+      "Runs at 02:00.",
+      "",
+    ].join("\n"),
+  });
+  expect(findingsOf(missingSystem)).toEqual([
+    {
+      path: "wiki/systems/backup-routine.md",
+      kind: "created-missing",
+      detail: "note has no ISO created date (YYYY-MM-DD)",
+    },
+  ]);
+
+  const missingPerson = wikiFixture({
+    "wiki/people/sam-patel.md": [
+      "---",
+      'title: "Sam Patel"',
+      "family: person",
+      "tags: [vault-pilot]",
+      'summary: "Invented neighbour who helps water the garden."',
+      "---",
+      "",
+      "# Sam Patel",
+      "",
+      "## Context",
+      "",
+      "Sam Patel is an invented neighbour.",
+      "",
+      "## Evidence",
+      "",
+      "- [note](../../evidence/garden.txt)",
+      "",
+    ].join("\n"),
+  });
+  expect(findingsOf(missingPerson)).toEqual([
+    {
+      path: "wiki/people/sam-patel.md",
+      kind: "created-missing",
+      detail: "note has no ISO created date (YYYY-MM-DD)",
+    },
+  ]);
+
+  const undatedInbox = wikiFixture({
+    "wiki/inbox/raw-thought.md": [
+      "---",
+      'title: "Raw Thought"',
+      "---",
+      "",
+      "# Raw Thought",
+      "",
+      "Unfiled note with no created date.",
+      "",
+    ].join("\n"),
+  });
+  expect(findingsOf(undatedInbox)).toEqual([]);
+
+  const datedSystem = wikiFixture({
+    "wiki/systems/backup-routine.md": [
+      "---",
+      "family: system",
+      'created: "2026-09-02"',
+      "tags: [vault-pilot]",
+      'summary: "Nightly backup routine."',
+      "---",
+      "",
+      "# Backup Routine",
+      "",
+      "Runs at 02:00.",
+      "",
+    ].join("\n"),
+  });
+  expect(findingsOf(datedSystem)).toEqual([]);
 });

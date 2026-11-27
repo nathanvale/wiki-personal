@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-09-10"
 tags: [vault-pilot]
 summary: "Routing table, third-party boundary, verification, update rules, and coordinator-managed worktree policy for Herdr and Herdr Projects."
 ---
 
 # Herdr Control
+
+Source: `dotfiles@7f2945fc:docs/agents/herdr-control.md`
 
 For coordinator or worker startup, resume, or model changes in Herdr or Herdr
 Projects, read [model selection](model-selection.md) before choosing the route.

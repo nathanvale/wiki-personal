@@ -1,3 +1,4 @@
+import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import { visibleText } from "./visible-text.ts";
 import type { Note } from "../shared/markdown-files.ts";
 
@@ -50,7 +51,7 @@ export function indexPeople(people: readonly Note[]) {
         name: person.title,
         path: person.path,
         recordId: person.recordId,
-        contactSources: person.contactSources,
+        contactSources: contactSourcesOf(person),
         names: [
           namePattern(person.title, "title"),
           ...person.aliases.map((alias) => namePattern(alias, "alias")),

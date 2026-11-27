@@ -134,14 +134,14 @@ test("pet, place, inbox and archive notes pass the family check", () => {
     "wiki/pets/pip-invented.md": record(
       "pet",
       "Pip Invented",
-      ['summary: "Invented pet."'],
+      ['created: "2026-11-22"', 'summary: "Invented pet."'],
       "[vault-pilot]",
       contextBody,
     ),
     "wiki/places/harbour-invented.md": record(
       "place",
       "Harbour Invented",
-      ['summary: "Invented place."'],
+      ['created: "2026-11-22"', 'summary: "Invented place."'],
       "[vault-pilot]",
       contextBody,
     ),
@@ -150,7 +150,7 @@ test("pet, place, inbox and archive notes pass the family check", () => {
     "wiki/archive/old-trip-invented.md": record(
       "project",
       "Old Trip Invented",
-      ['summary: "Invented archive project."'],
+      ['created: "2026-11-22"', 'summary: "Invented archive project."'],
       "[vault-pilot]",
       projectBody,
     ),
@@ -164,7 +164,7 @@ test("an archive note still needs the base tag, because only the inbox is unfile
     "wiki/archive/old-trip-invented.md": record(
       "project",
       "Old Trip Invented",
-      ['summary: "Invented archive project."'],
+      ['created: "2026-11-22"', 'summary: "Invented archive project."'],
       "[]",
       "## Purpose\n\nInvented purpose.\n\n## Plan\n\nInvented plan.\n\n## Evidence\n\n- [note](../../evidence/a.txt)\n",
     ),
