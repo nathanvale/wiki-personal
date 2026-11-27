@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { stopProcess } from "../../scripts/test-run.ts";
 import { parseJson, readRecord, readString } from "./json.ts";
+import {
+  pausePointEnvVar,
+  preloadPath,
+  readyMarker,
+} from "./note-name-interrupt-preload.ts";
+import type { InterruptPausePoint } from "./note-name-interrupt-preload.ts";
 import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
 export type InterruptNote = {
@@ -105,28 +112,99 @@ export function wikiSnapshot(folder: string): readonly string[] {
   return entries.sort();
 }
 
-function allWikiFiles(folder: string): readonly string[] {
-  const walk = (dir: string): string[] => {
-    if (!existsSync(dir)) return [];
-    let entries: string[];
-    try {
-      entries = readdirSync(dir).sort();
-    } catch {
-      return [];
+const readyTimeoutMilliseconds = 10_000;
+
+type ReadyWaitResult =
+  | { readonly status: "reached" }
+  | { readonly status: "ended"; readonly stderr: string }
+  | { readonly status: "timed-out"; readonly stderr: string };
+
+async function waitForReadyMarker(
+  stream: ReadableStream<Uint8Array>,
+): Promise<ReadyWaitResult> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  const readLoop = async (): Promise<ReadyWaitResult> => {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        buffered += decoder.decode();
+        return { status: "ended", stderr: buffered };
+      }
+      buffered += decoder.decode(chunk.value, { stream: true });
+      if (buffered.includes(readyMarker)) {
+        return { status: "reached" };
+      }
     }
-    return entries.flatMap((name) => {
-      const child = join(dir, name);
-      const info = statSync(child, { throwIfNoEntry: false });
-      if (info === undefined) return [];
-      if (info.isDirectory()) return walk(child);
-      return [child];
-    });
   };
-  return walk(join(folder, "wiki"));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ReadyWaitResult>((resolve) => {
+    timer = setTimeout(() => {
+      buffered += decoder.decode();
+      resolve({ status: "timed-out", stderr: buffered });
+    }, readyTimeoutMilliseconds);
+  });
+  try {
+    return await Promise.race([readLoop(), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    void reader.cancel().catch(() => undefined);
+  }
 }
 
-export function hasStageFile(folder: string): boolean {
-  return allWikiFiles(folder).some((file) =>
-    file.includes(".note-name-stage-"),
+export async function killApplyAtPausePoint(
+  fixture: string,
+  stateHome: string,
+  pausePoint: InterruptPausePoint,
+): Promise<{ readonly exitCode: number | null }> {
+  const child = Bun.spawn(
+    [
+      "bun",
+      "--preload",
+      preloadPath,
+      "src/cli.ts",
+      "note-name",
+      "apply",
+      "--wiki",
+      fixture,
+      "--json",
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        XDG_STATE_HOME: stateHome,
+        [pausePointEnvVar]: pausePoint,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+      detached: true,
+    },
   );
+  try {
+    const waitResult = await waitForReadyMarker(child.stderr);
+    if (waitResult.status === "reached") {
+      stopProcess(child.pid, true, "SIGKILL");
+      const exitCode = await child.exited;
+      return { exitCode };
+    }
+    if (waitResult.status === "timed-out") {
+      stopProcess(child.pid, true, "SIGKILL");
+    }
+    const exitCode = await child.exited;
+    const stderrText = waitResult.stderr.trim();
+    const stderrDetail = stderrText === "" ? "(empty)" : stderrText;
+    if (waitResult.status === "timed-out") {
+      throw new Error(
+        `note-name apply did not reach interrupt pause point "${pausePoint}" within ${readyTimeoutMilliseconds} ms (exitCode=${String(exitCode)}): stderr=${stderrDetail}`,
+      );
+    }
+    throw new Error(
+      `note-name apply exited before reaching interrupt pause point "${pausePoint}" (exitCode=${String(exitCode)}): stderr=${stderrDetail}`,
+    );
+  } finally {
+    stopProcess(child.pid, true, "SIGKILL");
+    await child.exited;
+  }
 }
