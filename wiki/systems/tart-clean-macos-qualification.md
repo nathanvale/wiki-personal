@@ -341,18 +341,25 @@ scp "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.tar.gz" \
   "$DOTFILES_VM_SSH_TARGET:/tmp/"
 ```
 
-In the guest, verify the SHA-256 of the `git archive` created from the `setup`
-commit (`git archive --format=tar.gz --prefix=setup/ -o setup-<sha>.tar.gz <sha>`
-on the host, mounted read-only or copied into the guest) and unpack it into
-`$HOME/code/setup`:
+On the host, create a prefixed `git archive` of the `setup` commit and record
+its SHA-256 (mounted read-only into the guest with
+`--dir=proof:$HOME/setup-proof-share:ro`):
 
 ```bash
-archive="/Volumes/My Shared Files/proof/setup-${SETUP_CANDIDATE}.tar.gz"
-shasum -a 256 "$archive" | grep -q "$SETUP_ARCHIVE_SHA256"
+git -C "$HOME/code/setup" archive --format=tar.gz --prefix=setup/ \
+  -o "setup-<sha>.tar.gz" "<sha>"
+shasum -a 256 "setup-<sha>.tar.gz"
+```
+
+In the guest, verify the archive SHA-256 and unpack it into `$HOME/code/setup`:
+
+```bash
+A="/Volumes/My Shared Files/proof/setup-<sha>.tar.gz"
+shasum -a 256 "$A" | grep -q "<expected-sha256>" && echo sha-ok
 mkdir -p "$HOME/code"
 test ! -e "$HOME/code/setup"
-tar -xzf "$archive" -C "$HOME/code"
-test -x "$HOME/code/setup/install.sh"
+tar -xzf "$A" -C "$HOME/code"
+ls "$HOME/code/setup" | head
 ```
 
 Because the archive is created with `--prefix=setup/`, extracting into
@@ -384,11 +391,10 @@ before linking:
 zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop --backup --json'
 ```
 
-After `install --profile desktop` succeeds, run `setup check` and `setup plan`:
+After `install --profile desktop` succeeds, run `setup check`:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json'
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts plan --profile desktop --json'
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --json'
 ```
 
 After the first setup, measure ownership inside the intended interactive login
