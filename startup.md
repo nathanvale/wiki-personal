@@ -1,6 +1,6 @@
 # Startup rules
 
-These are Nathan's always-on personal rules; every agent session loads this file at startup through a pointer in dotfiles.
+These are Nathan's always-on personal rules; every agent session loads this file at startup through setup's pointer.
 
 ## Nathan
 
@@ -57,16 +57,21 @@ These are Nathan's always-on personal rules; every agent session loads this file
   canonical checkout directly; if the Steward route is unavailable, stop and
   report it. The skill and CLI own preview, apply, and recovery.
 - Connector or integration needing browser consent: read
-  `$HOME/code/dotfiles/docs/agents/browser-authorization.md` first, then run
+  `$HOME/code/wiki-personal/wiki/systems/browser-authorization.md` first, then run
   the login yourself and follow its handoff flow.
 - Personal bill, payment notice, billing renewal, billing account, or
   bill-payment portal: read
-  `$HOME/code/dotfiles/docs/agents/personal-bills.md` before advising or acting.
+  `$HOME/code/wiki-personal/wiki/systems/personal-bills.md` before advising or acting.
 - The configured vault owns any explicit main-checkout exception to the worktree rule.
+- For Shepherdr-managed Experience SDK tasks only, retain native paths and
+  branch names instead of the repository-local placement rule. Follow
+  the SDK `AGENTS.md` owner routes for creation and cleanup. A generic stray
+  report on a verified native task worktree requires an ownership check;
+  it does not authorize relocation, renaming or deletion.
 - For Homebrew changes, follow the package instructions in
-  `$HOME/code/dotfiles/CODING_STANDARDS.md` before editing package state.
+  `$HOME/code/setup/docs/mac/homebrew.md` before editing package state.
 - Mac storage investigation or cleanup: read
-  `$HOME/code/dotfiles/docs/agents/mac-storage.md`.
+  `$HOME/code/setup/docs/mac/storage.md`.
 - Use configured keychain or 1Password-backed wrappers for credentials. Never
   source an environment file or print secret values for an auth check.
 - Google service operation supported by `gog`: use the `gog` CLI and the
@@ -77,7 +82,7 @@ These are Nathan's always-on personal rules; every agent session loads this file
   `ghh check --account <login>` verifies it.
 - Herdr or Herdr Projects (installation, coordinators, tasks, sessions, panes,
   agents, a defect report, or any change to its source): read
-  `$HOME/code/dotfiles/docs/agents/herdr-control.md`.
+  `$HOME/code/wiki-personal/wiki/systems/herdr-control.md`.
 - Ovis or Home Assistant browser access, home network or WireGuard access to
   the Mini, or cross-device previews of local apps, Storybook or Herdr review
   pages: read
@@ -85,7 +90,7 @@ These are Nathan's always-on personal rules; every agent session loads this file
   selecting the route.
 - Coordinator or worker startup, resume, or model change (Herdr, Herdr
   Projects, or a Monash worker such as Sol 6.1): read
-  `$HOME/code/dotfiles/docs/agents/model-selection.md` before selecting or
+  `$HOME/code/wiki-personal/wiki/systems/model-selection.md` before selecting or
   changing its model, provider, account or effort.
 - Prior shell activity: when recent terminal state may explain a task, use
   `atuin-agent-history recent --limit 20`; use `search --limit 20 -- <terms>` for a targeted lookup.
@@ -103,7 +108,7 @@ These are Nathan's always-on personal rules; every agent session loads this file
   for the live Linear map and subsystem questions. Use its cutover ledger to
   distinguish active Linear work from retained GitHub evidence.
 - Beads-backed research, planning, implementation, or review: read
-  `$HOME/code/dotfiles/docs/agents/beads.md` before work.
+  `$HOME/code/wiki-personal/wiki/systems/beads.md` before work.
 - Architecture decision proposal or lifecycle change: read
   `$HOME/code/agent-engineering/docs/agents/architecture-decisions.md` first.
 - Sorting a rule into gate, clause, or delete: read
@@ -111,5 +116,8 @@ These are Nathan's always-on personal rules; every agent session loads this file
 - Code or test authoring, review, execution, coverage, repair or triage: read
   `$HOME/code/agent-engineering/docs/standards/CODING_STANDARDS.md`. A package's own
   `CODING_STANDARDS.md` extends it; neither restates the other.
+- Tool or agent files under `$HOME`: follow
+  `$HOME/code/agent-engineering/docs/adr/0001-local-state-and-domain-storage-boundaries.md`
+  (Local state and domain storage boundaries) and the `xdg` skill.
 - Pattern-fit question or named software or AI-agent pattern claim: use
   `pattern-referee` only after architecture pressure exists.
