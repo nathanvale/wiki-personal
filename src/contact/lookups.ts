@@ -1,8 +1,11 @@
 import { basename } from "node:path";
 import { familyTable } from "../family/rules.ts";
 import { contactSourcesOf } from "../shared/contact-note-sources.ts";
-import { parseHeader, readFolderNotes } from "../shared/markdown-files.ts";
-import type { Note } from "../shared/markdown-files.ts";
+import {
+  parseHeader,
+  readFolderNotes,
+} from "agent-wiki-core/shared/markdown-files";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
 import type { Gog, GogRefusal } from "./gog.ts";
 import {
   contactSourceOf,

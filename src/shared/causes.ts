@@ -1,6 +1,6 @@
 import { commonCauses } from "agent-cli-kernel";
 import type { CauseTable } from "agent-cli-kernel";
-import { notesCauses } from "../note/causes.ts";
+import { notesCauses } from "agent-wiki-core/note/causes";
 
 const domainRefusal = {
   outcome: "refused",

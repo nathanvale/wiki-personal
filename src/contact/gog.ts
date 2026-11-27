@@ -5,8 +5,8 @@ import type {
   ProgramsCapability,
 } from "agent-cli-kernel";
 import { programDetails } from "agent-cli-kernel/addons/programs";
-import { isExecutableFile } from "../shared/markdown-files.ts";
-import { fieldsOf, nonBlank } from "../shared/values.ts";
+import { isExecutableFile } from "agent-wiki-core/shared/markdown-files";
+import { fieldsOf, nonBlank } from "agent-wiki-core/shared/values";
 import type { ContactName } from "./rules.ts";
 
 type ContactsEnvironment = Readonly<Record<string, string | undefined>>;

@@ -1,5 +1,5 @@
 import type { LedgerClaim, Source } from "../shared/ledgers.ts";
-import { utcDay } from "../shared/values.ts";
+import { utcDay } from "agent-wiki-core/shared/values";
 
 export type EngineFailure = {
   readonly field: string;

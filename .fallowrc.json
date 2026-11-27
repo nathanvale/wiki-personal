@@ -140,5 +140,5 @@
       ]
     }
   },
-  "ignoreDependencies": ["agent-gates"]
+  "ignoreDependencies": ["agent-gates", "rumdl"]
 }

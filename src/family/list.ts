@@ -6,7 +6,7 @@ import {
   renames,
   reservedFamilies,
 } from "./rules.ts";
-import { noInputCommand } from "../shared/wiki-command.ts";
+import { noInputCommand } from "agent-wiki-core/shared/wiki-command";
 
 export const familyList = noInputCommand(
   {

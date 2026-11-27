@@ -1,16 +1,19 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../shared/causes.ts";
-import { canonicalWikiRoot, isWikiRoot } from "../shared/markdown-files.ts";
-import { programPath } from "../shared/program-path.ts";
-import { canonicalRouteNames } from "../shared/rules.ts";
+import {
+  canonicalWikiRoot,
+  isWikiRoot,
+} from "agent-wiki-core/shared/markdown-files";
+import { programPath } from "agent-wiki-core/shared/program-path";
+import { canonicalRouteNames } from "agent-wiki-core/shared/rules";
 import {
   noWikiRoot,
   report,
   refused,
   stringOption,
   wikiInput,
-} from "../shared/wiki-command.ts";
+} from "agent-wiki-core/shared/wiki-command";
 import { gogFor, resolveGog } from "./gog.ts";
 import type { GogRefusal } from "./gog.ts";
 import { contactCheck, personNotes } from "./lookups.ts";

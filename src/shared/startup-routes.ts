@@ -1,4 +1,4 @@
-import { readTextIfExists } from "./markdown-files.ts";
+import { readTextIfExists } from "agent-wiki-core/shared/markdown-files";
 import { headingAnchorsOf } from "./note-name.ts";
 
 export const startupRoutePrefix = "$HOME/code/wiki-personal/";

@@ -1,6 +1,6 @@
 import { contactSourcesOf } from "./contact-note-sources.ts";
-import { folderOf, normalized } from "./markdown-files.ts";
-import type { Note } from "./markdown-files.ts";
+import { folderOf, normalized } from "agent-wiki-core/shared/markdown-files";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
 
 export type DuplicateGroup = {
   readonly kind: "record-id" | "contact-source" | "title" | "alias";

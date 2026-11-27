@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   applyMovesOnDisk,
   verifyMovesOnDisk,
-} from "../src/shared/markdown-files.ts";
+} from "agent-wiki-core/shared/markdown-files";
 import { parseJson, readRecord } from "./support/json.ts";
 import { runNoteCheck } from "./support/note-check.ts";
 import {
