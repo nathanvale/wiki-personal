@@ -1,16 +1,15 @@
 import { expect, test } from "bun:test";
-import { readFileSync, watch } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { stopProcess } from "../scripts/test-run.ts";
 import { readObjectArray, readString } from "./support/json.ts";
 import {
   buildInterruptNotes,
-  hasStageFile,
+  killApplyAtPausePoint,
   parseLocationsFromMessage,
   runNoteNameWithState,
   wikiSnapshot,
 } from "./support/note-name-interrupt.ts";
-import { root, wikiFixture } from "./support/wiki.ts";
+import { wikiFixture } from "./support/wiki.ts";
 
 type OverlapScenario = {
   readonly name: string;
@@ -122,34 +121,6 @@ function buildOverlapScenarios(): readonly OverlapScenario[] {
   ];
 }
 
-async function waitForStageKillPoint(
-  fixture: string,
-  child: ReturnType<typeof Bun.spawn>,
-): Promise<boolean> {
-  if (hasStageFile(fixture)) return true;
-  let reached = false;
-  await new Promise<void>((resolve) => {
-    const check = () => {
-      if (hasStageFile(fixture)) {
-        reached = true;
-        done();
-      }
-    };
-    const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
-    const poll = setInterval(check, 1);
-    const done = () => {
-      clearInterval(poll);
-      clearTimeout(limit);
-      watcher.close();
-      resolve();
-    };
-    const limit = setTimeout(done, 10_000);
-    void child.exited.then(done);
-    check();
-  });
-  return reached;
-}
-
 function assertNamedOriginals(
   fixture: string,
   scenario: OverlapScenario,
@@ -180,26 +151,11 @@ function assertNamedOriginals(
 async function runOverlapScenario(scenario: OverlapScenario): Promise<void> {
   const fixture = wikiFixture(scenario.files);
   const stateHome = wikiFixture({});
-  const child = Bun.spawn(
-    ["bun", "run", "start", "note-name", "apply", "--wiki", fixture, "--json"],
-    {
-      cwd: root,
-      env: { ...process.env, XDG_STATE_HOME: stateHome },
-      stdout: "pipe",
-      stderr: "pipe",
-      detached: true,
-    },
+  const { reached, exitCode: killedExitCode } = await killApplyAtPausePoint(
+    fixture,
+    stateHome,
+    "stage",
   );
-  let reached: boolean;
-  let killedExitCode: number | null;
-  try {
-    reached = await waitForStageKillPoint(fixture, child);
-    stopProcess(child.pid, true, "SIGKILL");
-    killedExitCode = await child.exited;
-  } finally {
-    stopProcess(child.pid, true, "SIGKILL");
-    await child.exited;
-  }
   expect({ scenario: scenario.name, reached }).toEqual({
     scenario: scenario.name,
     reached: true,

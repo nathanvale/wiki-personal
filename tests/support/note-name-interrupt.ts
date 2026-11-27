@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { stopProcess } from "../../scripts/test-run.ts";
 import { parseJson, readRecord, readString } from "./json.ts";
+import {
+  pausePointEnvVar,
+  preloadPath,
+  readyMarker,
+} from "./note-name-interrupt-preload.ts";
+import type { InterruptPausePoint } from "./note-name-interrupt-preload.ts";
 import { readResultFields, root, wikiFixture } from "./wiki.ts";
 
 export type InterruptNote = {
@@ -105,28 +112,78 @@ export function wikiSnapshot(folder: string): readonly string[] {
   return entries.sort();
 }
 
-function allWikiFiles(folder: string): readonly string[] {
-  const walk = (dir: string): string[] => {
-    if (!existsSync(dir)) return [];
-    let entries: string[];
-    try {
-      entries = readdirSync(dir).sort();
-    } catch {
-      return [];
+const readyTimeoutMilliseconds = 10_000;
+
+async function waitForReadyMarker(
+  stream: ReadableStream<Uint8Array>,
+): Promise<boolean> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  const readLoop = async (): Promise<boolean> => {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return false;
+      buffered += decoder.decode(chunk.value, { stream: true });
+      if (buffered.includes(readyMarker)) return true;
     }
-    return entries.flatMap((name) => {
-      const child = join(dir, name);
-      const info = statSync(child, { throwIfNoEntry: false });
-      if (info === undefined) return [];
-      if (info.isDirectory()) return walk(child);
-      return [child];
-    });
   };
-  return walk(join(folder, "wiki"));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new Error(
+          `note-name apply did not reach interrupt pause point within ${readyTimeoutMilliseconds} ms`,
+        ),
+      );
+    }, readyTimeoutMilliseconds);
+  });
+  try {
+    return await Promise.race([readLoop(), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    void reader.cancel().catch(() => undefined);
+  }
 }
 
-export function hasStageFile(folder: string): boolean {
-  return allWikiFiles(folder).some((file) =>
-    file.includes(".note-name-stage-"),
+export async function killApplyAtPausePoint(
+  fixture: string,
+  stateHome: string,
+  pausePoint: InterruptPausePoint,
+): Promise<{ readonly reached: boolean; readonly exitCode: number | null }> {
+  const child = Bun.spawn(
+    [
+      "bun",
+      "--preload",
+      preloadPath,
+      "src/cli.ts",
+      "note-name",
+      "apply",
+      "--wiki",
+      fixture,
+      "--json",
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        XDG_STATE_HOME: stateHome,
+        [pausePointEnvVar]: pausePoint,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+      detached: true,
+    },
   );
+  let reached: boolean;
+  let exitCode: number | null;
+  try {
+    reached = await waitForReadyMarker(child.stderr);
+    stopProcess(child.pid, true, "SIGKILL");
+    exitCode = await child.exited;
+  } finally {
+    stopProcess(child.pid, true, "SIGKILL");
+    await child.exited;
+  }
+  return { reached, exitCode };
 }

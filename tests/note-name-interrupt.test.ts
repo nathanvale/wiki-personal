@@ -1,23 +1,16 @@
 import { expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  watch,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { stopProcess } from "../scripts/test-run.ts";
 import { readNumber } from "./support/json.ts";
 import {
   buildInterruptNotes,
-  hasStageFile,
+  killApplyAtPausePoint,
   runNoteName,
   runNoteNameWithState,
   wikiSnapshot,
 } from "./support/note-name-interrupt.ts";
 import type { InterruptNote } from "./support/note-name-interrupt.ts";
-import { fingerprint, root, wikiFixture } from "./support/wiki.ts";
+import { fingerprint, wikiFixture } from "./support/wiki.ts";
 
 function buildInterruptFixtureFiles(
   notes: readonly InterruptNote[],
@@ -75,71 +68,12 @@ function buildInterruptFixtureFiles(
   return files;
 }
 
-async function waitForCondition(
-  fixture: string,
-  matched: () => boolean,
-  child: ReturnType<typeof Bun.spawn>,
-): Promise<boolean> {
-  if (matched()) return true;
-  let reached = false;
-  await new Promise<void>((resolve) => {
-    const check = () => {
-      if (matched()) {
-        reached = true;
-        done();
-      }
-    };
-    const watcher = watch(join(fixture, "wiki"), { recursive: true }, check);
-    const poll = setInterval(check, 1);
-    const done = () => {
-      clearInterval(poll);
-      clearTimeout(limit);
-      watcher.close();
-      resolve();
-    };
-    const limit = setTimeout(done, 10_000);
-    void child.exited.then(done);
-    check();
-  });
-  return reached;
-}
-
-async function killApplyAtCondition(
-  fixture: string,
-  stateHome: string,
-  matched: () => boolean,
-): Promise<{ readonly reached: boolean; readonly exitCode: number | null }> {
-  const child = Bun.spawn(
-    ["bun", "run", "start", "note-name", "apply", "--wiki", fixture, "--json"],
-    {
-      cwd: root,
-      env: { ...process.env, XDG_STATE_HOME: stateHome },
-      stdout: "pipe",
-      stderr: "pipe",
-      detached: true,
-    },
-  );
-  let reached: boolean;
-  let exitCode: number | null;
-  try {
-    reached = await waitForCondition(fixture, matched, child);
-    stopProcess(child.pid, true, "SIGKILL");
-    exitCode = await child.exited;
-  } finally {
-    stopProcess(child.pid, true, "SIGKILL");
-    await child.exited;
-  }
-  return { reached, exitCode };
-}
-
 test("killed mid-run, then a destination hand-edited, then rerun refuses with DOMAIN_NOTE_NAME_APPLY_UNRESOLVED and leaves the edit untouched", async () => {
   const notes = buildInterruptNotes(20);
   const fixture = wikiFixture(buildInterruptFixtureFiles(notes));
   const stateHome = wikiFixture({});
 
-  const killed = await killApplyAtCondition(fixture, stateHome, () =>
-    notes.some((note) => existsSync(join(fixture, note.to))),
-  );
+  const killed = await killApplyAtPausePoint(fixture, stateHome, "destination");
   expect(killed.reached).toBe(true);
   expect(killed.exitCode).not.toBe(0);
 
@@ -179,9 +113,7 @@ test("killed mid-run, then an unrelated file placed at a planned destination, th
   const fixture = wikiFixture(buildInterruptFixtureFiles(notes));
   const stateHome = wikiFixture({});
 
-  const killed = await killApplyAtCondition(fixture, stateHome, () =>
-    hasStageFile(fixture),
-  );
+  const killed = await killApplyAtPausePoint(fixture, stateHome, "stage");
   expect(killed.reached).toBe(true);
   expect(killed.exitCode).not.toBe(0);
 
