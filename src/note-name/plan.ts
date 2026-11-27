@@ -2,7 +2,10 @@ import { resolve } from "node:path";
 import { command, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { wikiCauses } from "../shared/causes.ts";
-import { canonicalWikiRoot, isWikiRoot } from "../shared/markdown-files.ts";
+import {
+  canonicalWikiRoot,
+  isWikiRoot,
+} from "agent-wiki-core/shared/markdown-files";
 import {
   noWikiRoot,
   preconditionUnmet,
@@ -10,7 +13,7 @@ import {
   report,
   succeeded,
   wikiInput,
-} from "../shared/wiki-command.ts";
+} from "agent-wiki-core/shared/wiki-command";
 import { planNoteNames } from "./planner.ts";
 import {
   findUnfinishedNoteName,

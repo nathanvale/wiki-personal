@@ -9,14 +9,14 @@ import {
   readRecords,
   readTextIfExists,
   readWikiMarkdownTexts,
-} from "../shared/markdown-files.ts";
-import type { Note } from "../shared/markdown-files.ts";
+} from "agent-wiki-core/shared/markdown-files";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
 import { expectedNotePath, noteTitle } from "../shared/note-name.ts";
 import {
   findStartupRoutes,
   startupRoutePrefix,
 } from "../shared/startup-routes.ts";
-import { nonBlank } from "../shared/values.ts";
+import { nonBlank } from "agent-wiki-core/shared/values";
 import { unrewritableInBody } from "./link-target.ts";
 import { rewriteMarkdownBodyLinks } from "./markdown-links.ts";
 

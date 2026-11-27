@@ -13,7 +13,7 @@ function sourceFiles(folder: string): string[] {
   );
 }
 
-test("only four reader files read from disk, so every rule can be judged on data alone", () => {
+test("only three reader files read from disk, so every rule can be judged on data alone", () => {
   const readers = sourceFiles("src").filter((path) =>
     /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
   );
@@ -21,7 +21,6 @@ test("only four reader files read from disk, so every rule can be judged on data
     "src/family/gate-policy.ts",
     "src/filing/contained-note.ts",
     "src/shared/ledgers.ts",
-    "src/shared/markdown-files.ts",
   ]);
 });
 

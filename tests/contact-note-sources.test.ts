@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { contactSourcesOf } from "../src/shared/contact-note-sources.ts";
-import { parseNote } from "../src/shared/markdown-files.ts";
+import { parseNote } from "agent-wiki-core/shared/markdown-files";
 
 test("contactSourcesOf derives contact_sources and Google contact handles from the parsed header fields of a note", () => {
   const note = parseNote(

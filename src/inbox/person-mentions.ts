@@ -1,6 +1,6 @@
 import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import { visibleText } from "./visible-text.ts";
-import type { Note } from "../shared/markdown-files.ts";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
 
 type Uncertain = { mention: string; word: string };
 

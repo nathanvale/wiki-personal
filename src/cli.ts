@@ -6,9 +6,9 @@ import { programsAddon } from "agent-cli-kernel/addons/programs";
 import { stateAddon } from "agent-cli-kernel/addons/state";
 import { commandsFor } from "./commands.ts";
 import { useContactsEnvironment } from "./contact/gog.ts";
-import { useNoteCheckEnvironment } from "./note/check-environment.ts";
+import { useNoteCheckEnvironment } from "agent-wiki-core/note/check-environment";
 import { wikiCauses } from "./shared/causes.ts";
-import { usePathParser } from "./shared/program-path.ts";
+import { usePathParser } from "agent-wiki-core/shared/program-path";
 
 function resolveStateRoot(): string {
   const xdg = process.env.XDG_STATE_HOME;

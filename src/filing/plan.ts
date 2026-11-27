@@ -12,7 +12,7 @@ import {
   parseHeader,
   parseNote,
   readRecords,
-} from "../shared/markdown-files.ts";
+} from "agent-wiki-core/shared/markdown-files";
 import {
   fingerprintAt,
   outsideUnfiledFolder,
@@ -22,7 +22,7 @@ import {
 import { lookUpFiledSource, severalRecordsMessage } from "./filed-source.ts";
 import type { FiledSource } from "./filed-source.ts";
 import { readSourceLedger } from "../shared/ledgers.ts";
-import { melbourneDay } from "../shared/values.ts";
+import { melbourneDay } from "../shared/melbourne-day.ts";
 import {
   noInput,
   noWikiRoot,
@@ -33,7 +33,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "../shared/wiki-command.ts";
+} from "agent-wiki-core/shared/wiki-command";
 
 const planIdentity = "wiki-personal.filing.plan";
 

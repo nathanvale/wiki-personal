@@ -4,8 +4,11 @@ import {
   removeInWiki,
   sha256InWiki,
   writeBytesInWiki,
-} from "../shared/markdown-files.ts";
-import { sha256Bytes, stagePathForMove } from "../shared/note-hashes.ts";
+} from "agent-wiki-core/shared/markdown-files";
+import {
+  sha256Bytes,
+  stagePathForMove,
+} from "agent-wiki-core/shared/note-hashes";
 import type { NoteMove } from "./planner.ts";
 
 const keptOriginalsFolder = ".note-name-originals";

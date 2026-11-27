@@ -1,7 +1,10 @@
 import { planRenames } from "./accepted-renames.ts";
 import { renames } from "../family/rules.ts";
-import { readRenameInputs } from "../shared/markdown-files.ts";
-import { wikiInput, wikiReadCommand } from "../shared/wiki-command.ts";
+import { readRenameInputs } from "agent-wiki-core/shared/markdown-files";
+import {
+  wikiInput,
+  wikiReadCommand,
+} from "agent-wiki-core/shared/wiki-command";
 
 export const renamePlan = wikiReadCommand(
   {

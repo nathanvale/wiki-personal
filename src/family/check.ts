@@ -2,7 +2,10 @@ import {
   evidenceFindingKinds,
   recordFindings,
 } from "../shared/check-record.ts";
-import { wikiInput, wikiReadCommand } from "../shared/wiki-command.ts";
+import {
+  wikiInput,
+  wikiReadCommand,
+} from "agent-wiki-core/shared/wiki-command";
 
 export const familyCheck = wikiReadCommand(
   {

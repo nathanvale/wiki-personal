@@ -6,12 +6,12 @@ import {
   parseHeader,
   parseNote,
   splitMarkdownSections,
-} from "../shared/markdown-files.ts";
-import type { Note } from "../shared/markdown-files.ts";
-import type { MarkdownSection } from "../shared/markdown-files.ts";
+} from "agent-wiki-core/shared/markdown-files";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
+import type { MarkdownSection } from "agent-wiki-core/shared/markdown-files";
 import { collectContactHandles } from "../shared/contact-handles.ts";
 import { expectedNotePath, firstHeading } from "../shared/note-name.ts";
-import { nonBlank, texts } from "../shared/values.ts";
+import { nonBlank, texts } from "agent-wiki-core/shared/values";
 import {
   buildFrontMatter,
   collectAliases,

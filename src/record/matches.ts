@@ -1,8 +1,8 @@
 import { familyTable } from "../family/rules.ts";
 import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import type { Ledgers, Source } from "../shared/ledgers.ts";
-import { normalized } from "../shared/markdown-files.ts";
-import type { Note } from "../shared/markdown-files.ts";
+import { normalized } from "agent-wiki-core/shared/markdown-files";
+import type { Note } from "agent-wiki-core/shared/markdown-files";
 
 export type MatchedOn =
   | "source"
