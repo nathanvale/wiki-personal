@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-08-24"
 tags: [vault-pilot]
 summary: "Workflow for understanding, planning, paying, or confirming personal and household bills, payment notices, renewals, and portals."
 ---
 
 # Personal Bills
+
+Source: `dotfiles@e032cf8f:docs/agents/personal-bills.md`
 
 ## Scope
 

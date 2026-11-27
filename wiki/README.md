@@ -28,6 +28,7 @@ Review every imported batch against these rules before filing:
 - **Names:** Follow the title-based naming rule for every note, and ensure no file name appears in two folders.
 - **Summaries:** Write a summary that states what the note is for rather than a vague opening sentence.
 - **Provenance:** Record the original source (`repository@commit:path`) inside the note rather than only in the commit message, and ask before introducing a new front matter property.
+- **Dates:** Every filed note carries `created` from the source's first appearance, and the note is imported through the CLI rather than copied in by hand.
 - **Stale pointers:** Check every plain-text cross-repository pointer and note the fate of any target that is archived or moving.
 - **Duplicates:** Check that the same fact is not maintained in two notes, such as a system runbook and its supporting research note.
 - **Staleness:** Flag dated claims that are no longer true (such as installed tool versions) rather than rewriting them silently.

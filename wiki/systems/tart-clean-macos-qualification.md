@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-09-15"
 tags: [vault-pilot]
 summary: "Use this runbook to prove that one exact dotfiles candidate can bootstrap a clean macOS guest, select the intended tools, and apply a second time without unwanted changes."
 ---
 
 # Tart clean macOS qualification
+
+Source: `dotfiles@51609b76:docs/agents/tart-vm-qualification.md`
 
 Use this runbook to prove that one exact dotfiles candidate can bootstrap a
 clean macOS guest, select the intended tools, and apply a second time without

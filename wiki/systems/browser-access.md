@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-09-15"
 tags: [vault-pilot]
 summary: "Use the browser surface supplied by the active Harness."
 ---
 
 # Browser Access
+
+Source: `dotfiles@51609b76:docs/agents/browser-automation.md`
 
 Use the browser surface supplied by the active Harness. Browser Lanes and
 Browser Use are retired by

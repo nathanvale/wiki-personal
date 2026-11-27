@@ -148,16 +148,13 @@ export function noteNameFindings(
   ];
 }
 
-export function researchCreatedFindings(
-  note: Note,
-  familyName: string | undefined,
-): NoteNameFinding[] {
-  if (familyName !== "research" || note.created !== null) return [];
+export function createdFindings(note: Note): NoteNameFinding[] {
+  if (note.created !== null) return [];
   return [
     {
       path: note.path,
       kind: "created-missing",
-      detail: "research note has no ISO created date (YYYY-MM-DD)",
+      detail: "note has no ISO created date (YYYY-MM-DD)",
     },
   ];
 }

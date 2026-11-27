@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-08-19"
 tags: [vault-pilot]
 summary: "How third-party skills are kept: vendored unchanged in one private plugin, or left in their own native plugin. Covers adding, updating, typed-only markers and the review of unfamiliar authors."
 ---
 
 # Third-Party Skills
+
+Source: `dotfiles@185e19da:docs/agents/third-party-skills.md`
 
 A third-party skill is one Nathan did not write. Keep it separate from his own
 skills so licences and updates stay easy to track. The placement rule is

@@ -20,6 +20,7 @@ function plantedRecord(fault: PlantedFault): string {
   return [
     "---",
     'title: "Alex River"',
+    'created: "2026-11-22"',
     "family: person",
     "tags: [vault-pilot]",
     'summary: "Invented neighbour who shares the garden shed."',

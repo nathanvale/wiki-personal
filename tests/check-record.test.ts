@@ -11,6 +11,7 @@ test("checkRecord reports family, tag and evidence findings together for one rec
     [
       "---",
       'title: "Alex River"',
+      'created: "2026-11-22"',
       "family: project",
       "tags: [home, rogue]",
       'summary: "Invented neighbour for combined check."',
@@ -79,6 +80,7 @@ test("checkRecord gives unfiled inbox notes only the evidence checks and passes 
     [
       "---",
       'title: "Alex River"',
+      'created: "2026-11-22"',
       "family: person",
       "tags: [vault-pilot]",
       'summary: "Invented neighbour who shares the garden shed."',
@@ -117,6 +119,7 @@ test("checkRecord judges a record against the family table it receives", () => {
     [
       "---",
       'title: "Alex River"',
+      'created: "2026-11-22"',
       "family: person",
       "tags: [custom-base, garden]",
       'summary: "Invented neighbour for table check."',
@@ -155,6 +158,7 @@ test("system and reference notes with arbitrary headings pass family check, and 
     "wiki/systems/calendar-sync.md": [
       "---",
       "family: system",
+      'created: "2026-11-22"',
       "tags: [vault-pilot]",
       'summary: "How the calendar sync is configured."',
       "---",
@@ -169,6 +173,7 @@ test("system and reference notes with arbitrary headings pass family check, and 
     "wiki/reference/colour-lookup.md": [
       "---",
       "family: reference",
+      'created: "2026-11-22"',
       "tags: [vault-pilot]",
       'summary: "Colour values for the terminal theme."',
       "---",
@@ -194,6 +199,7 @@ test("system and reference notes with arbitrary headings pass family check, and 
   expect(exitCode).toBe(0);
   expect(findings).toEqual([
     "wiki/systems/bare-system.md base-tag-missing",
+    "wiki/systems/bare-system.md created-missing",
     "wiki/systems/bare-system.md family-missing",
     "wiki/systems/bare-system.md summary-missing",
   ]);
