@@ -1,3 +1,9 @@
+---
+family: system
+tags: [vault-pilot]
+summary: "Agent-managed handoff flow, remote loopback return rules, proof states, and limits for connectors or integrations needing browser consent."
+---
+
 # Browser Authorization
 
 A connector or integration that needs browser consent (OAuth, device code, or

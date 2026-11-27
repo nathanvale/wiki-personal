@@ -1,3 +1,9 @@
+---
+family: system
+tags: [vault-pilot]
+summary: "Workflow for understanding, planning, paying, or confirming personal and household bills, payment notices, renewals, and portals."
+---
+
 # Personal Bills
 
 ## Scope

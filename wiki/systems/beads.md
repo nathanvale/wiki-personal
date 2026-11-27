@@ -1,4 +1,10 @@
-# Beads Source Gate
+---
+family: system
+tags: [vault-pilot]
+summary: "Source gate, upstream documentation map, reuse gate, and completion rules for Beads-backed research, planning, implementation, and review."
+---
+
+# Beads
 
 Apply this gate before Beads-backed research, planning, implementation, review,
 or workflow design. Finish the gate before creating or changing a task graph,

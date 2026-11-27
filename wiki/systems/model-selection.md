@@ -1,4 +1,10 @@
-# Model selection at startup
+---
+family: system
+tags: [vault-pilot]
+summary: "Policy for selecting, verifying, and changing coordinator or worker models, providers, accounts, and reasoning effort at startup."
+---
+
+# Model Selection
 
 Apply this policy before starting, resuming or changing a coordinator or worker
 in Herdr or Herdr Projects. Keep provider-specific configuration and discovery
