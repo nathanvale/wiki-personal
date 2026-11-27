@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-10-22"
 tags: [vault-pilot]
 summary: "Coordination, new-machine defaults, desktop conversations, distributed work, task settings, and space cleanup for Herdr Projects."
 ---
 
 # Herdr Projects
+
+Source: `dotfiles@d7cea1b4:docs/agents/herdr-projects.md`
 
 Use the installed `herdr-projects` skill and its full CLI path. Current CLI
 help owns syntax; `details` and `show` own task state and effective settings.

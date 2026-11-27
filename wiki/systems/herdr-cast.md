@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-10-22"
 tags: [vault-pilot]
 summary: "Explicit Stage Manager or Cast coordination route and coordinator handoff rules."
 ---
 
 # Herdr Cast
+
+Source: `dotfiles@6bcadfd7:docs/agents/herdr-cast.md`
 
 Use this route when Nathan explicitly requests that workflow. Ordinary board
 coordination stays with [Herdr Projects](herdr-projects.md).

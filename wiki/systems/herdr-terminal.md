@@ -1,10 +1,13 @@
 ---
 family: system
+created: "2026-10-22"
 tags: [vault-pilot]
 summary: "Target resolution, coordinator-managed worktrees, capability checks, and recovery rules for Herdr terminal control."
 ---
 
 # Herdr Terminal
+
+Source: `dotfiles@21696ced:docs/agents/herdr-terminal.md`
 
 Use the installed third-party `herdr` skill and current CLI help for terminal
 operations. For Desktop portal/coordinator routes, invoke that skill even
