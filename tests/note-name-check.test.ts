@@ -45,9 +45,10 @@ test("AC-01: family check reports name-mismatch and created-missing for a resear
   expect(findingsOf(datedFolder)).toEqual([
     {
       path: "wiki/research/2026-09-09-herdr-theming.md",
-      check: "wiki-rule",
+      check: "note-name",
       kind: "name-mismatch",
-      detail: "expected herdr-theming-research.md",
+      detail:
+        'Note file name "2026-09-09-herdr-theming.md" does not match expected "herdr-theming-research.md".',
     },
   ]);
 
@@ -102,15 +103,17 @@ test("AC-02: family check reports name-mismatch for plain and date-prefixed syst
   expect(findingsOf(folder)).toEqual([
     {
       path: "wiki/systems/2026-09-09-calendar-sync.md",
-      check: "wiki-rule",
+      check: "note-name",
       kind: "name-mismatch",
-      detail: "expected calendar-sync.md",
+      detail:
+        'Note file name "2026-09-09-calendar-sync.md" does not match expected "calendar-sync.md".',
     },
     {
       path: "wiki/systems/browser-access.md",
-      check: "wiki-rule",
+      check: "note-name",
       kind: "name-mismatch",
-      detail: "expected browser-automation.md",
+      detail:
+        'Note file name "browser-access.md" does not match expected "browser-automation.md".',
     },
   ]);
 });

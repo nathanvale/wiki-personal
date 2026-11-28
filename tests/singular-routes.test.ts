@@ -294,7 +294,7 @@ test("all 10 singular routes succeed and all 10 removed routes are declined as u
   }
 });
 
-test("help and discovery list 17 commands with no removed route or identity, and removed route --help has no Renamed to line", () => {
+test("help and discovery list 18 commands with no removed route or identity, and removed route --help has no Renamed to line", () => {
   const help = runCli(["--help"]);
   expect(help.exitCode).toBe(0);
   expect(help.stderr).toBe("");
@@ -328,7 +328,7 @@ test("help and discovery list 17 commands with no removed route or identity, and
   const declaredCommands = commands.filter(
     (item) => item.route.length > 0 && !item.route[0]?.startsWith("--"),
   );
-  expect(declaredCommands).toHaveLength(17);
+  expect(declaredCommands).toHaveLength(18);
 
   for (const spec of singularRoutes) {
     const removedIdentity = `wiki-personal.${spec.removedRoute.join(".")}`;

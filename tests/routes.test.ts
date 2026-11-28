@@ -61,7 +61,7 @@ test("canonicalRoutes matches every route this repository mounts on the CLI and 
     .map((route) => route.join(" "))
     .sort();
   expect(new Set(listed).size).toBe(keys.length);
-  expect(coreMountedRoutes.size).toBe(5);
+  expect(coreMountedRoutes.size).toBe(6);
   for (const route of coreMountedRoutes) expect(listed).not.toContain(route);
   expect(listed).toEqual([...expectedLocalRoutes]);
   expect(discoveredLocalRoutes()).toEqual(listed);
