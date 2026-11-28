@@ -6,7 +6,7 @@
       "name": "kernel-trial",
       "dependencies": {
         "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#64e0faa68197d701c36444dc10335408684e6514",
-        "agent-wiki-core": "github:nathanvale/agent-wiki-core#6c89347caee7d2a10a029186c815b9a434e4fa09",
+        "agent-wiki-core": "github:nathanvale/agent-wiki-core#83d3dce8f76abfa72f6646416dbc4b414a3e7521",
         "rumdl": "0.3.5",
       },
       "devDependencies": {
@@ -249,7 +249,7 @@
 
     "agent-gates": ["agent-gates@github:nathanvale/agent-gates#bdf4228", { "dependencies": { "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#426e5dbdb09fada8950f3aaea3b5204f1da40907" }, "bin": { "agent-gates": "./src/cli.ts" } }, "nathanvale-agent-gates-bdf4228", "sha512-S/BchsdPotgXV8gMzjgNkn7+lwYXm/xyiB0V3ErvUy7RflaWfWUg5sNGz6xbnythcgDqNSE6Nz6lWBod8BQp1Q=="],
 
-    "agent-wiki-core": ["agent-wiki-core@github:nathanvale/agent-wiki-core#6c89347", { "dependencies": { "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#64e0faa68197d701c36444dc10335408684e6514", "rumdl": "0.3.5" } }, "nathanvale-agent-wiki-core-6c89347", "sha512-86HHi4eCelRCFNOU9cmkZDNJrzECbnwOnkINuMpPw4++vN8Cj2hGCRlkQ4eecD35lCcGRWvkpWXiVBwuLvDHfw=="],
+    "agent-wiki-core": ["agent-wiki-core@github:nathanvale/agent-wiki-core#83d3dce", { "dependencies": { "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#64e0faa68197d701c36444dc10335408684e6514", "rumdl": "0.3.5" } }, "nathanvale-agent-wiki-core-83d3dce", "sha512-tB/ad1kX58+URm14WyReCgpHTgo1BZ6Mhgt/2lvHAYSfbJwP0LElwNSzREubZGFgaT5h3MAI7sbZbHGROQGAFw=="],
 
     "ajv": ["ajv@6.15.0", "", { "dependencies": { "fast-deep-equal": "^3.1.1", "fast-json-stable-stringify": "^2.0.0", "json-schema-traverse": "^0.4.1", "uri-js": "^4.2.2" } }, "sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw=="],
 

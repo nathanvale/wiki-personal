@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../family/rules.ts";
+import type { Family, FamilyTable } from "agent-wiki-core/family";
 import { isoDate } from "../shared/ledgers.ts";
 import {
   asWritten,
@@ -304,7 +304,9 @@ function renderSectionBlocks(
     if (content !== undefined) return [`## ${heading.name}\n\n${content}`];
     return heading.optional
       ? []
-      : [`## ${heading.name}\n\n<!-- ${heading.hint} -->`];
+      : heading.hint === undefined || heading.hint.trim() === ""
+        ? [`## ${heading.name}`]
+        : [`## ${heading.name}\n\n<!-- ${heading.hint} -->`];
   });
 }
 

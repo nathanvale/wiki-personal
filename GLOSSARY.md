@@ -56,8 +56,9 @@ headings. Say family once the context is clear.
 _Avoid_: type (the engine's native type); category, taxonomy; kind (for a family: a finding has a kind)
 
 **Family table**:
-The one table that defines every record family, the reserved families, the
-family-free folders, the base tag, the discovery tags and the accepted renames.
+The one file (`family-table.json` in the wiki root) that defines every record
+family, the reserved families, the family-free folders, the base tag, the
+discovery tags, the tag limit and the accepted renames.
 
 **Family folder**:
 The one folder inside the wiki folder that holds a family's records.
@@ -67,8 +68,7 @@ A record family that the family table gives a family template and a heading
 rule.
 
 **Installed family**:
-A defined family whose family template is in a wiki. Where the wiki uses a
-gate policy, the family's heading rule is in that policy too.
+A defined family whose family template is in a wiki.
 
 **Reserved family**:
 A record family that the family table names with a family folder and no
@@ -142,9 +142,10 @@ family and links to the old note for what does not.
 
 **Record check**:
 Every rule about one record on its own: its folder, family, tags, headings,
-title, summary, links and body. Two records that share a record ID, a contact
-source, or a title or alias within one family form a duplicate group, which is
-not a record check.
+title, summary, links and body. It is made of independent checks, each named on
+its findings: base fields, heading rule and wiki rules. Two records that share a
+record ID, a contact source, or a title or alias within one family form a
+duplicate group, which is not a record check.
 
 **Family template**:
 The Markdown file a new record of one family starts from.
@@ -152,9 +153,9 @@ _Avoid_: template (unqualified: Template is the repository that makes repositori
 
 **Heading rule**:
 The record of which headings a family's records carry, in what order, and
-which may be left out when empty. Once it sits in a gate policy it may be
-called a gate rule.
-_Avoid_: heading template (the Personal plugin's key is `heading_templates`: it appears here only where the CLI reads or renders the gate policy)
+which may be left out when empty. The family table holds it. The headings it
+does not mark optional are the family's required headings.
+_Avoid_: heading template
 
 **Base tag**:
 The tag every record carries.
@@ -163,6 +164,10 @@ The tag every record carries.
 A tag that says where a reader might look. One discovery tag can cross
 families.
 _Avoid_: label (a provenance label is a different thing); category
+
+**Tag limit**:
+The most tags one note may carry, the base tag included, as the family table
+sets it.
 
 **Accepted rename**:
 A change of a family name, a family folder or a heading that Nathan accepted
@@ -206,15 +211,11 @@ _Avoid_: lapse, expiry
 The Claude Obsidian core that owns a wiki's ledgers, transactions and lint.
 _Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 
-**Gate policy**:
-An optional file that holds a wiki's heading rules under the name the wiki is
-registered by. The file calls a registered wiki a pilot.
-_Avoid_: policy (unqualified), config (for this file), gate (unqualified: the template's gates are its own checks), pilot (the Personal plugin's word: it appears here only where the CLI reads the gate policy)
-
 ### What a check reports
 
 **Finding**:
-One thing a check reports about one path, with a kind and a detail.
+One thing a check reports about one path, with a kind and a detail. A finding
+of a record check also names the check that reported it.
 _Avoid_: issue, problem, violation, error
 
 **Absolute link**:
@@ -250,8 +251,8 @@ do not align them.
 _Avoid_: contact sync (for the check: it writes nothing)
 
 **Drift**:
-A finding that an installed family template or heading rule differs from the
-family table.
+A finding that an installed family template differs from the family table's
+render.
 
 **Planned change**:
 One change that an accepted rename would make to a wiki. Planning it changes
@@ -274,7 +275,7 @@ A family check finding when a filed note's base name differs from the one its
 title gives, or when its title gives no name.
 
 **`created-missing`**:
-A family check finding when a research note has no ISO `created` date
+A family check finding when a filed note has no ISO `created` date
 (`YYYY-MM-DD`).
 
 **`shared-note-name`**:
@@ -403,3 +404,4 @@ These terms are no longer used in this repository. Each line states why.
 - **Ingest gate.** No code or installed skill in this repository uses it; its Personal plugin skill stayed on an unmerged pilot branch, and filing now uses the inbox folder and a filing plan.
 - **Mined.** Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts the definitions of inbox folder, Filing and Filing plan.
 - **Cutover.** Never accepted and unused in code; it referred to the old playground's vault routing file.
+- **Gate policy.** Removed when this repository moved to the wiki core's family engine; heading rules now live in `family-table.json` alone.

@@ -154,9 +154,6 @@ test(
     expect(optionOf("wiki-personal.record.find", "--query")).toContain(
       "part of a name",
     );
-    expect(optionOf("wiki-personal.family.drift", "--gate-policy")).toContain(
-      "Without it",
-    );
     const freshness =
       listed().find(
         (command) =>

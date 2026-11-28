@@ -8,6 +8,7 @@ import { envelopeData, root, wiki, wikiFixture } from "./support/wiki.ts";
 
 function findingsOf(folder: string): {
   readonly path: string;
+  readonly check: string;
   readonly kind: string;
   readonly detail: string;
 }[] {
@@ -18,6 +19,7 @@ function findingsOf(folder: string): {
     "data.findings",
     (item, path) => ({
       path: readString(item["path"], `${path}.path`),
+      check: readString(item["check"], `${path}.check`),
       kind: readString(item["kind"], `${path}.kind`),
       detail: readString(item["detail"], `${path}.detail`),
     }),
@@ -43,6 +45,7 @@ test("AC-01: family check reports name-mismatch and created-missing for a resear
   expect(findingsOf(datedFolder)).toEqual([
     {
       path: "wiki/research/2026-09-09-herdr-theming.md",
+      check: "wiki-rule",
       kind: "name-mismatch",
       detail: "expected herdr-theming-research.md",
     },
@@ -99,11 +102,13 @@ test("AC-02: family check reports name-mismatch for plain and date-prefixed syst
   expect(findingsOf(folder)).toEqual([
     {
       path: "wiki/systems/2026-09-09-calendar-sync.md",
+      check: "wiki-rule",
       kind: "name-mismatch",
       detail: "expected calendar-sync.md",
     },
     {
       path: "wiki/systems/browser-access.md",
+      check: "wiki-rule",
       kind: "name-mismatch",
       detail: "expected browser-automation.md",
     },
@@ -418,8 +423,9 @@ test("MAG-260: family check requires an ISO created date on every filed note and
   expect(findingsOf(missingSystem)).toEqual([
     {
       path: "wiki/systems/backup-routine.md",
+      check: "base-fields",
       kind: "created-missing",
-      detail: "note has no ISO created date (YYYY-MM-DD)",
+      detail: "Missing or invalid ISO created date (YYYY-MM-DD).",
     },
   ]);
 
@@ -447,8 +453,9 @@ test("MAG-260: family check requires an ISO created date on every filed note and
   expect(findingsOf(missingPerson)).toEqual([
     {
       path: "wiki/people/sam-patel.md",
+      check: "base-fields",
       kind: "created-missing",
-      detail: "note has no ISO created date (YYYY-MM-DD)",
+      detail: "Missing or invalid ISO created date (YYYY-MM-DD).",
     },
   ]);
 

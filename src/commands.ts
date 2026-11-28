@@ -4,10 +4,6 @@ import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { contactCheckCommand } from "./contact/check.ts";
 import { duplicateCheck } from "./duplicate/check.ts";
 import { evidenceCheck } from "./evidence/check.ts";
-import { familyCheck } from "./family/check.ts";
-import { familyDrift } from "./family/drift.ts";
-import { familyList } from "./family/list.ts";
-import { familyRender } from "./family/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
@@ -23,6 +19,7 @@ import { renamePlan } from "./rename/plan.ts";
 import { sectionHistoryCommand } from "./section/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
 import { canonicalRoutes, routeName } from "./shared/routes.ts";
+import { crossRecordRules, noteRules } from "./shared/wiki-rules.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
@@ -148,10 +145,6 @@ function statusCommand(state?: StateAddon) {
 const repoRoot = resolve(import.meta.dirname, "..");
 
 const readOnlyCommands = [
-  familyList,
-  familyRender,
-  familyCheck,
-  familyDrift,
   renamePlan,
   ...filingCommands,
   evidenceCheck,
@@ -160,7 +153,12 @@ const readOnlyCommands = [
   recordFind,
   sectionHistoryCommand,
   inboxShortlistCommand,
-  ...wikiCoreFor("wiki-personal", { repoRoot, environment: process.env }),
+  ...wikiCoreFor("wiki-personal", {
+    repoRoot,
+    environment: process.env,
+    noteRules,
+    crossRecordRules,
+  }),
   contactCheckCommand,
 ] as const;
 

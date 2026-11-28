@@ -1,12 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  families,
-  familyFreeFolders,
-  reservedFamilies,
-} from "../src/family/rules.ts";
-import { envelopeData, root, wiki } from "./support/wiki.ts";
+import { envelopeData, repoFamilyTable, root, wiki } from "./support/wiki.ts";
 
 const homeFolders = [
   "me",
@@ -48,10 +43,11 @@ test("the wiki map gives every folder one row that says what belongs there", () 
 });
 
 test("every folder the family table defines, reserves or leaves family-free is a home folder", () => {
+  const table = repoFamilyTable();
   const tableFolders = [
-    ...families.map((family) => family.folder),
-    ...Object.keys(reservedFamilies),
-    ...familyFreeFolders,
+    ...table.families.map((family) => family.folder),
+    ...Object.keys(table.reservedFamilies),
+    ...table.familyFreeFolders,
   ];
   for (const folder of tableFolders)
     expect(homeFolders.map((name) => `wiki/${name}/`)).toContain(folder);

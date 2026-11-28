@@ -1,12 +1,14 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../family/rules.ts";
+import { readFamilyTable } from "agent-wiki-core/family";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { inboxShortlist } from "./shortlist-groups.ts";
 import { canonicalRoutes } from "../shared/routes.ts";
 import { isWikiRoot, readFolderNotes } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
+  refused,
   report,
   succeeded,
   wikiInput,
@@ -41,8 +43,20 @@ export const inboxShortlistCommand = command({
     const root = resolve(input["--wiki"]);
     if (!isWikiRoot(root))
       return context.result(preconditionUnmet(identity), noWikiRoot);
+    const loaded = readFamilyTable(root);
+    if (!loaded.ok)
+      return context.result(
+        preconditionUnmet(identity),
+        refused(`${loaded.path}: ${loaded.detail}`),
+      );
+    const unfiled = requireUnfiledFolder(loaded.table);
+    if (!unfiled.ok)
+      return context.result(
+        preconditionUnmet(identity),
+        refused(unfiled.message),
+      );
     const shortlist = inboxShortlist(
-      readFolderNotes(root, familyTable.unfiledFolder),
+      readFolderNotes(root, unfiled.folder),
       readFolderNotes(root, "wiki/people"),
       input["--person-cards"] === true,
     );

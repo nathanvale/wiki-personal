@@ -1,5 +1,8 @@
 import { posix } from "node:path";
-import { familyTable } from "../family/rules.ts";
+import type { commonCauses } from "agent-cli-kernel";
+import { readFamilyTable } from "agent-wiki-core/family";
+import type { FamilyTable } from "agent-wiki-core/family";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import {
   blockingParentPath,
   folderOf,
@@ -50,6 +53,7 @@ export type NoteNamePlanResult =
   | {
       readonly kind: "refused";
       readonly causeCode:
+        | "DOMAIN_PRECONDITION_UNMET"
         | "DOMAIN_NOTE_NAME_TITLE_EMPTY"
         | "DOMAIN_NOTE_NAME_COLLISION"
         | "DOMAIN_NOTE_NAME_LINK_UNREWRITABLE";
@@ -174,7 +178,10 @@ function pushGrouped(
   map.set(key, list);
 }
 
-function collectExpectedTargets(filedNotes: readonly Note[]): CollectedTargets {
+function collectExpectedTargets(
+  filedNotes: readonly Note[],
+  table: FamilyTable,
+): CollectedTargets {
   const emptyTitlePaths: string[] = [];
   const plannedPaths = new Map<string, string[]>();
   const plannedBaseNames = new Map<string, string[]>();
@@ -187,7 +194,7 @@ function collectExpectedTargets(filedNotes: readonly Note[]): CollectedTargets {
       note.family,
       noteTitle(note),
       note.path,
-      familyTable,
+      table,
     );
     if (expected.kind === "empty-title") {
       emptyTitlePaths.push(note.path);
@@ -387,10 +394,30 @@ function finishNoteNamePlan(
 }
 
 export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
+  const preconditionCause =
+    "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses;
+  const loaded = readFamilyTable(wikiRoot);
+  if (!loaded.ok) {
+    return {
+      kind: "refused",
+      causeCode: preconditionCause,
+      message: `${loaded.path}: ${loaded.detail}`,
+    };
+  }
+  const table = loaded.table;
+  const unfiled = requireUnfiledFolder(table);
+  if (!unfiled.ok) {
+    return {
+      kind: "refused",
+      causeCode: preconditionCause,
+      message: unfiled.message,
+    };
+  }
+  const unfiledFolder = unfiled.folder;
   const filedNotes = readRecords(wikiRoot).filter(
-    (note) => folderOf(note.path) !== familyTable.unfiledFolder,
+    (note) => folderOf(note.path) !== unfiledFolder,
   );
-  const collected = collectExpectedTargets(filedNotes);
+  const collected = collectExpectedTargets(filedNotes, table);
   if (collected.emptyTitlePaths.length > 0) {
     return {
       kind: "refused",
@@ -419,7 +446,7 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
   }
   for (const [path, rawText] of readWikiMarkdownTexts(
     wikiRoot,
-    familyTable.unfiledFolder,
+    unfiledFolder,
   )) {
     planSingleFile(
       path,

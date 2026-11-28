@@ -2,7 +2,7 @@
 
 Most folders below are still empty, and the me note in `me/` is not written yet.
 
-Each note is a Markdown file in one of these folders. People, the me note and organizations carry contact sources: pointers to where their contact details are kept, never copies. `bun run start family list` shows which folders have a family template.
+Each note is a Markdown file in one of these folders. People, the me note and organizations carry contact sources: pointers to where their contact details are kept, never copies. `bun run start family list --wiki .` shows which folders have a family template.
 
 | Folder              | What belongs there                                                                                                                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

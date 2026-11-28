@@ -8,21 +8,21 @@ import {
   readString,
   readStringRecord,
 } from "./support/json.ts";
+import { testFolder } from "./support/test-folder.ts";
 import {
-  addedFamilyRules,
   addedFamilyTemplates,
   approved,
   envelopeData,
   fingerprint,
   note,
   personTemplate,
-  wikiFixture,
+  root,
   wiki,
+  wikiFixture,
 } from "./support/wiki.ts";
-import { testFolder } from "./support/test-folder.ts";
 
 test("render reproduces the approved family templates with the accepted family names", () => {
-  const { exitCode, envelope } = wiki("family", "render");
+  const { exitCode, envelope } = wiki("family", "render", "--wiki", root);
   expect(exitCode).toBe(0);
   expect(envelope.contractVersion).toBe("3.0.0");
   const templates = readStringRecord(
@@ -50,79 +50,8 @@ test("render reproduces the approved family templates with the accepted family n
   expect(templates["templates/person.md"]).toBe(personTemplate);
 });
 
-test("render gives one gate heading rule per family folder, under the gate policy's key", () => {
-  expect(
-    envelopeData(wiki("family", "render").envelope)["heading_templates"],
-  ).toEqual({
-    "wiki/projects/": {
-      family: "project",
-      template: "templates/project.md",
-      optional: [],
-    },
-    "wiki/products/": {
-      family: "product",
-      template: "templates/product.md",
-      optional: ["Purchase", "Current state"],
-    },
-    "wiki/people/": {
-      family: "person",
-      template: "templates/person.md",
-      optional: ["Facts", "Current relationship context", "Open questions"],
-    },
-    "wiki/me/": {
-      family: "me",
-      template: "templates/me.md",
-      optional: [
-        "Facts",
-        "Current relationship context",
-        "Open questions",
-        "Identity and roles",
-        "Personality and humour",
-        "Family and relationships",
-        "Inner life",
-        "Work and creative life",
-        "What lights me up",
-        "How I show up for others",
-        "Health",
-        "Working preferences",
-        "Signals",
-      ],
-    },
-    "wiki/organizations/": {
-      family: "organization",
-      template: "templates/organization.md",
-      optional: ["Facts", "Open questions"],
-    },
-    "wiki/pets/": {
-      family: "pet",
-      template: "templates/pet.md",
-      optional: ["Care", "Health", "Open questions"],
-    },
-    "wiki/places/": {
-      family: "place",
-      template: "templates/place.md",
-      optional: ["Visits", "Open questions"],
-    },
-    "wiki/systems/": {
-      family: "system",
-      template: "templates/system.md",
-      optional: [],
-    },
-    "wiki/reference/": {
-      family: "reference",
-      template: "templates/reference.md",
-      optional: [],
-    },
-    "wiki/research/": {
-      family: "research",
-      template: "templates/research.md",
-      optional: [],
-    },
-  });
-});
-
 test("list reports the families, the tag rules and a table whose rows cannot collide", () => {
-  const data = envelopeData(wiki("family", "list").envelope);
+  const data = envelopeData(wiki("family", "list", "--wiki", root).envelope);
   const rows = readObjectArray(
     data["families"],
     "data.families",
@@ -152,7 +81,7 @@ test("list reports the families, the tag rules and a table whose rows cannot col
   ]);
   expect(data["baseTag"]).toBe("vault-pilot");
   expect(data["discoveryTags"]).toEqual(["home", "travel"]);
-  expect(data["discoveryTagLimit"]).toBe(2);
+  expect(data["tagLimit"]).toBe(2);
   const reservedFamilies = readStringRecord(
     data["reservedFamilies"],
     "data.reservedFamilies",
@@ -185,7 +114,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
     title = "Alex River",
   ) => {
     const familyLine = family === null ? "" : `family: ${family}\n`;
-    return `---\ntype: entity\ntitle: "${title}"\nstatus: active\ncreated: 2026-11-19\nupdated: 2026-11-19\ntags: [${tags}]\nrecord_id: r\n${familyLine}summary: "Invented fixture summary."\n---\n\n# ${title}\n\n${body}`;
+    return `---\n${familyLine}title: "${title}"\nsummary: "Invented fixture summary."\ncreated: 2026-11-19\ntags: [${tags}]\nstatus: active\nupdated: 2026-11-19\nrecord_id: r\n---\n\n# ${title}\n\n${body}`;
   };
   const projectBody =
     "## Purpose\n\nStop.\n\n## Plan\n\nBooked.\n\n## Evidence\n\n- [a](b)\n";
@@ -200,7 +129,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
       "Good",
     ),
     "wiki/projects/crlf-trip.md":
-      '\uFEFF---\r\ntype: entity\r\ntitle: "CRLF Trip"\r\ncreated: "2026-11-19"\r\nfamily: project # carried over\r\nsummary: "Invented CRLF note."\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
+      '\uFEFF---\r\nfamily: project # carried over\r\ntitle: "CRLF Trip"\r\nsummary: "Invented CRLF note."\r\ncreated: "2026-11-19"\r\ntags:\r\n- "vault-pilot"\r\n- "home"\r\n---\r\n\r\n# CRLF Trip\r\n\r\n## Purpose\r\n\r\nStop.\r\n\r\n## Plan\r\n\r\nBooked.\r\n\r\n## Evidence\r\n\r\n- [a](b)\r\n',
     "wiki/products/wrong-family.md": filed(
       "system",
       "vault-pilot",
@@ -220,7 +149,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
       "Old Folder",
     ),
     "wiki/areas/not-defined.md": filed(
-      "area",
+      "ghost",
       "vault-pilot",
       "## Purpose\n\nRun.\n",
       "Not Defined",
@@ -308,13 +237,15 @@ test("rename plan lists every accepted rename, flags collisions and changes noth
   expect(fingerprint(folder)).toBe(before);
 });
 
-test("a path with no wiki folder is refused with exit code 3, for both wikiRoot commands", () => {
+test("a path with no wiki folder is refused with exit code 3, for family and rename commands", () => {
   const inside = join(wikiFixture({ "wiki/index.md": "# Index\n" }), "wiki");
   for (const path of [
     join(testFolder("wiki-cli-"), "no-such-wiki-root"),
     inside,
+    join(root, "package.json"),
   ])
     for (const command of [
+      ["family", "list"],
       ["family", "check"],
       ["rename", "plan"],
     ] as const) {
@@ -324,76 +255,28 @@ test("a path with no wiki folder is refused with exit code 3, for both wikiRoot 
     }
 });
 
-test("family drift reports each family template and gate rule that differs from the family table", () => {
+test("family drift reports each family template that differs from the family table", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
     "templates/product.md": approved("product.md"),
     "templates/trip.md": approved("trip.md"),
     ...addedFamilyTemplates(),
-    "gate-policy.json": JSON.stringify({
-      pilots: {
-        personal: {
-          heading_templates: {
-            ...addedFamilyRules(),
-            "wiki/projects/": {
-              family: "trip",
-              template: "templates/trip.md",
-              optional: [],
-            },
-            "wiki/products/": {
-              family: "product",
-              template: "templates/product.md",
-              optional: ["Purchase", "Current state"],
-            },
-            "wiki/old/": {
-              family: "old",
-              template: "templates/old.md",
-              optional: [],
-            },
-          },
-        },
-      },
-    }),
   });
   const before = fingerprint(folder);
-  const drift = (...extra: string[]) =>
-    readRecordArray(
-      envelopeData(
-        wiki("family", "drift", "--wiki", folder, ...extra).envelope,
-      )["findings"],
-      "data.findings",
-      (f, path) =>
-        `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
-    ).sort();
-  const templates = [
+  const { exitCode, envelope } = wiki("family", "drift", "--wiki", folder);
+  expect(exitCode).toBe(0);
+  const findings = readRecordArray(
+    envelopeData(envelope)["findings"],
+    "data.findings",
+    (f, path) =>
+      `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}`,
+  ).sort();
+  expect(findings).toEqual([
     "templates/person.md template-missing",
     "templates/product.md template-differs",
     "templates/project.md template-missing",
     "templates/trip.md template-unexpected",
-  ];
-  expect(drift()).toEqual(templates);
-  expect(drift("--gate-policy", join(folder, "gate-policy.json"))).toEqual([
-    ...templates,
-    "wiki/old/ rule-unexpected",
-    "wiki/people/ rule-missing",
-    "wiki/projects/ rule-differs",
   ]);
-  expect(drift("--gate-policy", join(folder, "missing.json")).at(0)).toBe(
-    `${join(folder, "missing.json")} gate-policy-unreadable`,
-  );
-  expect(wiki("family", "drift", "--wiki", folder).envelope.message).toBe(
-    "4 differences from the family table. The gate policy was not compared: pass --gate-policy to compare its heading rules.",
-  );
-  expect(
-    wiki(
-      "family",
-      "drift",
-      "--wiki",
-      folder,
-      "--gate-policy",
-      join(folder, "gate-policy.json"),
-    ).envelope.message,
-  ).toBe("7 differences from the family table.");
   expect(fingerprint(folder)).toBe(before);
 });
 
@@ -418,12 +301,7 @@ test("family drift is silent once the family templates carry the accepted family
   ).toEqual([]);
 });
 
-test("family drift ignores key order and names what is wrong with an unusable file", () => {
-  const rule = (family: string, optional: string[]) => ({
-    optional,
-    template: `templates/${family}.md`,
-    family,
-  });
+test("family drift names what is wrong when a template path is a folder or differs", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",
     "templates/product.md": approved("product.md")
@@ -435,60 +313,16 @@ test("family drift ignores key order and names what is wrong with an unusable fi
     ),
     "templates/person.md/keep.txt": "a folder where a file should be",
     ...addedFamilyTemplates(),
-    "gate-policy.json": JSON.stringify({
-      pilots: {
-        personal: {
-          heading_templates: {
-            ...addedFamilyRules(),
-            "wiki/people/": rule("person", [
-              "Facts",
-              "Current relationship context",
-              "Open questions",
-            ]),
-            "wiki/products/": rule("product", ["Purchase", "Current state"]),
-            "wiki/projects/": rule("project", []),
-          },
-        },
-      },
-    }),
   });
-  const drift = (...extra: string[]) => {
-    const data = envelopeData(
-      wiki("family", "drift", "--wiki", folder, ...extra).envelope,
-    );
-    return {
-      compared: data["gatePolicyCompared"],
-      findings: readRecordArray(
-        data["findings"],
-        "data.findings",
-        (f, path) =>
-          `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}: ${readString(f["detail"], `${path}.detail`)}`,
-      ).sort(),
-    };
-  };
-  const templates = [
+  const data = envelopeData(wiki("family", "drift", "--wiki", folder).envelope);
+  const findings = readRecordArray(
+    data["findings"],
+    "data.findings",
+    (f, path) =>
+      `${readString(f["path"], `${path}.path`)} ${readString(f["kind"], `${path}.kind`)}: ${readString(f["detail"], `${path}.detail`)}`,
+  ).sort();
+  expect(findings).toEqual([
     "templates/person.md template-differs: the path is not a file",
-    "templates/product.md template-differs: only line endings or the final newline differ",
-  ];
-  expect(drift("--gate-policy", join(folder, "gate-policy.json"))).toEqual({
-    compared: true,
-    findings: templates,
-  });
-  expect(drift("--gate-policy", folder)).toEqual({
-    compared: false,
-    findings: [
-      `${folder} gate-policy-unreadable: the gate policy path is not a file`,
-      ...templates,
-    ],
-  });
-  expect(
-    drift(
-      "--gate-policy",
-      join(folder, "gate-policy.json"),
-      "--pilot",
-      "other",
-    ).findings.at(0),
-  ).toBe(
-    `${join(folder, "gate-policy.json")} gate-policy-unreadable: the gate policy has no heading_templates for pilot other`,
-  );
+    "templates/product.md template-differs: Installed family template differs from the rendered template.",
+  ]);
 });

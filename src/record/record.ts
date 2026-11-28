@@ -1,3 +1,4 @@
+import { readFamilyTable } from "agent-wiki-core/family";
 import { findMatches } from "./matches.ts";
 import { readLedgers } from "../shared/ledgers.ts";
 import { canonicalRoutes } from "../shared/routes.ts";
@@ -40,12 +41,18 @@ export const recordFind = wikiReadCommand(
   },
   recordFindInput,
   (wikiRoot, input) => {
-    const found = findMatches(
+    const loaded = readFamilyTable(wikiRoot);
+    if (!loaded.ok)
+      return { kind: "refused", message: `${loaded.path}: ${loaded.detail}` };
+    const matched = findMatches(
       readRecords(wikiRoot),
       readLedgers(wikiRoot),
       input["--query"],
+      loaded.table,
       input["--filed-only"] === true,
     );
+    if (!matched.ok) return { kind: "refused", message: matched.message };
+    const { found } = matched;
     return {
       message: `Answer: ${found.answer}. ${found.matches.length} matching records.`,
       data: found,

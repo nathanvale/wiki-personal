@@ -151,14 +151,14 @@ function makeFixtures() {
   const wikiRoot = wikiFixture({
     "wiki/people/ada-lovelace.md": [
       "---",
-      "type: entity",
-      'title: "Ada Lovelace"',
-      "status: active",
-      'created: "2026-11-23"',
-      'updated: "2026-11-23"',
-      "tags: [vault-pilot]",
-      "record_id: ada-lovelace",
       "family: person",
+      'title: "Ada Lovelace"',
+      'summary: ""',
+      'created: "2026-11-23"',
+      "tags: [vault-pilot]",
+      "status: active",
+      'updated: "2026-11-23"',
+      "record_id: ada-lovelace",
       'aliases: ["Ada"]',
       'contact_sources: ["google-contacts:people/c100"]',
       "---",
@@ -216,7 +216,6 @@ function argsFor(
   switch (spec.identity) {
     case "wiki-personal.family.list":
     case "wiki-personal.family.render":
-      return { args: [] };
     case "wiki-personal.family.check":
     case "wiki-personal.family.drift":
     case "wiki-personal.rename.plan":

@@ -1,6 +1,7 @@
 import { posix, resolve } from "node:path";
 import { command } from "agent-cli-kernel";
-import { familyTable } from "../family/rules.ts";
+import { readFamilyTable } from "agent-wiki-core/family";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { isPlaygroundNote, planPlaygroundFiling } from "./playground.ts";
 import type { FilingPlan } from "./playground.ts";
 import { checkRecord } from "../shared/check-record.ts";
@@ -97,11 +98,17 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
       const wikiRoot = resolve(input["--wiki"]);
       if (!isWikiRoot(wikiRoot))
         return context.result(preconditionUnmet(planIdentity), noWikiRoot);
-      const chosenFamily = familyTable.families.find(
+      const loaded = readFamilyTable(wikiRoot);
+      if (!loaded.ok) return refuse(`${loaded.path}: ${loaded.detail}`);
+      const table = loaded.table;
+      const unfiled = requireUnfiledFolder(table);
+      if (!unfiled.ok) return refuse(unfiled.message);
+      const unfiledFolder = unfiled.folder;
+      const chosenFamily = table.families.find(
         (family) => family.family === input["--family"],
       );
       if (chosenFamily === undefined) {
-        const defined = familyTable.families
+        const defined = table.families
           .map((family) => family.family)
           .join(", ");
         return refuse(
@@ -111,21 +118,14 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
       const sourcePath = posix.normalize(
         input["--record"].replaceAll("\\", "/").replace(/^\.\//, ""),
       );
-      if (
-        sourcePath.startsWith("/") ||
-        folderOf(sourcePath) !== familyTable.unfiledFolder
-      )
+      if (sourcePath.startsWith("/") || folderOf(sourcePath) !== unfiledFolder)
         return refuse(
-          `The --record path must be an unfiled note inside ${familyTable.unfiledFolder}.`,
+          `The --record path must be an unfiled note inside ${unfiledFolder}.`,
         );
-      const note = readContainedNote(
-        wikiRoot,
-        sourcePath,
-        familyTable.unfiledFolder,
-      );
+      const note = readContainedNote(wikiRoot, sourcePath, unfiledFolder);
       if (note.kind === "linked")
         return refuse(
-          `${note.linkedPath} is a symlink inside the wiki root, and ${filingPlanRoute} reads only a real file inside ${familyTable.unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${familyTable.unfiledFolder}, then run ${filingPlanRoute} again.`,
+          `${note.linkedPath} is a symlink inside the wiki root, and ${filingPlanRoute} reads only a real file inside ${unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${unfiledFolder}, then run ${filingPlanRoute} again.`,
         );
       if (note.kind === "missing")
         return refuse("No note at the --record path inside the wiki root.");
@@ -140,15 +140,11 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         wikiRoot,
         contentSha256: sha256Of(note.bytes),
         fingerprintAt: (path) => fingerprintAt(path, note.bytes.byteLength),
-        citable: outsideUnfiledFolder(
-          wikiRoot,
-          familyTable.unfiledFolder,
-          sourcePath,
-        ),
+        citable: outsideUnfiledFolder(wikiRoot, unfiledFolder, sourcePath),
         recordId:
           asWritten(block, "person_id") ?? asWritten(block, "record_id"),
         filedRecords: existing.filter(
-          (record) => folderOf(record.path) !== familyTable.unfiledFolder,
+          (record) => folderOf(record.path) !== unfiledFolder,
         ),
         ledgerSources: readSourceLedger(wikiRoot),
       });
@@ -163,8 +159,8 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
           canonicalPath: lookup.canonicalPath,
           today: melbourneDay(now()),
         },
-        familyTable,
-        (note) => checkRecord(note, familyTable),
+        table,
+        (note) => checkRecord(note, table),
       );
       const targetExists = existing.some(
         (note) => note.path === planned.targetPath,
@@ -173,7 +169,7 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
         ...existing.filter(
           (note) =>
             note.path !== planned.targetPath &&
-            folderOf(note.path) !== familyTable.unfiledFolder,
+            folderOf(note.path) !== unfiledFolder,
         ),
         parseNote(planned.targetPath, planned.record),
       ]).duplicates.filter((group) => group.paths.includes(planned.targetPath));

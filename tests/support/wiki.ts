@@ -7,18 +7,25 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { readFamilyTable } from "agent-wiki-core/family";
+import type { FamilyTable } from "agent-wiki-core/family";
 import {
   parseJson,
   readNullableRecord,
   readNullableString,
   readObject,
-  readRecord,
   readString,
   readStringRecord,
 } from "./json.ts";
 import { testFolder } from "./test-folder.ts";
 
 export const root = join(import.meta.dir, "../..");
+
+export function repoFamilyTable(): FamilyTable {
+  const loaded = readFamilyTable(root);
+  if (!loaded.ok) throw new Error(`${loaded.path}: ${loaded.detail}`);
+  return loaded.table;
+}
 
 export type Envelope = {
   readonly contractVersion: string;
@@ -107,7 +114,7 @@ export function note(
   body: string,
 ): string {
   const familyLine = family === null ? "" : `family: ${family}\n`;
-  return `---\ntype: entity\ntitle: "T"\nstatus: active\ncreated: 2026-11-19\nupdated: 2026-11-19\ntags: [${tags}]\nrecord_id: r\n${familyLine}---\n\n# T\n\n${body}`;
+  return `---\n${familyLine}title: "T"\ncreated: 2026-11-19\ntags: [${tags}]\nstatus: active\nupdated: 2026-11-19\nrecord_id: r\n---\n\n# T\n\n${body}`;
 }
 
 export function record(
@@ -127,7 +134,19 @@ export function record(
 
 export function wikiFixture(files: Record<string, string>): string {
   const folder = testFolder("wiki-cli-test-");
-  for (const [path, text] of Object.entries(files)) {
+  const withTable: Record<string, string> = Object.hasOwn(
+    files,
+    "family-table.json",
+  )
+    ? files
+    : {
+        "family-table.json": readFileSync(
+          join(root, "family-table.json"),
+          "utf8",
+        ),
+        ...files,
+      };
+  for (const [path, text] of Object.entries(withTable)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
   }
@@ -153,14 +172,14 @@ export const approved = (name: string) =>
   readFileSync(join(root, "tests/fixtures/approved-templates", name), "utf8");
 
 export const personTemplate = `---
-type: entity
-title: "{{title}}"
-status: active
-created: "{{date}}"
-updated: "{{date}}"
-tags: [vault-pilot]
-record_id: ""
 family: person
+title: "{{title}}"
+summary: ""
+created: "{{date}}"
+tags: [vault-pilot]
+status: active
+updated: "{{date}}"
+record_id: ""
 aliases: []
 contact_sources: []
 ---
@@ -199,7 +218,7 @@ const addedFamilies = [
 ];
 
 function rendered(): Record<string, unknown> {
-  return envelopeData(wiki("family", "render").envelope);
+  return envelopeData(wiki("family", "render", "--wiki", root).envelope);
 }
 
 export function addedFamilyTemplates(): Record<string, string> {
@@ -211,23 +230,6 @@ export function addedFamilyTemplates(): Record<string, string> {
     addedFamilies.map((family) => {
       const path = `templates/${family}.md`;
       return [path, templates[path] ?? ""];
-    }),
-  );
-}
-
-export function addedFamilyRules(): Record<string, unknown> {
-  const rules = readRecord(
-    rendered()["heading_templates"],
-    "data.heading_templates",
-  );
-  return Object.fromEntries(
-    Object.entries(rules).filter(([key, value]) => {
-      const rule = readRecord(value, `data.heading_templates.${key}`);
-      const family = readString(
-        rule["family"],
-        `data.heading_templates.${key}.family`,
-      );
-      return addedFamilies.includes(family);
     }),
   );
 }

@@ -45,7 +45,19 @@ export type CrashCase = {
 export function crashCase(scenario: CrashScenario): CrashCase {
   const folder = testFolder("note-name-crash-");
   const fixture = join(folder, "fx");
-  for (const [path, text] of Object.entries(scenario.files)) {
+  const files: Record<string, string> = Object.hasOwn(
+    scenario.files,
+    "family-table.json",
+  )
+    ? scenario.files
+    : {
+        "family-table.json": readFileSync(
+          join(root, "family-table.json"),
+          "utf8",
+        ),
+        ...scenario.files,
+      };
+  for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(fixture, path)), { recursive: true });
     writeFileSync(join(fixture, path), text);
   }

@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/family/rules.ts";
 import { readObjectArray, readString } from "./support/json.ts";
-import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  repoFamilyTable,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 const everyFamilyName = [
   "me",
@@ -54,6 +58,7 @@ const conservedSourceValues = [
 ];
 
 test("filing plan carries every source front matter value, a differing first heading and a section named after a built-in property into the planned record or an unmapped list, for every family", () => {
+  const familyTable = repoFamilyTable();
   expect([...familyTable.families.map((item) => item.family)].sort()).toEqual(
     everyFamilyName,
   );
