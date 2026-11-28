@@ -324,12 +324,103 @@
     {
       "family": "research",
       "folder": "wiki/research/",
-      "familyFields": [
-        { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" }
+      "familyFields": [],
+      "headings": [
+        {
+          "name": "Question",
+          "hint": "Say what was asked and why, in one or two sentences. Link the subject note in the first line.",
+          "optional": false
+        },
+        {
+          "name": "Answer",
+          "hint": "Give the verdict; the summary is its short form.",
+          "optional": false
+        },
+        {
+          "name": "Findings",
+          "hint": "One claim per bullet, each with its source link.",
+          "optional": false
+        },
+        {
+          "name": "Open questions",
+          "hint": "What is unverified or undecided. Omit this section if empty.",
+          "optional": true,
+          "afterVariants": true
+        },
+        {
+          "name": "Evidence",
+          "hint": "Link the sources and saved outputs.",
+          "optional": false,
+          "afterVariants": true
+        }
       ],
-      "headings": []
+      "variants": [
+        {
+          "name": "engineering",
+          "headings": [
+            {
+              "name": "Options compared",
+              "hint": "A table: option, version, licence, fit, verdict. Omit this section if empty."
+            },
+            {
+              "name": "Method",
+              "hint": "Commands, versions and environment, so the result can be rerun. Omit this section if empty."
+            },
+            {
+              "name": "Follow-up",
+              "hint": "Decisions and tracker keys that came out of this. Omit this section if empty."
+            }
+          ]
+        },
+        {
+          "name": "holiday",
+          "headings": [
+            {
+              "name": "Options compared",
+              "hint": "A table: option, price, dates, cancellation terms, checked on. Omit this section if empty."
+            },
+            {
+              "name": "Deadlines",
+              "hint": "Book by, cancel by and pay by dates. Omit this section if empty."
+            },
+            {
+              "name": "Getting there",
+              "hint": "Routes and travel times. Omit this section if empty."
+            }
+          ]
+        },
+        {
+          "name": "product",
+          "headings": [
+            {
+              "name": "Requirements",
+              "hint": "Must have, nice to have and budget. Omit this section if empty."
+            },
+            {
+              "name": "Options compared",
+              "hint": "A table: model, price, seller, checked on, warranty. Omit this section if empty."
+            }
+          ]
+        },
+        {
+          "name": "personal",
+          "headings": [
+            {
+              "name": "Options",
+              "hint": "The choices considered. Omit this section if empty."
+            },
+            {
+              "name": "Who it affects",
+              "hint": "Links to people notes, never contact details. Omit this section if empty."
+            }
+          ]
+        }
+      ],
+      "example": {
+        "name": "research",
+        "variants": ["engineering", "holiday", "product", "personal"],
+        "fingerprint": "sha256:b4edae38e2c0fa502cb4504066dfae606553a4b9d9146af89976f27cb03912d6"
+      }
     }
   ]
 }
