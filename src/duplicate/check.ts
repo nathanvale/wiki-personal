@@ -1,9 +1,6 @@
 import { findDuplicates } from "../shared/duplicate-groups.ts";
-import { readRecords } from "agent-wiki-core/shared/markdown-files";
-import {
-  wikiInput,
-  wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+import { readRecords } from "agent-wiki-core/notes";
+import { wikiInput, wikiReadCommand } from "agent-wiki-core/commands";
 
 export const duplicateCheck = wikiReadCommand(
   {

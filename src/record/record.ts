@@ -1,12 +1,12 @@
 import { findMatches } from "./matches.ts";
 import { readLedgers } from "../shared/ledgers.ts";
-import { readRecords } from "agent-wiki-core/shared/markdown-files";
+import { readRecords } from "agent-wiki-core/notes";
 import {
   noInput,
   stringOption,
   wikiOption,
   wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const recordFindInput = {
   ...noInput,

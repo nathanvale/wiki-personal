@@ -1,4 +1,4 @@
-import { fieldsOf, texts } from "agent-wiki-core/shared/values";
+import { fieldsOf, texts } from "./values.ts";
 
 function uniqueStrings(items: readonly string[]): string[] {
   return [...new Set(items)];

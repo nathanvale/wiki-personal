@@ -1,13 +1,13 @@
 import { resolve } from "node:path";
 import { driftFindings } from "./drift-findings.ts";
 import { readHeadingRules } from "./gate-policy.ts";
-import { readFamilyTemplates } from "agent-wiki-core/shared/markdown-files";
+import { readFamilyTemplates } from "agent-wiki-core/notes";
 import {
   noInput,
   stringOption,
   wikiOption,
   wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const familyDriftInput = {
   ...noInput,

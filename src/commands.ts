@@ -11,7 +11,7 @@ import { familyRender } from "./family/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
-import { noteCheckFor } from "agent-wiki-core/note/check";
+import { wikiCoreFor } from "agent-wiki-core/commands";
 import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
 import {
@@ -159,7 +159,7 @@ const readOnlyCommands = [
   recordFind,
   sectionHistoryCommand,
   inboxShortlistCommand,
-  noteCheckFor("wiki-personal", repoRoot),
+  ...wikiCoreFor("wiki-personal", { repoRoot, environment: process.env }),
   contactCheckCommand,
 ] as const;
 

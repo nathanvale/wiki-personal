@@ -7,8 +7,8 @@ import {
   rawSectionsOf,
   readRecords,
   sectionsOf,
-} from "agent-wiki-core/shared/markdown-files";
-import type { Note } from "agent-wiki-core/shared/markdown-files";
+} from "agent-wiki-core/notes";
+import type { Note } from "agent-wiki-core/notes";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
 import { absoluteLinkTargets } from "./link-targets.ts";
 import {

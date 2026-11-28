@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isFile } from "agent-wiki-core/shared/markdown-files";
-import { fieldsOf, isoDate, nonEmpty } from "agent-wiki-core/shared/values";
+import { isFile } from "agent-wiki-core/notes";
+import { fieldsOf, isoDate, nonEmpty } from "./values.ts";
 
 export { isoDate };
 

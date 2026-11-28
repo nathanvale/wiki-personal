@@ -12,7 +12,7 @@ import {
   parseHeader,
   parseNote,
   readRecords,
-} from "agent-wiki-core/shared/markdown-files";
+} from "agent-wiki-core/notes";
 import {
   fingerprintAt,
   outsideUnfiledFolder,
@@ -33,7 +33,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const planIdentity = "wiki-personal.filing.plan";
 

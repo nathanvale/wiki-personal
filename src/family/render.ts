@@ -4,7 +4,7 @@ import {
   familyTemplatePath,
 } from "./family-templates.ts";
 import { families } from "./rules.ts";
-import { noInputCommand } from "agent-wiki-core/shared/wiki-command";
+import { noInputCommand } from "agent-wiki-core/commands";
 
 export const familyRender = noInputCommand(
   {

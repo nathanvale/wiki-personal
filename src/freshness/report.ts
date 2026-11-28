@@ -9,8 +9,8 @@ import {
 } from "./first-failing-day.ts";
 import type { EngineRun } from "./first-failing-day.ts";
 import { isoDate, readLedgers } from "../shared/ledgers.ts";
-import { isFile, isWikiRoot } from "agent-wiki-core/shared/markdown-files";
-import { programPath } from "agent-wiki-core/shared/program-path";
+import { isFile, isWikiRoot } from "agent-wiki-core/notes";
+import { programPath } from "agent-wiki-core/commands";
 import {
   noInput,
   noWikiRoot,
@@ -21,8 +21,8 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
-import { utcDay } from "agent-wiki-core/shared/values";
+} from "agent-wiki-core/commands";
+import { utcDay } from "../shared/values.ts";
 
 const reportIdentity = "wiki-personal.freshness.report";
 const mostDates = 60;

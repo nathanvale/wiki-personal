@@ -1,8 +1,8 @@
 import { posix, resolve } from "node:path";
 import type { Source } from "../shared/ledgers.ts";
 import { linkTargets } from "../shared/link-targets.ts";
-import { bodyOf } from "agent-wiki-core/shared/markdown-files";
-import type { Note } from "agent-wiki-core/shared/markdown-files";
+import { bodyOf } from "agent-wiki-core/notes";
+import type { Note } from "agent-wiki-core/notes";
 
 export type FiledEvidence = "cited source" | "source ledger" | "record ID";
 

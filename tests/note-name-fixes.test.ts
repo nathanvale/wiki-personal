@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  applyMovesOnDisk,
-  verifyMovesOnDisk,
-} from "agent-wiki-core/shared/markdown-files";
+import { applyMovesOnDisk, verifyMovesOnDisk } from "agent-wiki-core/notes";
 import { parseJson, readRecord } from "./support/json.ts";
 import { runNoteCheck } from "./support/note-check.ts";
 import {

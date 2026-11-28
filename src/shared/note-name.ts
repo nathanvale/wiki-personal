@@ -1,12 +1,8 @@
 import { posix } from "node:path";
 import type { FamilyTable } from "../family/rules.ts";
 import { decodeEntities, inertMarkup } from "./html-markup.ts";
-import {
-  bodyOf,
-  folderOf,
-  parseHeader,
-} from "agent-wiki-core/shared/markdown-files";
-import type { Note } from "agent-wiki-core/shared/markdown-files";
+import { bodyOf, folderOf, parseHeader } from "agent-wiki-core/notes";
+import type { Note } from "agent-wiki-core/notes";
 
 const inertPattern = new RegExp(inertMarkup.join("|"), "g");
 

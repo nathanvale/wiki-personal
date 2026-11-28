@@ -9,14 +9,14 @@ import {
   isWikiRoot,
   verifyMovesOnDisk,
   verifyTextUpdatesOnDisk,
-} from "agent-wiki-core/shared/markdown-files";
-import { sha256Bytes } from "agent-wiki-core/shared/note-hashes";
+} from "agent-wiki-core/notes";
+import { sha256Bytes } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
   refused,
   wikiInput,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 import {
   encodeApplyRecord,
   keepOriginals,

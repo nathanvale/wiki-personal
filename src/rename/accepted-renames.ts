@@ -1,9 +1,6 @@
 import { renames } from "../family/rules.ts";
 import type { Rename } from "../family/rules.ts";
-import type {
-  MarkdownFile,
-  RenameInputs,
-} from "agent-wiki-core/shared/markdown-files";
+import type { MarkdownFile, RenameInputs } from "agent-wiki-core/notes";
 
 export type PlannedChange = {
   readonly path: string;

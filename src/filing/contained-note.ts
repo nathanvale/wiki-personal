@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { isFile } from "agent-wiki-core/shared/markdown-files";
+import { isFile } from "agent-wiki-core/notes";
 
 export type ContainedNote =
   | {

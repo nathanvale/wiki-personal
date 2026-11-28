@@ -4,7 +4,7 @@ import {
   evidenceFindingKinds,
   recordFindings,
 } from "../shared/check-record.ts";
-import { isWikiRoot } from "agent-wiki-core/shared/markdown-files";
+import { isWikiRoot } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
@@ -12,7 +12,7 @@ import {
   succeeded,
   wikiInput,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const evidenceCheckIdentity = "wiki-personal.evidence.check";
 
