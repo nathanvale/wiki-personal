@@ -1,4 +1,4 @@
-import { posix, resolve } from "node:path";
+import { posix } from "node:path";
 import { command } from "agent-cli-kernel";
 import { readFamilyTable } from "agent-wiki-core/family";
 import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
@@ -9,7 +9,6 @@ import { findDuplicates } from "../shared/duplicate-groups.ts";
 import {
   asWritten,
   folderOf,
-  isWikiRoot,
   parseHeader,
   parseNote,
   readRecords,
@@ -27,7 +26,6 @@ import { melbourneDay } from "../shared/melbourne-day.ts";
 import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import {
   noInput,
-  noWikiRoot,
   preconditionUnmet,
   refused,
   report,
@@ -35,6 +33,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
+  withWikiRoot,
 } from "agent-wiki-core/commands";
 
 const planIdentity = "wiki-personal.filing.plan";
@@ -80,6 +79,122 @@ function planMessage(
   return `${base}${existsNote}${dupNote}`;
 }
 
+type FilingPlanOutcome =
+  | {
+      readonly ok: true;
+      readonly message: string;
+      readonly data: Record<string, unknown>;
+    }
+  | { readonly ok: false; readonly message: string };
+
+function planFilingInRoot(
+  wikiRoot: string,
+  input: {
+    readonly "--record": string;
+    readonly "--family": string;
+    readonly "--title"?: string;
+  },
+  now: () => Date,
+): FilingPlanOutcome {
+  const loaded = readFamilyTable(wikiRoot);
+  if (!loaded.ok)
+    return { ok: false, message: `${loaded.path}: ${loaded.detail}` };
+  const table = loaded.table;
+  const unfiled = requireUnfiledFolder(table);
+  if (!unfiled.ok) return { ok: false, message: unfiled.message };
+  const unfiledFolder = unfiled.folder;
+  const chosenFamily = table.families.find(
+    (family) => family.family === input["--family"],
+  );
+  if (chosenFamily === undefined) {
+    const defined = table.families.map((family) => family.family).join(", ");
+    return {
+      ok: false,
+      message: `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
+    };
+  }
+  const sourcePath = posix.normalize(
+    input["--record"].replaceAll("\\", "/").replace(/^\.\//, ""),
+  );
+  if (sourcePath.startsWith("/") || folderOf(sourcePath) !== unfiledFolder)
+    return {
+      ok: false,
+      message: `The --record path must be an unfiled note inside ${unfiledFolder}.`,
+    };
+  const note = readContainedNote(wikiRoot, sourcePath, unfiledFolder);
+  if (note.kind === "linked")
+    return {
+      ok: false,
+      message: `${note.linkedPath} is a symlink inside the wiki root, and ${filingPlanRoute} reads only a real file inside ${unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${unfiledFolder}, then run ${filingPlanRoute} again.`,
+    };
+  if (note.kind === "missing")
+    return {
+      ok: false,
+      message: "No note at the --record path inside the wiki root.",
+    };
+  const sourceText = note.text;
+  if (!isPlaygroundNote(sourceText))
+    return {
+      ok: false,
+      message:
+        "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.",
+    };
+  const existing = readRecords(wikiRoot);
+  const { block } = parseHeader(sourceText);
+  const lookup = lookUpFiledSource({
+    wikiRoot,
+    contentSha256: sha256Of(note.bytes),
+    fingerprintAt: (path) => fingerprintAt(path, note.bytes.byteLength),
+    citable: outsideUnfiledFolder(wikiRoot, unfiledFolder, sourcePath),
+    recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
+    filedRecords: existing.filter(
+      (record) => folderOf(record.path) !== unfiledFolder,
+    ),
+    ledgerSources: readSourceLedger(wikiRoot),
+  });
+  if (lookup.kind === "several")
+    return { ok: false, message: severalRecordsMessage(lookup.pointers) };
+  const planned = planPlaygroundFiling(
+    {
+      sourcePath,
+      sourceText,
+      family: chosenFamily,
+      explicitTitle: input["--title"] ?? null,
+      canonicalPath: lookup.canonicalPath,
+      today: melbourneDay(now()),
+    },
+    table,
+    (record) => checkRecord(record, table),
+  );
+  const targetExists = existing.some(
+    (record) => record.path === planned.targetPath,
+  );
+  const duplicates = findDuplicates([
+    ...existing.filter(
+      (record) =>
+        record.path !== planned.targetPath &&
+        folderOf(record.path) !== unfiledFolder,
+    ),
+    parseNote(planned.targetPath, planned.record),
+  ]).duplicates.filter((group) => group.paths.includes(planned.targetPath));
+  const { filedSource, targetFrom } = lookup;
+  const message =
+    filedSource === null
+      ? planMessage(planned, targetExists, duplicates.length)
+      : filedMessage(filedSource);
+  return {
+    ok: true,
+    message,
+    data: {
+      ...planned,
+      targetExists,
+      duplicates,
+      targetFrom,
+      filedSource,
+    },
+  };
+}
+
 export function filingCommandsFor(now: () => Date = () => new Date()) {
   const plan = command({
     identity: planIdentity,
@@ -93,100 +208,19 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
     capabilities: {},
     stations: wikiStations(planIdentity),
     run: (input, context) => {
-      const refuse = (message: string) =>
-        context.result(preconditionUnmet(planIdentity), refused(message));
-      const wikiRoot = resolve(input["--wiki"]);
-      if (!isWikiRoot(wikiRoot))
-        return context.result(preconditionUnmet(planIdentity), noWikiRoot);
-      const loaded = readFamilyTable(wikiRoot);
-      if (!loaded.ok) return refuse(`${loaded.path}: ${loaded.detail}`);
-      const table = loaded.table;
-      const unfiled = requireUnfiledFolder(table);
-      if (!unfiled.ok) return refuse(unfiled.message);
-      const unfiledFolder = unfiled.folder;
-      const chosenFamily = table.families.find(
-        (family) => family.family === input["--family"],
+      const outcome = withWikiRoot(input["--wiki"], (wikiRoot) =>
+        planFilingInRoot(wikiRoot, input, now),
       );
-      if (chosenFamily === undefined) {
-        const defined = table.families
-          .map((family) => family.family)
-          .join(", ");
-        return refuse(
-          `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
+      if (!outcome.ok)
+        return context.result(preconditionUnmet(planIdentity), outcome.refusal);
+      if (!outcome.value.ok)
+        return context.result(
+          preconditionUnmet(planIdentity),
+          refused(outcome.value.message),
         );
-      }
-      const sourcePath = posix.normalize(
-        input["--record"].replaceAll("\\", "/").replace(/^\.\//, ""),
-      );
-      if (sourcePath.startsWith("/") || folderOf(sourcePath) !== unfiledFolder)
-        return refuse(
-          `The --record path must be an unfiled note inside ${unfiledFolder}.`,
-        );
-      const note = readContainedNote(wikiRoot, sourcePath, unfiledFolder);
-      if (note.kind === "linked")
-        return refuse(
-          `${note.linkedPath} is a symlink inside the wiki root, and ${filingPlanRoute} reads only a real file inside ${unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${unfiledFolder}, then run ${filingPlanRoute} again.`,
-        );
-      if (note.kind === "missing")
-        return refuse("No note at the --record path inside the wiki root.");
-      const sourceText = note.text;
-      if (!isPlaygroundNote(sourceText))
-        return refuse(
-          "This note is not in playground source format: its sources name no qmd://vault/context/ note. Only the playground converter is built.",
-        );
-      const existing = readRecords(wikiRoot);
-      const { block } = parseHeader(sourceText);
-      const lookup = lookUpFiledSource({
-        wikiRoot,
-        contentSha256: sha256Of(note.bytes),
-        fingerprintAt: (path) => fingerprintAt(path, note.bytes.byteLength),
-        citable: outsideUnfiledFolder(wikiRoot, unfiledFolder, sourcePath),
-        recordId:
-          asWritten(block, "person_id") ?? asWritten(block, "record_id"),
-        filedRecords: existing.filter(
-          (record) => folderOf(record.path) !== unfiledFolder,
-        ),
-        ledgerSources: readSourceLedger(wikiRoot),
-      });
-      if (lookup.kind === "several")
-        return refuse(severalRecordsMessage(lookup.pointers));
-      const planned = planPlaygroundFiling(
-        {
-          sourcePath,
-          sourceText,
-          family: chosenFamily,
-          explicitTitle: input["--title"] ?? null,
-          canonicalPath: lookup.canonicalPath,
-          today: melbourneDay(now()),
-        },
-        table,
-        (note) => checkRecord(note, table),
-      );
-      const targetExists = existing.some(
-        (note) => note.path === planned.targetPath,
-      );
-      const duplicates = findDuplicates([
-        ...existing.filter(
-          (note) =>
-            note.path !== planned.targetPath &&
-            folderOf(note.path) !== unfiledFolder,
-        ),
-        parseNote(planned.targetPath, planned.record),
-      ]).duplicates.filter((group) => group.paths.includes(planned.targetPath));
-      const { filedSource, targetFrom } = lookup;
-      const message =
-        filedSource === null
-          ? planMessage(planned, targetExists, duplicates.length)
-          : filedMessage(filedSource);
       return context.result(
         succeeded(planIdentity),
-        report(message, {
-          ...planned,
-          targetExists,
-          duplicates,
-          targetFrom,
-          filedSource,
-        }),
+        report(outcome.value.message, outcome.value.data),
       );
     },
   });

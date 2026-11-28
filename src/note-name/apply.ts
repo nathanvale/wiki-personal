@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { changing, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { wikiCauses } from "../shared/causes.ts";
@@ -7,16 +6,16 @@ import {
   applyMovesOnDisk,
   applyTextUpdatesOnDisk,
   canonicalWikiRoot,
-  isWikiRoot,
+  sha256Bytes,
   verifyMovesOnDisk,
   verifyTextUpdatesOnDisk,
 } from "agent-wiki-core/notes";
-import { sha256Bytes } from "agent-wiki-core/notes";
 import {
-  noWikiRoot,
   preconditionUnmet,
   refused,
   wikiInput,
+  wikiStations,
+  withWikiRoot,
 } from "agent-wiki-core/commands";
 import {
   encodeApplyRecord,
@@ -207,22 +206,7 @@ export function noteNameApplyFor(state: StateAddon) {
         guidance: { next: { kind: "done" } },
         independentObservable: `${applyIdentity}:completed`,
       }),
-      station(wikiCauses, {
-        ...noteNameStationWords,
-        commandIdentity: applyIdentity,
-        causeCode:
-          "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-        trigger: "The --wiki path is not a wiki root.",
-        repairAction:
-          "Pass a folder that contains a wiki/ folder to --wiki and run the command again.",
-        guidance: {
-          next: {
-            kind: "instruction",
-            text: `Correct the --wiki path and run ${applyRoute} again.`,
-          },
-        },
-        independentObservable: `${applyIdentity}:precondition`,
-      }),
+      wikiStations(applyIdentity)[1],
       station(wikiCauses, {
         ...noteNameStationWords,
         commandIdentity: applyIdentity,
@@ -343,27 +327,41 @@ export function noteNameApplyFor(state: StateAddon) {
       }),
     ],
     run: async (input, context) => {
-      const wikiRoot = resolve(input["--wiki"]);
-      if (!isWikiRoot(wikiRoot))
-        return context.result(preconditionUnmet(applyIdentity), noWikiRoot);
-      const canonical = canonicalWikiRoot(wikiRoot);
-      const unfinished = await findUnfinishedNoteName(state, canonical);
-      if (unfinished !== null && !unfinished.restored) {
+      const prepared = await withWikiRoot(input["--wiki"], async (wikiRoot) => {
+        const canonical = canonicalWikiRoot(wikiRoot);
+        const unfinished = await findUnfinishedNoteName(state, canonical);
+        if (unfinished !== null && !unfinished.restored) {
+          return {
+            kind: "refused" as const,
+            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED" as const,
+            message: formatUnresolvedMessage(unfinished),
+          };
+        }
+        const planned = planNoteNames(wikiRoot);
+        if (planned.kind === "refused") return planned;
+        return {
+          kind: "ready" as const,
+          wikiRoot,
+          canonical,
+          unfinished,
+          planned,
+        };
+      });
+      if (!prepared.ok)
+        return context.result(
+          preconditionUnmet(applyIdentity),
+          prepared.refusal,
+        );
+      if (prepared.value.kind === "refused") {
         return context.result(
           {
             commandIdentity: applyIdentity,
-            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
+            causeCode: prepared.value.causeCode,
           },
-          refused(formatUnresolvedMessage(unfinished)),
+          refused(prepared.value.message),
         );
       }
-      const planned = planNoteNames(wikiRoot);
-      if (planned.kind === "refused") {
-        return context.result(
-          { commandIdentity: applyIdentity, causeCode: planned.causeCode },
-          refused(planned.message),
-        );
-      }
+      const { wikiRoot, canonical, unfinished, planned } = prepared.value;
       const kept = keepOriginals(wikiRoot, planned.moves, planned.fileUpdates);
       if (kept.kind === "failed") {
         return context.result(

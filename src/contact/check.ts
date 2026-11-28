@@ -2,16 +2,17 @@ import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../shared/causes.ts";
 import { readFamilyTable } from "agent-wiki-core/family";
-import { canonicalWikiRoot, isWikiRoot } from "agent-wiki-core/notes";
-import { programPath } from "agent-wiki-core/commands";
-import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import {
-  noWikiRoot,
-  report,
+  preconditionUnmet,
+  programPath,
   refused,
+  report,
   stringOption,
   wikiInput,
+  wikiStations,
+  withWikiRoot,
 } from "agent-wiki-core/commands";
+import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import { gogFor, resolveGog } from "./gog.ts";
 import type { GogRefusal } from "./gog.ts";
 import { contactCheck, personNotes } from "./lookups.ts";
@@ -75,20 +76,7 @@ const contactCheckStations = [
     guidance: { next: { kind: "done" } },
     independentObservable: `${contactCheckIdentity}:grouped`,
   }),
-  station(wikiCauses, {
-    ...stationWords,
-    commandIdentity: contactCheckIdentity,
-    causeCode: "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-    trigger: "The --wiki path is not a wiki root.",
-    repairAction: `Pass --wiki a folder that has a wiki/ folder inside it, then run ${contactCheckRoute} again.`,
-    guidance: {
-      next: {
-        kind: "instruction",
-        text: `Correct the --wiki path, then run ${contactCheckRoute} again.`,
-      },
-    },
-    independentObservable: `${contactCheckIdentity}:precondition`,
-  }),
+  wikiStations(contactCheckIdentity)[1],
   station(wikiCauses, {
     ...stationWords,
     commandIdentity: contactCheckIdentity,
@@ -170,37 +158,29 @@ export const contactCheckCommand = command({
   stations: contactCheckStations,
   run: async (input, context) => {
     const client = input["--client"] ?? "personal";
-    const wikiRoot = canonicalWikiRoot(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
+    const prepared = withWikiRoot(input["--wiki"], (wikiRoot) => {
+      const loaded = readFamilyTable(wikiRoot);
+      if (!loaded.ok)
+        return {
+          ok: false as const,
+          message: `${loaded.path}: ${loaded.detail}`,
+        };
+      const loadedNotes = personNotes(wikiRoot, loaded.table);
+      if (!loadedNotes.ok)
+        return { ok: false as const, message: loadedNotes.message };
+      return { ok: true as const, notes: loadedNotes.notes };
+    });
+    if (!prepared.ok)
       return context.result(
-        {
-          commandIdentity: contactCheckIdentity,
-          causeCode:
-            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-        },
-        noWikiRoot,
+        preconditionUnmet(contactCheckIdentity),
+        prepared.refusal,
       );
-    const loaded = readFamilyTable(wikiRoot);
-    if (!loaded.ok)
+    if (!prepared.value.ok)
       return context.result(
-        {
-          commandIdentity: contactCheckIdentity,
-          causeCode:
-            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-        },
-        refused(`${loaded.path}: ${loaded.detail}`),
+        preconditionUnmet(contactCheckIdentity),
+        refused(prepared.value.message),
       );
-    const loadedNotes = personNotes(wikiRoot, loaded.table);
-    if (!loadedNotes.ok)
-      return context.result(
-        {
-          commandIdentity: contactCheckIdentity,
-          causeCode:
-            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
-        },
-        refused(loadedNotes.message),
-      );
-    const notes = loadedNotes.notes;
+    const notes = prepared.value.notes;
     const executable = resolveGog();
     const checked = !executable.ok
       ? executable

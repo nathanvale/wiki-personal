@@ -94,9 +94,9 @@
     "commandIdentity": "wiki-personal.contact.check",
     "causeCode": "DOMAIN_PRECONDITION_UNMET",
     "message": "That path is not a wiki root: it has no wiki/ folder inside it.",
-    "repairAction": "Pass --wiki a folder that has a wiki/ folder inside it, then run contact check again.",
+    "repairAction": "Read the message, correct the path or file it names, and run the command again.",
     "nextKind": "instruction",
-    "nextText": "Correct the --wiki path, then run contact check again."
+    "nextText": "Correct what the message names, then run the command again."
   },
   "contact-check-missing-gog": {
     "exitCode": 3,

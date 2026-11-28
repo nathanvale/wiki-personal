@@ -9,18 +9,18 @@ import {
 } from "./first-failing-day.ts";
 import type { EngineRun } from "./first-failing-day.ts";
 import { isoDate, readLedgers } from "../shared/ledgers.ts";
-import { isFile, isWikiRoot } from "agent-wiki-core/notes";
-import { programPath } from "agent-wiki-core/commands";
+import { isFile } from "agent-wiki-core/notes";
 import {
   noInput,
-  noWikiRoot,
   preconditionUnmet,
+  programPath,
   refused,
   report,
   stringOption,
   succeeded,
   wikiOption,
   wikiStations,
+  withWikiRoot,
 } from "agent-wiki-core/commands";
 import { utcDay } from "../shared/values.ts";
 import { canonicalRoutes } from "../shared/routes.ts";
@@ -72,20 +72,40 @@ export const freshnessReport = command({
   run: async (input, context) => {
     const refuse = (message: string) =>
       context.result(preconditionUnmet(reportIdentity), refused(message));
-    const wikiRoot = resolve(input["--wiki"]);
     const engine = resolve(input["--engine"]);
-    const asOf = isoDate(input["--as-of"] ?? utcDay(new Date()));
-    if (!isWikiRoot(wikiRoot))
-      return context.result(preconditionUnmet(reportIdentity), noWikiRoot);
-    if (!isFile(engine))
-      return refuse("No engine script at the --engine path.");
-    if (asOf === null) return refuse("--as-of is not a calendar date.");
-    const python = Bun.which("python3");
-    if (python === null)
-      return refuse("python3 is not on the path, and the engine needs it.");
-    const ledgers = readLedgers(wikiRoot);
-    if (ledgers.status !== "read")
-      return refuse(`The ledgers cannot be read: ${ledgers.detail}.`);
+    const rawAsOf = isoDate(input["--as-of"] ?? utcDay(new Date()));
+    const prepared = withWikiRoot(input["--wiki"], (wikiRoot) => {
+      if (!isFile(engine))
+        return {
+          ok: false as const,
+          message: "No engine script at the --engine path.",
+        };
+      if (rawAsOf === null)
+        return {
+          ok: false as const,
+          message: "--as-of is not a calendar date.",
+        };
+      const python = Bun.which("python3");
+      if (python === null)
+        return {
+          ok: false as const,
+          message: "python3 is not on the path, and the engine needs it.",
+        };
+      const ledgers = readLedgers(wikiRoot);
+      if (ledgers.status !== "read")
+        return {
+          ok: false as const,
+          message: `The ledgers cannot be read: ${ledgers.detail}.`,
+        };
+      return { ok: true as const, wikiRoot, asOf: rawAsOf, python, ledgers };
+    });
+    if (!prepared.ok)
+      return context.result(
+        preconditionUnmet(reportIdentity),
+        prepared.refusal,
+      );
+    if (!prepared.value.ok) return refuse(prepared.value.message);
+    const { wikiRoot, asOf, python, ledgers } = prepared.value;
     const within = input["--within"] ?? 30;
     const horizon = addDays(asOf, within);
     const dates = datesToAsk(
