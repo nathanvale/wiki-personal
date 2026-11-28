@@ -393,3 +393,85 @@ test("AC-06: note-name plan and apply refuse collisions, empty titles, unrewrita
     expect(fingerprint(unrewritable)).toBe(unrewritableBefore);
   }
 });
+
+test("note-name plan honours table noteNames and rewrites replaced_by targeting any filed family", () => {
+  const baseTable = readRecord(
+    JSON.parse(readFileSync(join(root, "family-table.json"), "utf8")),
+    "family-table.json",
+  );
+  const datedTable = JSON.stringify(
+    { ...baseTable, noteNames: "dated-title" },
+    null,
+    2,
+  );
+  const folder = wikiFixture({
+    "family-table.json": datedTable,
+    "wiki/research/2026-01-10-old-study.md": [
+      "---",
+      "family: research",
+      'title: "Old Study"',
+      'created: "2026-01-10"',
+      'replaced_by: "old-project.md"',
+      "tags: [vault-pilot]",
+      'summary: "Superseded research note."',
+      "---",
+      "",
+      "# Old Study",
+      "",
+    ].join("\n"),
+    "wiki/projects/old-project.md": [
+      "---",
+      "family: project",
+      'title: "New Project"',
+      'created: "2026-02-01"',
+      "tags: [vault-pilot]",
+      'summary: "Project that replaces the research note."',
+      "---",
+      "",
+      "# New Project",
+      "",
+      "## Purpose",
+      "",
+      "Carry the decision forward.",
+      "",
+      "## Plan",
+      "",
+      "Ship it.",
+      "",
+      "## Evidence",
+      "",
+      "See [study](../research/2026-01-10-old-study.md).",
+      "",
+    ].join("\n"),
+  });
+
+  const plan = wiki("note-name", "plan", "--wiki", folder);
+  expect(plan.exitCode).toBe(0);
+  const data = envelopeData(plan.envelope);
+  const moves = readObjectArray(data["moves"], "data.moves", (item, path) => ({
+    from: readString(item["from"], `${path}.from`),
+    to: readString(item["to"], `${path}.to`),
+  }));
+  const rewrites = readObjectArray(
+    data["rewrites"],
+    "data.rewrites",
+    (item, path) => ({
+      path: readString(item["path"], `${path}.path`),
+      kind: readString(item["kind"], `${path}.kind`),
+      from: readString(item["from"], `${path}.from`),
+      to: readString(item["to"], `${path}.to`),
+    }),
+  );
+
+  expect(moves).toEqual([
+    { from: "wiki/projects/old-project.md", to: "wiki/projects/new-project.md" },
+  ]);
+  expect(rewrites).toEqual([
+    {
+      path: "wiki/research/2026-01-10-old-study.md",
+      kind: "replaced-by",
+      from: "old-project.md",
+      to: "new-project.md",
+    },
+  ]);
+});
