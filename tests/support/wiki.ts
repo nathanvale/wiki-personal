@@ -207,19 +207,40 @@ contact_sources: []
 <!-- Link the original evidence for the retained facts. -->
 `;
 
-const addedFamilies = [
-  "me",
-  "organization",
-  "pet",
-  "place",
-  "system",
-  "reference",
-  "research",
+const addedTemplatePaths = [
+  "templates/me.md",
+  "templates/organization.md",
+  "templates/pet.md",
+  "templates/place.md",
+  "templates/system.md",
+  "templates/reference.md",
+  "templates/research-engineering.md",
+  "templates/research-holiday.md",
+  "templates/research-product.md",
+  "templates/research-personal.md",
 ];
 
 function rendered(): Record<string, unknown> {
   return envelopeData(wiki("family", "render", "--wiki", root).envelope);
 }
+
+export const researchRequiredBody = [
+  "## Question",
+  "",
+  "What was checked?",
+  "",
+  "## Answer",
+  "",
+  "Confirmed.",
+  "",
+  "## Findings",
+  "",
+  "- Finding from the check.",
+  "",
+  "## Evidence",
+  "",
+  "- [Source](https://example.invalid/source)",
+];
 
 export function addedFamilyTemplates(): Record<string, string> {
   const templates = readStringRecord(
@@ -227,9 +248,6 @@ export function addedFamilyTemplates(): Record<string, string> {
     "data.familyTemplates",
   );
   return Object.fromEntries(
-    addedFamilies.map((family) => {
-      const path = `templates/${family}.md`;
-      return [path, templates[path] ?? ""];
-    }),
+    addedTemplatePaths.map((path) => [path, templates[path] ?? ""]),
   );
 }

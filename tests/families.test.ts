@@ -38,7 +38,10 @@ test("render reproduces the approved family templates with the accepted family n
     "templates/product.md",
     "templates/project.md",
     "templates/reference.md",
-    "templates/research.md",
+    "templates/research-engineering.md",
+    "templates/research-holiday.md",
+    "templates/research-personal.md",
+    "templates/research-product.md",
     "templates/system.md",
   ]);
   expect(templates["templates/product.md"]).toBe(
