@@ -3,12 +3,9 @@ import { command } from "agent-cli-kernel";
 import type { ProgramResult } from "agent-cli-kernel";
 import { sectionHistory } from "./section-history.ts";
 import type { RecordVersion } from "./section-history.ts";
-import {
-  isFile,
-  isWikiRoot,
-  sectionBodies,
-} from "agent-wiki-core/shared/markdown-files";
-import { programPath } from "agent-wiki-core/shared/program-path";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { isFile, isWikiRoot, sectionBodies } from "agent-wiki-core/notes";
+import { programPath } from "agent-wiki-core/commands";
 import {
   noInput,
   noWikiRoot,
@@ -19,7 +16,7 @@ import {
   succeeded,
   wikiOption,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const mostCommits = 500;
 
@@ -57,7 +54,7 @@ const sectionHistoryIdentity = "wiki-personal.section.history";
 
 export const sectionHistoryCommand = command({
   identity: sectionHistoryIdentity,
-  route: ["section", "history"],
+  route: canonicalRoutes.sectionHistory,
   summary:
     "List each section of one record with the date it was added, the date it last changed and how many times it changed, read from git history. It writes nothing.",
   input: { ...noInput, options: [wikiOption, recordOption] },

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { isFile } from "agent-wiki-core/shared/markdown-files";
-import { fieldsOf } from "agent-wiki-core/shared/values";
+import { isFile } from "agent-wiki-core/notes";
+import { fieldsOf } from "../shared/values.ts";
 
 export type InstalledHeadingRules =
   | { readonly ok: true; readonly rules: ReadonlyMap<string, unknown> }

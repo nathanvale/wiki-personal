@@ -6,12 +6,13 @@ import {
   renames,
   reservedFamilies,
 } from "./rules.ts";
-import { noInputCommand } from "agent-wiki-core/shared/wiki-command";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { noInputCommand } from "agent-wiki-core/commands";
 
 export const familyList = noInputCommand(
   {
     identity: "wiki-personal.family.list",
-    route: ["family", "list"],
+    route: canonicalRoutes.familyList,
     summary: "List the record families, their folders, headings and tags.",
   },
   () => ({

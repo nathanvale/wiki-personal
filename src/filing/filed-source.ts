@@ -1,8 +1,9 @@
 import { posix, resolve } from "node:path";
 import type { Source } from "../shared/ledgers.ts";
 import { linkTargets } from "../shared/link-targets.ts";
-import { bodyOf } from "agent-wiki-core/shared/markdown-files";
-import type { Note } from "agent-wiki-core/shared/markdown-files";
+import { routeName } from "../shared/routes.ts";
+import { bodyOf } from "agent-wiki-core/notes";
+import type { Note } from "agent-wiki-core/notes";
 
 export type FiledEvidence = "cited source" | "source ledger" | "record ID";
 
@@ -153,10 +154,11 @@ export function lookUpFiledSource(input: FiledSourceInput): FiledSourceLookup {
 }
 
 export function severalRecordsMessage(pointers: readonly Pointer[]): string {
+  const filingPlanRoute = routeName("filingPlan");
   const named = [
     ...new Set(
       pointers.map((pointer) => `${pointer.recordPath} (${pointer.evidence})`),
     ),
   ].sort();
-  return `This note's evidence points at more than one filed record, so filing plan proposes nothing: ${named.join(", ")}. Repair: Decide which record owns this note, correct the other record's record ID, citation or source ledger entry, then run filing plan again.`;
+  return `This note's evidence points at more than one filed record, so ${filingPlanRoute} proposes nothing: ${named.join(", ")}. Repair: Decide which record owns this note, correct the other record's record ID, citation or source ledger entry, then run ${filingPlanRoute} again.`;
 }

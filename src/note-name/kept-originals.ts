@@ -2,14 +2,17 @@ import {
   entryExistsInWiki,
   readBytesInWiki,
   removeInWiki,
+  sha256Bytes,
   sha256InWiki,
   writeBytesInWiki,
-} from "agent-wiki-core/shared/markdown-files";
-import {
-  sha256Bytes,
-  stagePathForMove,
-} from "agent-wiki-core/shared/note-hashes";
+} from "agent-wiki-core/notes";
+import { routeName } from "../shared/routes.ts";
 import type { NoteMove } from "./planner.ts";
+
+export function coreApplyMovesStagePath(from: string, to: string): string {
+  const id = sha256Bytes(Buffer.from(`${from}\0${to}`, "utf8")).slice(0, 12);
+  return `${from}.note-name-stage-${id}`;
+}
 
 const keptOriginalsFolder = ".note-name-originals";
 
@@ -95,7 +98,7 @@ export function keepOriginals(
   } catch (error) {
     return {
       kind: "failed",
-      message: `Could not keep a verified copy of every file note-name apply would change, so nothing changed: ${reason(error)}`,
+      message: `Could not keep a verified copy of every file ${routeName("noteNameApply")} would change, so nothing changed: ${reason(error)}`,
     };
   }
 }
@@ -107,7 +110,9 @@ function leftoverCandidates(record: ApplyRecord): readonly string[] {
     .filter((path) => !originals.has(path));
   return [
     ...new Set([
-      ...record.moves.map((move) => stagePathForMove(move.from, move.to)),
+      ...record.moves.map((move) =>
+        coreApplyMovesStagePath(move.from, move.to),
+      ),
       ...targets,
       ...[...originals, ...targets].map((path) => `${path}${tempSuffix}`),
     ]),

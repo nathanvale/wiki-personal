@@ -1,3 +1,4 @@
+import { accessSync, constants, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
   ParsedPath,
@@ -5,9 +6,24 @@ import type {
   ProgramsCapability,
 } from "agent-cli-kernel";
 import { programDetails } from "agent-cli-kernel/addons/programs";
-import { isExecutableFile } from "agent-wiki-core/shared/markdown-files";
-import { fieldsOf, nonBlank } from "agent-wiki-core/shared/values";
+import { fieldsOf, nonBlank } from "../shared/values.ts";
 import type { ContactName } from "./rules.ts";
+
+function isExecutableFile(path: string): boolean {
+  let info;
+  try {
+    info = statSync(path, { throwIfNoEntry: false });
+  } catch {
+    return false;
+  }
+  if (info === undefined || !info.isFile()) return false;
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type ContactsEnvironment = Readonly<Record<string, string | undefined>>;
 

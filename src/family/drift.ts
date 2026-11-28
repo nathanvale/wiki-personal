@@ -1,13 +1,14 @@
 import { resolve } from "node:path";
 import { driftFindings } from "./drift-findings.ts";
 import { readHeadingRules } from "./gate-policy.ts";
-import { readFamilyTemplates } from "agent-wiki-core/shared/markdown-files";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { readFamilyTemplates } from "agent-wiki-core/notes";
 import {
   noInput,
   stringOption,
   wikiOption,
   wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const familyDriftInput = {
   ...noInput,
@@ -37,7 +38,7 @@ const familyDriftInput = {
 export const familyDrift = wikiReadCommand(
   {
     identity: "wiki-personal.family.drift",
-    route: ["family", "drift"],
+    route: canonicalRoutes.familyDrift,
     summary:
       "Report where installed family templates and gate heading rules differ from the family table.",
   },

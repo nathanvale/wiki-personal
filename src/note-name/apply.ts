@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { changing, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { wikiCauses } from "../shared/causes.ts";
+import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import {
   applyMovesOnDisk,
   applyTextUpdatesOnDisk,
@@ -9,14 +10,14 @@ import {
   isWikiRoot,
   verifyMovesOnDisk,
   verifyTextUpdatesOnDisk,
-} from "agent-wiki-core/shared/markdown-files";
-import { sha256Bytes } from "agent-wiki-core/shared/note-hashes";
+} from "agent-wiki-core/notes";
+import { sha256Bytes } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
   refused,
   wikiInput,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 import {
   encodeApplyRecord,
   keepOriginals,
@@ -31,29 +32,19 @@ import {
   findUnfinishedNoteName,
   formatUnresolvedMessage,
   noteNameApplyIdentity,
+  noteNameStationWords,
+  statusInspectStep,
 } from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
 const applyIdentity = noteNameApplyIdentity;
+const applyRoute = routeName("noteNameApply");
+const statusRoute = routeName("status");
 
-const stationWords = {
-  retryDelayPolicy: { kind: "none" },
-  reachability: "required",
-  unreachableRationale: null,
-} as const;
+const unresolvedRepair = `Run ${statusRoute} to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${applyRoute} then runs again. Until then apply and plan refuse.`;
 
-const statusStep = {
-  kind: "command",
-  command: "wiki-personal.status",
-  args: [],
-} as const;
-
-const unresolvedRepair =
-  "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name apply then runs again. Until then apply and plan refuse.";
-
-const failedRepair =
-  "Run note-name apply again: it runs when every touched file matches its kept original. If it refuses, run status, copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file.";
+const failedRepair = `Run ${applyRoute} again: it runs when every touched file matches its kept original. If it refuses, run ${statusRoute}, copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file.`;
 
 type EffectTransaction = {
   readonly record: <T>(
@@ -149,8 +140,8 @@ function failedMessage(stateKind: string, work: ApplyWork): string {
   const reason =
     work.effects.kind === "failed" ? ` (${work.effects.reason})` : "";
   const next = work.putBack
-    ? "Every touched file was put back from its kept original; run note-name apply again."
-    : "Run status to see each touched file and its kept original.";
+    ? `Every touched file was put back from its kept original; run ${applyRoute} again.`
+    : `Run ${statusRoute} to see each touched file and its kept original.`;
   return `Note-name apply ended in state ${stateKind}${reason}. ${next}`;
 }
 
@@ -180,7 +171,7 @@ async function refusalForBlockedOutcome(
       message:
         unfinished !== null
           ? formatUnresolvedMessage(unfinished)
-          : `Could not start note-name apply: ${outcomeKind}.`,
+          : `Could not start ${applyRoute}: ${outcomeKind}.`,
     };
   }
   const causeCode =
@@ -189,14 +180,14 @@ async function refusalForBlockedOutcome(
       : "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE";
   return {
     causeCode,
-    message: `Could not start note-name apply: ${outcomeKind}.`,
+    message: `Could not start ${applyRoute}: ${outcomeKind}.`,
   };
 }
 
 export function noteNameApplyFor(state: StateAddon) {
   return changing({
     identity: applyIdentity,
-    route: ["note-name", "apply"],
+    route: canonicalRoutes.noteNameApply,
     summary:
       "Apply planned note name changes and rewrite relative links, startup.md routes and replaced_by values.",
     input: wikiInput,
@@ -208,7 +199,7 @@ export function noteNameApplyFor(state: StateAddon) {
     unresolvedCaseCause: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
     stations: [
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "SUCCESS_COMPLETED" satisfies keyof typeof commonCauses,
         trigger: "All planned note moves and rewrites completed and verified.",
@@ -217,7 +208,7 @@ export function noteNameApplyFor(state: StateAddon) {
         independentObservable: `${applyIdentity}:completed`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode:
           "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
@@ -227,13 +218,13 @@ export function noteNameApplyFor(state: StateAddon) {
         guidance: {
           next: {
             kind: "instruction",
-            text: "Correct the --wiki path and run note-name apply again.",
+            text: `Correct the --wiki path and run ${applyRoute} again.`,
           },
         },
         independentObservable: `${applyIdentity}:precondition`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_COLLISION",
         trigger: "Two notes share an expected name or a target path exists.",
@@ -241,91 +232,87 @@ export function noteNameApplyFor(state: StateAddon) {
         guidance: {
           next: {
             kind: "instruction",
-            text: "Retitle one colliding note, then run note-name apply again.",
+            text: `Retitle one colliding note, then run ${applyRoute} again.`,
           },
         },
         independentObservable: `${applyIdentity}:collision`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_TITLE_EMPTY",
         trigger: "A filed note's title produces an empty slug.",
-        repairAction:
-          "Retitle the note with ASCII letters or digits, then run note-name apply again.",
+        repairAction: `Retitle the note with ASCII letters or digits, then run ${applyRoute} again.`,
         guidance: {
           next: {
             kind: "instruction",
-            text: "Retitle the note with ASCII letters or digits, then run note-name apply again.",
+            text: `Retitle the note with ASCII letters or digits, then run ${applyRoute} again.`,
           },
         },
         independentObservable: `${applyIdentity}:title-empty`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_LINK_UNREWRITABLE",
         trigger: "A relative link needing rewrite uses an unrewritable form.",
-        repairAction:
-          "Write each listed link as an inline Markdown link, then run note-name apply again.",
+        repairAction: `Write each listed link as an inline Markdown link, then run ${applyRoute} again.`,
         guidance: {
           next: {
             kind: "instruction",
-            text: "Rewrite each listed link as an inline Markdown link, then run note-name apply again.",
+            text: `Rewrite each listed link as an inline Markdown link, then run ${applyRoute} again.`,
           },
         },
         independentObservable: `${applyIdentity}:link-unrewritable`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_HELD",
-        trigger: "Another note-name apply holds the lock for this wiki.",
-        repairAction:
-          "Wait for the running note-name apply to finish, then run status.",
+        trigger: `Another ${applyRoute} holds the lock for this wiki.`,
+        repairAction: `Wait for the running ${applyRoute} to finish, then run ${statusRoute}.`,
         guidance: {
           handoff: {
             owner: "operator",
             reason: "Another change to this wiki is in progress.",
-            inspect: [statusStep],
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:held`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
-        trigger: "An earlier note-name apply for this wiki never finished.",
+        trigger: `An earlier ${applyRoute} for this wiki never finished.`,
         repairAction: unresolvedRepair,
         guidance: {
           handoff: {
             owner: "human",
             reason: "An earlier change to this wiki is unresolved.",
-            inspect: [statusStep],
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unresolved`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
         trigger:
           "The state store could not open a transaction for this wiki, or a verified copy of a file to change could not be kept.",
-        repairAction:
-          "Check filesystem permissions on the state folder and run status.",
+        repairAction: `Check filesystem permissions on the state folder and run ${statusRoute}.`,
         guidance: {
           handoff: {
             owner: "operator",
             reason: "State coordination is unavailable for this wiki.",
-            inspect: [statusStep],
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unavailable`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_PARTIAL",
         trigger: "Moves completed but rewrites did not start.",
@@ -333,14 +320,14 @@ export function noteNameApplyFor(state: StateAddon) {
         guidance: {
           handoff: {
             owner: "human",
-            reason: "Only part of the note-name apply completed.",
-            inspect: [statusStep],
+            reason: `Only part of the ${applyRoute} completed.`,
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:partial`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED",
         trigger: "A move or rewrite could not be confirmed on read-back.",
@@ -348,8 +335,8 @@ export function noteNameApplyFor(state: StateAddon) {
         guidance: {
           handoff: {
             owner: "human",
-            reason: "A note-name apply effect could not be confirmed.",
-            inspect: [statusStep],
+            reason: `A ${applyRoute} effect could not be confirmed.`,
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unconfirmed`,
@@ -446,7 +433,7 @@ export function noteNameApplyFor(state: StateAddon) {
             causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
           },
           refused(
-            "No note-name apply effect started: a file changed after its original was kept. Run note-name apply again.",
+            `No ${applyRoute} effect started: a file changed after its original was kept. Run ${applyRoute} again.`,
           ),
         );
       }

@@ -1,6 +1,6 @@
 import { commonCauses } from "agent-cli-kernel";
 import type { CauseTable } from "agent-cli-kernel";
-import { notesCauses } from "agent-wiki-core/note/causes";
+import { wikiCoreCauses } from "agent-wiki-core/commands";
 
 const domainRefusal = {
   outcome: "refused",
@@ -47,7 +47,7 @@ const noteNameCauses = {
 
 export const wikiCauses = {
   ...commonCauses,
-  ...notesCauses,
+  ...wikiCoreCauses,
   ...contactsCauses,
   ...noteNameCauses,
 } as const satisfies CauseTable;

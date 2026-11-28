@@ -1,14 +1,12 @@
 import { findDuplicates } from "../shared/duplicate-groups.ts";
-import { readRecords } from "agent-wiki-core/shared/markdown-files";
-import {
-  wikiInput,
-  wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { readRecords } from "agent-wiki-core/notes";
+import { wikiInput, wikiReadCommand } from "agent-wiki-core/commands";
 
 export const duplicateCheck = wikiReadCommand(
   {
     identity: "wiki-personal.duplicate.check",
-    route: ["duplicate", "check"],
+    route: canonicalRoutes.duplicateCheck,
     summary:
       "Report notes that share a record ID, or a title or alias within one family.",
   },

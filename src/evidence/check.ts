@@ -4,7 +4,8 @@ import {
   evidenceFindingKinds,
   recordFindings,
 } from "../shared/check-record.ts";
-import { isWikiRoot } from "agent-wiki-core/shared/markdown-files";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { isWikiRoot } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
@@ -12,13 +13,13 @@ import {
   succeeded,
   wikiInput,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const evidenceCheckIdentity = "wiki-personal.evidence.check";
 
 export const evidenceCheck = command({
   identity: evidenceCheckIdentity,
-  route: ["evidence", "check"],
+  route: canonicalRoutes.evidenceCheck,
   summary:
     "Report fact lines and relationship claims that lack a link, a date or a provenance label.",
   input: wikiInput,

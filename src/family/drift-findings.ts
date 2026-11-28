@@ -5,9 +5,9 @@ import {
 } from "./family-templates.ts";
 import type { HeadingRule } from "./family-templates.ts";
 import { families } from "./rules.ts";
-import type { FamilyTemplateFile } from "agent-wiki-core/shared/markdown-files";
+import type { FamilyTemplateFile } from "agent-wiki-core/notes";
 import type { InstalledHeadingRules } from "./gate-policy.ts";
-import { fieldsOf, unixLineEndings } from "agent-wiki-core/shared/values";
+import { fieldsOf, unixLineEndings } from "../shared/values.ts";
 
 export type DriftFinding = {
   readonly path: string;

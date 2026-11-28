@@ -11,7 +11,7 @@ import { familyRender } from "./family/render.ts";
 import { filingCommands } from "./filing/plan.ts";
 import { freshnessReport } from "./freshness/report.ts";
 import { inboxShortlistCommand } from "./inbox/shortlist.ts";
-import { noteCheckFor } from "agent-wiki-core/note/check";
+import { wikiCoreFor } from "agent-wiki-core/commands";
 import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
 import {
@@ -22,6 +22,7 @@ import { recordFind } from "./record/record.ts";
 import { renamePlan } from "./rename/plan.ts";
 import { sectionHistoryCommand } from "./section/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
+import { canonicalRoutes, routeName } from "./shared/routes.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
@@ -73,7 +74,7 @@ const statusUnreadableStation = station(wikiCauses, {
   guidance: {
     next: {
       kind: "instruction",
-      text: "Repair the state folder, then run status again.",
+      text: `Repair the state folder, then run ${routeName("status")} again.`,
     },
   },
   independentObservable: "wiki-personal.status:unreadable",
@@ -82,7 +83,7 @@ const statusUnreadableStation = station(wikiCauses, {
 function statusCommand(state?: StateAddon) {
   return command({
     identity: "wiki-personal.status",
-    route: ["status"],
+    route: canonicalRoutes.status,
     summary:
       "Report that this command-line tool runs and list any unfinished state operations.",
     input: noInput,
@@ -159,7 +160,7 @@ const readOnlyCommands = [
   recordFind,
   sectionHistoryCommand,
   inboxShortlistCommand,
-  noteCheckFor("wiki-personal", repoRoot),
+  ...wikiCoreFor("wiki-personal", { repoRoot, environment: process.env }),
   contactCheckCommand,
 ] as const;
 

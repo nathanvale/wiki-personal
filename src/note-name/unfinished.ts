@@ -1,4 +1,5 @@
 import type { stateAddon } from "agent-cli-kernel/addons/state";
+import { routeName } from "../shared/routes.ts";
 import {
   compareWithRecord,
   decodeApplyRecord,
@@ -9,6 +10,18 @@ import type { NoteByteLocation, RecordDifference } from "./kept-originals.ts";
 type StateAddon = ReturnType<typeof stateAddon>;
 
 export const noteNameApplyIdentity = "wiki-personal.note-name.apply";
+
+export const noteNameStationWords = {
+  retryDelayPolicy: { kind: "none" },
+  reachability: "required",
+  unreachableRationale: null,
+} as const;
+
+export const statusInspectStep = {
+  kind: "command",
+  command: "wiki-personal.status",
+  args: [],
+} as const;
 
 export type UnfinishedCase = {
   readonly operationId: string;
@@ -82,8 +95,9 @@ export async function unfinishedCaseForOperation(
   return describeCase(operationId, wikiKey.slice(4), item.history.revisions);
 }
 
-const restoreRule =
-  "Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name apply then runs again.";
+const noteNameApplyRoute = routeName("noteNameApply");
+
+const restoreRule = `Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${noteNameApplyRoute} then runs again.`;
 
 export function formatUnresolvedMessage(
   unfinished: UnfinishedNoteName,
@@ -93,7 +107,7 @@ export function formatUnresolvedMessage(
   const locations = unfinished.cases.flatMap((item) => item.locations);
   const unrecorded = unfinished.cases.some((item) => !item.recorded);
   return [
-    `An earlier note-name apply (${ids}) for this wiki did not finish.`,
+    `An earlier ${noteNameApplyRoute} (${ids}) for this wiki did not finish.`,
     ...(differs.length > 0
       ? [
           `Paths that differ from its record: ${differs.map((item) => `${item.path} (${item.reason})`).join("; ")}.`,

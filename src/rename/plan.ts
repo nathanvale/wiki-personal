@@ -1,15 +1,13 @@
 import { planRenames } from "./accepted-renames.ts";
 import { renames } from "../family/rules.ts";
-import { readRenameInputs } from "agent-wiki-core/shared/markdown-files";
-import {
-  wikiInput,
-  wikiReadCommand,
-} from "agent-wiki-core/shared/wiki-command";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { readRenameInputs } from "agent-wiki-core/notes";
+import { wikiInput, wikiReadCommand } from "agent-wiki-core/commands";
 
 export const renamePlan = wikiReadCommand(
   {
     identity: "wiki-personal.rename.plan",
-    route: ["rename", "plan"],
+    route: canonicalRoutes.renamePlan,
     summary:
       "Report every change the accepted renames would make. It changes nothing.",
   },

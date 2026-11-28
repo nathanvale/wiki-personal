@@ -2,10 +2,8 @@ import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import { familyTable } from "../family/rules.ts";
 import { inboxShortlist } from "./shortlist-groups.ts";
-import {
-  isWikiRoot,
-  readFolderNotes,
-} from "agent-wiki-core/shared/markdown-files";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { isWikiRoot, readFolderNotes } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
   preconditionUnmet,
@@ -13,13 +11,13 @@ import {
   succeeded,
   wikiInput,
   wikiStations,
-} from "agent-wiki-core/shared/wiki-command";
+} from "agent-wiki-core/commands";
 
 const identity = "wiki-personal.inbox.shortlist";
 
 export const inboxShortlistCommand = command({
   identity,
-  route: ["inbox", "shortlist"],
+  route: canonicalRoutes.inboxShortlist,
   summary:
     "Group inbox notes for review using filed people's names, aliases and record IDs. It writes nothing.",
   input: {
