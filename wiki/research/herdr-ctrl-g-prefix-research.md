@@ -2,6 +2,7 @@
 family: research
 created: "2026-09-08"
 tags: [vault-pilot]
+variant: engineering
 summary: "Set the Herdr prefix in the macOS configuration file to ctrl+g."
 ---
 
@@ -9,7 +10,11 @@ summary: "Set the Herdr prefix in the macOS configuration file to ctrl+g."
 
 Date: 2026-09-08 (Australia/Melbourne)
 
-## Finding
+## Question
+
+How is the Herdr prefix configured to `ctrl+g` on macOS and reloaded?
+
+## Answer
 
 Set the Herdr prefix in the macOS configuration file to `ctrl+g`:
 
@@ -17,6 +22,8 @@ Set the Herdr prefix in the macOS configuration file to `ctrl+g`:
 [keys]
 prefix = "ctrl+g"
 ```
+
+## Findings
 
 Herdr reads that file from `~/.config/herdr/config.toml` on macOS. `keys.prefix`
 is the canonical prefix setting, whose default is `ctrl+b`; the documented
@@ -30,8 +37,12 @@ After the file is changed, reload the running server with
 Herdr documents this as applying most UI settings without restarting panes.
 [Herdr configuration](https://herdr.dev/docs/configuration/)
 
-## Local observation
+### Local observation
 
 The current `~/.config/herdr/config.toml` has no `[keys]` section, so the
 snippet is an additive TOML table. This research task made no configuration
 change and did not reload Herdr.
+
+## Evidence
+
+- [Herdr configuration](https://herdr.dev/docs/configuration/) and [Herdr config reference](https://herdr.dev/docs/config-reference/).

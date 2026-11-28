@@ -2,6 +2,7 @@
 family: research
 created: "2026-09-12"
 tags: [vault-pilot]
+variant: engineering
 summary: "Where should Biome, the Fallow changed-code audit and the TypeScript typecheck run inside Claude Code and Codex agent loops?"
 ---
 
@@ -19,7 +20,7 @@ typecheck run inside Claude Code and Codex agent loops: on every file edit
 `git commit` or `git push` (`PreToolUse` on `Bash`), or a combination? Which
 events should block with exit 2 and which should only inform?
 
-## Summary recommendation
+## Answer
 
 Use three layers with distinct jobs. `PostToolUse` on `Write|Edit` runs Biome
 on the edited files only and informs; it cannot block anyway because the write
@@ -165,7 +166,7 @@ Source: [Codex hooks reference](https://developers.openai.com/codex/hooks)
 
 (Both scripts were removed on 2026-09-12 by ADR 0010; the plugin's hooks replace them.)
 
-## Community signal (last 7 days)
+### Community signal (last 7 days)
 
 Secondary, practitioner reports; treat as signal, not authority.
 
@@ -200,20 +201,7 @@ runs Fallow at pre-commit with `gate: new-only` and found agents added 275+
 proposes a no-progress rule that trips when two attempts fail the same check
 for the same reason.
 
-## Decision table
-
-| Tool | Event | Scope | Behaviour | Reason |
-| --- | --- | --- | --- | --- |
-| Biome | `PostToolUse` `Edit\|Write` | edited files only | inform (`additionalContext`, exit 0) | write already happened; per-file cost is sub-second; official example uses this event for style feedback |
-| Biome | `Stop` | changed files in working tree | block, exit 2, `stop_hook_active` guard | pre-existing errors excluded by delta scope; matches current `biome-ci.ts` |
-| Fallow | `PreToolUse` `Bash` on `git commit`, `git push` | change set vs base | block only on `fail`; `warn` and runtime errors pass | official fallow-gate pattern; cannot be bypassed; audit needs a coherent change set |
-| Fallow | `Stop` | optional | inform only (exit 0, `additionalContext` with `warn` summary) | 1.3 s is cheap, but Stop fires on non-code turns and pre-existing `warn` would loop |
-| TypeScript | `Stop` | run when changed files include `.ts`/`.tsx` and a `tsconfig` exists | block, exit 2, guard, fail-open timeout | whole-program check; mid-edit states across multi-file edits give false errors on `PostToolUse` |
-| TypeScript | `PreToolUse` commit/push | optional | none by default | Stop already covers it; the repo `bun run check` gate owns the commit proof |
-| Any | `SubagentStop` | none | do not register | read-only subagents have no diff; blocks count toward the same cap |
-| Codex | `.codex/hooks.json` | same three scripts | same semantics; Stop must emit JSON on exit 0 | events and exit-2 contract match; `AGENTS.md` block is the no-hooks fallback |
-
-## Risks
+### Risks
 
 - Loops: a Stop gate that blocks on something the agent cannot fix (a
   pre-existing error, a false positive) re-blocks until the cap of 8; the
@@ -235,6 +223,19 @@ for the same reason.
 - Stop fires at the end of every turn, including question-only turns; the
   gate must short-circuit when the working tree has no relevant changes.
 
+## Options compared
+
+| Tool | Event | Scope | Behaviour | Reason |
+| --- | --- | --- | --- | --- |
+| Biome | `PostToolUse` `Edit\|Write` | edited files only | inform (`additionalContext`, exit 0) | write already happened; per-file cost is sub-second; official example uses this event for style feedback |
+| Biome | `Stop` | changed files in working tree | block, exit 2, `stop_hook_active` guard | pre-existing errors excluded by delta scope; matches current `biome-ci.ts` |
+| Fallow | `PreToolUse` `Bash` on `git commit`, `git push` | change set vs base | block only on `fail`; `warn` and runtime errors pass | official fallow-gate pattern; cannot be bypassed; audit needs a coherent change set |
+| Fallow | `Stop` | optional | inform only (exit 0, `additionalContext` with `warn` summary) | 1.3 s is cheap, but Stop fires on non-code turns and pre-existing `warn` would loop |
+| TypeScript | `Stop` | run when changed files include `.ts`/`.tsx` and a `tsconfig` exists | block, exit 2, guard, fail-open timeout | whole-program check; mid-edit states across multi-file edits give false errors on `PostToolUse` |
+| TypeScript | `PreToolUse` commit/push | optional | none by default | Stop already covers it; the repo `bun run check` gate owns the commit proof |
+| Any | `SubagentStop` | none | do not register | read-only subagents have no diff; blocks count toward the same cap |
+| Codex | `.codex/hooks.json` | same three scripts | same semantics; Stop must emit JSON on exit 0 | events and exit-2 contract match; `AGENTS.md` block is the no-hooks fallback |
+
 ## Open questions
 
 - Confirm on the installed Claude Code version whether `PostToolUse`
@@ -248,3 +249,7 @@ for the same reason.
   gate, or remain an `AGENTS.md` proof obligation.
 - Whether `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` should be lowered for these
   gates, given two identical failures is the practitioner no-progress rule.
+
+## Evidence
+
+- Official hook references linked above: [Claude Code hooks](https://code.claude.com/docs/en/hooks), [Fallow Claude hooks](https://github.com/fallow-rs/docs/blob/main/integrations/claude-hooks.mdx), [Biome CLI reference](https://github.com/biomejs/website/blob/main/src/content/docs/en/reference/cli.mdx), and [Codex hooks reference](https://developers.openai.com/codex/hooks).

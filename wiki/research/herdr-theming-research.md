@@ -2,6 +2,7 @@
 family: research
 created: "2026-09-09"
 tags: [vault-pilot]
+variant: engineering
 summary: "Herdr can be themed. Its default UI theme is catppuccin; the installed release is 0.9.0."
 ---
 
@@ -9,7 +10,11 @@ summary: "Herdr can be themed. Its default UI theme is catppuccin; the installed
 
 Date: 2026-09-09 (Australia/Melbourne)
 
-## Finding
+## Question
+
+Can Herdr be themed with Night Owl, and what configuration options and boundaries apply?
+
+## Answer
 
 Herdr can be themed. Its default UI theme is `catppuccin`; the installed
 release is 0.9.0. Night Owl is not a built-in theme name, but Herdr supports
@@ -24,7 +29,9 @@ The first approach keeps Herdr aligned with Ghostty or another host terminal
 as its palette changes. The second controls the Herdr UI independently. It
 does not change the terminal emulator's palette or an application's own theme.
 
-## Supported configuration
+## Findings
+
+### Supported configuration
 
 `[theme]` supports `name`, `auto_switch` (default `false`), `dark_name`, and
 `light_name`. `theme.name` defaults to `catppuccin`. Built-ins are
@@ -41,11 +48,7 @@ and `reset` aliases. With `auto_switch = true`, the same keys can appear in
 `[theme.custom.light]` and `[theme.custom.dark]`; they apply after the shared
 custom table.
 
-Sources: [official configuration guide](https://herdr.dev/docs/configuration/),
-[official config reference](https://herdr.dev/docs/config-reference/), and
-[current upstream theme parser](https://github.com/herdrdev/herdr/blob/68c7b78ec237034cbb0e21c8666842ed7991641d/src/config/theme.rs).
-
-## Apply and reload
+### Apply and reload
 
 On macOS, edit `~/.config/herdr/config.toml`. First validate with
 `herdr config check`, then apply the live UI change with
@@ -55,9 +58,7 @@ startup-only settings still need a restart. Themes are client-local, including
 while viewing an SSH machine. The in-app reload action reloads both the local
 client and selected server configuration.
 
-Source: [official reload documentation](https://herdr.dev/docs/configuration/#reload-config).
-
-## Terminal palette boundary
+### Terminal palette boundary
 
 `theme.name = "terminal"` is specifically the bridge from the host terminal's
 ANSI palette to the Herdr UI. Herdr also queries the host's default foreground,
@@ -67,11 +68,13 @@ changing Ghostty's Night Owl palette controls terminal and ANSI-aware
 application colours. The source confirms that the host palette is queried and
 applied to pane terminals.
 
-Sources: [official theme documentation](https://herdr.dev/docs/configuration/#theme),
-[terminal palette query source](https://github.com/herdrdev/herdr/blob/b99002ac99b09e00b4ca692436cb15a6b0d676f1/src/terminal_theme.rs), and
-[pane palette application source](https://github.com/herdrdev/herdr/blob/b99002ac99b09e00b4ca692436cb15a6b0d676f1/src/pane/terminal.rs#L1181-L1208).
+### Local state
 
-## Existing Night Owl configurations
+`config/herdr/config.toml` currently declares no `[theme]` table, so either
+approach would be additive. This research made no configuration change and did
+not reload Herdr.
+
+## Options compared
 
 Two public GitHub configurations already implement it:
 
@@ -85,8 +88,14 @@ Two public GitHub configurations already implement it:
 Both are third-party examples, not official Herdr theme packs. The upstream
 built-in theme list does not include Night Owl.
 
-## Local state
+## Evidence
 
-`config/herdr/config.toml` currently declares no `[theme]` table, so either
-approach would be additive. This research made no configuration change and did
-not reload Herdr.
+Sources: [official configuration guide](https://herdr.dev/docs/configuration/),
+[official config reference](https://herdr.dev/docs/config-reference/), and
+[current upstream theme parser](https://github.com/herdrdev/herdr/blob/68c7b78ec237034cbb0e21c8666842ed7991641d/src/config/theme.rs).
+
+Source: [official reload documentation](https://herdr.dev/docs/configuration/#reload-config).
+
+Sources: [official theme documentation](https://herdr.dev/docs/configuration/#theme),
+[terminal palette query source](https://github.com/herdrdev/herdr/blob/b99002ac99b09e00b4ca692436cb15a6b0d676f1/src/terminal_theme.rs), and
+[pane palette application source](https://github.com/herdrdev/herdr/blob/b99002ac99b09e00b4ca692436cb15a6b0d676f1/src/pane/terminal.rs#L1181-L1208).
