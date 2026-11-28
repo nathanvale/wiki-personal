@@ -265,11 +265,6 @@ One change that an accepted rename would make to a wiki. Planning it changes
 nothing.
 _Avoid_: migration step
 
-**Note name**:
-The file name every filed note carries: `slugOf(title).md`, where the title is
-the `title` property or else the first H1. No note name carries a date. A note
-in the archive keeps its folder and follows the same base-name rule.
-
 **Name change**:
 Moving a filed note to the path its `family` property and title give, together
 with every relative link, `startup.md` route and `replaced_by` rewrite that the
