@@ -1,25 +1,5 @@
 {
   "kind": "health",
   "runtime_coverage_findings": [],
-  "target_keys": [
-    "src/shared/values.ts:high impact",
-    "src/shared/contact-handles.ts:high impact",
-    "src/inbox/person-mentions.ts:hidden coupling",
-    "src/inbox/shortlist.ts:hidden coupling",
-    "src/contact/rules.ts:high impact",
-    "src/note-name/apply.ts:hidden coupling",
-    "tests/home.test.ts:hidden coupling",
-    "src/note-name/plan.ts:hidden coupling",
-    "tests/families.test.ts:hidden coupling",
-    "tests/record-rules.test.ts:hidden coupling",
-    "tests/filing-conservation.test.ts:hidden coupling",
-    "tests/contacts.test.ts:hidden coupling",
-    "tests/note-name-overlap-interrupt.test.ts:hidden coupling",
-    "tests/note-name-interrupt.test.ts:hidden coupling",
-    "tests/check-record.test.ts:hidden coupling",
-    "tests/contact-rule.test.ts:hidden coupling",
-    "tests/inbox-shortlist.test.ts:hidden coupling",
-    "tests/records.test.ts:hidden coupling",
-    "tests/record-check-parity.test.ts:hidden coupling"
-  ]
+  "target_keys": []
 }
