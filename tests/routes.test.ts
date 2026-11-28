@@ -9,6 +9,25 @@ import { envelopeData, wiki } from "./support/wiki.ts";
 
 const coreMountedRoutes = new Set(["note check"]);
 
+const expectedLocalRoutes = [
+  "contact check",
+  "duplicate check",
+  "evidence check",
+  "family check",
+  "family drift",
+  "family list",
+  "family render",
+  "filing plan",
+  "freshness report",
+  "inbox shortlist",
+  "note-name apply",
+  "note-name plan",
+  "record find",
+  "rename plan",
+  "section history",
+  "status",
+] as const;
+
 function discoveredLocalRoutes(): string[] {
   const ran = wiki("--discover-all");
   expect(ran.exitCode).toBe(0);
@@ -39,10 +58,10 @@ test("canonicalRoutes matches every route this repository mounts on the CLI and 
   const listed = Object.values(canonicalRoutes)
     .map((route) => route.join(" "))
     .sort();
-  expect(listed.length).toBeGreaterThan(0);
   expect(new Set(listed).size).toBe(keys.length);
   expect(listed).not.toContain("note check");
-  expect(listed).toEqual(discoveredLocalRoutes());
+  expect(listed).toEqual([...expectedLocalRoutes]);
+  expect(discoveredLocalRoutes()).toEqual(listed);
   expect(routeName("contactCheck")).toBe("contact check");
   expect(routeName("status")).toBe("status");
 });
