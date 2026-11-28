@@ -221,6 +221,7 @@ type FrontMatterOptions = {
   readonly created?: string | null;
   readonly today: string;
   readonly tags: readonly string[];
+  readonly variant?: string | null;
   readonly recordId: string | null;
   readonly family: Family;
   readonly aliases: readonly string[];
@@ -251,6 +252,7 @@ function renderFamilyField(
 export function buildFrontMatter(options: FrontMatterOptions): string {
   const created =
     options.created === undefined ? options.today : options.created;
+  const variant = options.variant ?? null;
   const lines = [
     "---",
     `family: ${options.family.family}`,
@@ -258,6 +260,7 @@ export function buildFrontMatter(options: FrontMatterOptions): string {
     `summary: ${options.summary === null ? '""' : JSON.stringify(options.summary)}`,
     ...(created === null ? [] : [`created: "${created}"`]),
     `tags: [${options.tags.join(", ")}]`,
+    ...(variant === null ? [] : [`variant: ${variant}`]),
     ...options.family.familyFields.map((field) =>
       renderFamilyField(field, options),
     ),

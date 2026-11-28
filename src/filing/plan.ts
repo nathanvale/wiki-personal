@@ -1,9 +1,11 @@
 import { posix } from "node:path";
 import { command } from "agent-cli-kernel";
 import { readFamilyTable } from "agent-wiki-core/family";
+import type { Family, Variant } from "agent-wiki-core/family";
 import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { isPlaygroundNote, planPlaygroundFiling } from "./playground.ts";
 import type { FilingPlan } from "./playground.ts";
+import { resolveExplicitVariant, variantMessageSuffix } from "./variant.ts";
 import { checkRecord } from "../shared/check-record.ts";
 import { findDuplicates } from "../shared/duplicate-groups.ts";
 import {
@@ -59,6 +61,13 @@ const titleOption = stringOption(
   256,
 );
 
+const variantOption = stringOption(
+  "--variant",
+  "Variant name declared for the target family in the family table. Omit to propose one from matching headings.",
+  false,
+  64,
+);
+
 function filedMessage(filed: FiledSource): string {
   return `Already filed as ${filed.recordPath}, matched by ${filed.matchedBy.join(", ")}: this note's fingerprint equals a source that record already holds. Filing it again would add nothing, so the plan proposes zero edits.`;
 }
@@ -67,8 +76,15 @@ function planMessage(
   planned: FilingPlan<unknown>,
   targetExists: boolean,
   duplicateCount: number,
+  family: Family,
+  explicitVariant: Variant | null,
 ): string {
   const base = `Planned ${planned.targetPath} (${planned.findings.length} findings, ${planned.unmappedHeadings.length} unmapped headings, ${planned.borrowedDates.length} borrowed dates).`;
+  const variantNote = variantMessageSuffix(
+    family,
+    explicitVariant,
+    planned.proposedVariant ?? null,
+  );
   const existsNote = targetExists ? " The target already exists." : "";
   const dupNote =
     duplicateCount === 0
@@ -76,7 +92,7 @@ function planMessage(
       : duplicateCount === 1
         ? " Joins 1 duplicate group."
         : ` Joins ${duplicateCount} duplicate groups.`;
-  return `${base}${existsNote}${dupNote}`;
+  return `${base}${variantNote}${existsNote}${dupNote}`;
 }
 
 type FilingPlanOutcome =
@@ -93,6 +109,7 @@ function planFilingInRoot(
     readonly "--record": string;
     readonly "--family": string;
     readonly "--title"?: string;
+    readonly "--variant"?: string;
   },
   now: () => Date,
 ): FilingPlanOutcome {
@@ -113,6 +130,12 @@ function planFilingInRoot(
       message: `Unknown or undefined family "${input["--family"]}". Choose one of: ${defined}.`,
     };
   }
+  const variantSelection = resolveExplicitVariant(
+    chosenFamily,
+    input["--variant"],
+  );
+  if (!variantSelection.ok)
+    return { ok: false, message: variantSelection.message };
   const sourcePath = posix.normalize(
     input["--record"].replaceAll("\\", "/").replace(/^\.\//, ""),
   );
@@ -159,6 +182,7 @@ function planFilingInRoot(
       sourcePath,
       sourceText,
       family: chosenFamily,
+      explicitVariant: variantSelection.variant,
       explicitTitle: input["--title"] ?? null,
       canonicalPath: lookup.canonicalPath,
       today: melbourneDay(now()),
@@ -180,7 +204,13 @@ function planFilingInRoot(
   const { filedSource, targetFrom } = lookup;
   const message =
     filedSource === null
-      ? planMessage(planned, targetExists, duplicates.length)
+      ? planMessage(
+          planned,
+          targetExists,
+          duplicates.length,
+          chosenFamily,
+          variantSelection.variant,
+        )
       : filedMessage(filedSource);
   return {
     ok: true,
@@ -203,7 +233,13 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
       "Show the filing plan for one unfiled note in playground source format, with its unmapped headings, borrowed dates and findings. It writes nothing.",
     input: {
       ...noInput,
-      options: [wikiOption, recordOption, familyOption, titleOption],
+      options: [
+        wikiOption,
+        recordOption,
+        familyOption,
+        titleOption,
+        variantOption,
+      ],
     },
     capabilities: {},
     stations: wikiStations(planIdentity),
