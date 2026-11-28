@@ -23,7 +23,9 @@ test("coreApplyMovesStagePath matches the real stage file created on disk by cor
   mkdirSync(blockerDir, { recursive: true });
   writeFileSync(join(blockerDir, "blocker.txt"), "blocks rename\n");
 
-  expect(() => applyMovesOnDisk(wikiRoot, [{ from, to }])).toThrow();
+  expect(() => applyMovesOnDisk(wikiRoot, [{ from, to }])).toThrow(
+    /EISDIR|ENOTEMPTY|EEXIST/,
+  );
 
   const remaining = readdirSync(join(wikiRoot, "wiki/people"))
     .filter((entry) => entry !== "new-name.md")
