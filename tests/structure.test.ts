@@ -13,11 +13,12 @@ function sourceFiles(folder: string): string[] {
   );
 }
 
-test("only three reader files read from disk, so every rule can be judged on data alone", () => {
+test("only four reader files read from disk, so every rule can be judged on data alone", () => {
   const readers = sourceFiles("src").filter((path) =>
     /from "node:fs"/.test(readFileSync(join(root, path), "utf8")),
   );
   expect(readers.sort()).toEqual([
+    "src/contact/gog.ts",
     "src/family/gate-policy.ts",
     "src/filing/contained-note.ts",
     "src/shared/ledgers.ts",
