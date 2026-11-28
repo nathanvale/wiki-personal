@@ -116,7 +116,8 @@ test("repair text on contact check and note check names the singular route", () 
   expect(symlinkRefusal.exitCode).toBe(3);
   expect(symlinkRefusal.stderr).toBe("");
   const symlinkFields = readRefusalRepairFields(symlinkRefusal.stdout);
-  expect(symlinkFields.message).toContain("then run note check again.");
+  expect(symlinkFields.repairAction).toContain("then run note check again.");
+  expect(symlinkFields.nextText).toContain("then run note check again.");
 });
 
 type CapturedRefusal = {

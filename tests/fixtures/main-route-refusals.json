@@ -3,10 +3,10 @@
     "exitCode": 3,
     "commandIdentity": "wiki-personal.note.check",
     "causeCode": "DOMAIN_NOTES_BROKEN_LINKS",
-    "message": "2 Markdown findings in 1 file across 1 group:\n[DOMAIN_NOTES_BROKEN_LINKS] links and references (2):\n  - [note] wiki/people/ada.md:3 [MD057] Relative link 'missing.md' does not exist\n    Repair: A note links to a file that is not in this wiki: point it at an existing record with record find, or remove the link.\n  - [note] wiki/people/ada.md:5 [MD042] Empty link found: [Empty]()\n    Repair: Fill in the empty link target by pointing at an existing record with record find, or remove the link.",
-    "repairAction": "Point each broken link at an existing record using record find, fix malformed link syntax, or remove the link, then run note check again.",
+    "message": "2 Markdown findings in 1 file across 1 group:\n[DOMAIN_NOTES_BROKEN_LINKS] links and references (2):\n  - [note] wiki/people/ada.md:3 [MD057] Relative link 'missing.md' does not exist\n    Repair: A note links to a file that is not in this wiki: point it at an existing note, or remove the link.\n  - [note] wiki/people/ada.md:5 [MD042] Empty link found: [Empty]()\n    Repair: Fill in the empty link target by pointing it at an existing note, or remove the link.",
+    "repairAction": "Point each broken link at an existing note, fix malformed link syntax, or remove the link, then run note check again.",
     "nextKind": "instruction",
-    "nextText": "Apply each link Repair named in the message (use record find to locate an existing record), then run note check again."
+    "nextText": "Apply each link Repair named in the message (point it at an existing note), then run note check again."
   },
   "note-check-invalid-env": {
     "exitCode": 3,
@@ -30,7 +30,7 @@
     "exitCode": 3,
     "commandIdentity": "wiki-personal.note.check",
     "causeCode": "DOMAIN_PRECONDITION_UNMET",
-    "message": "The templates/ folder in that wiki root is a symlink, and note check does not follow a linked folder, just as it refuses a linked wiki/ folder. Repair: Replace templates/ with a real folder that holds the family templates, then run note check again.",
+    "message": "templates/ is a symbolic link; a wiki root needs a real folder. Repair: Replace templates/ with a real folder.",
     "repairAction": "Check that the --wiki path contains a wiki/ folder, that neither templates/ nor anything under wiki/ or templates/ is a symlink, that .rumdl.toml exists in the repository root, and that each environment override named in the message is valid or unset, then run note check again.",
     "nextKind": "instruction",
     "nextText": "Correct the wiki root path, replace the named symlink with what it points at, restore .rumdl.toml, or fix or unset the named environment override, then run note check again."
