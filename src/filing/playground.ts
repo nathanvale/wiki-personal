@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "agent-wiki-core/family";
+import type { Family, FamilyTable, Variant } from "agent-wiki-core/family";
 import { isoDate } from "../shared/ledgers.ts";
 import {
   asWritten,
@@ -23,6 +23,8 @@ import {
   slugOf,
 } from "./front-matter.ts";
 import type { UnmappedProperty } from "./front-matter.ts";
+import { headingKey, selectPlannedVariant } from "./variant.ts";
+import type { PlannedHeading } from "./variant.ts";
 
 export type BorrowedDate = {
   readonly section: string;
@@ -40,6 +42,7 @@ export type FilingPlan<RecordFinding> = {
   readonly source: string;
   readonly targetPath: string;
   readonly family: string;
+  readonly proposedVariant?: string | null;
   readonly sourceFormat: "playground";
   readonly record: string;
   readonly unmappedHeadings: readonly string[];
@@ -54,6 +57,7 @@ type FilingPlanInput = {
   readonly sourcePath: string;
   readonly sourceText: string;
   readonly family: Family;
+  readonly explicitVariant: Variant | null;
   readonly explicitTitle: string | null;
   readonly canonicalPath: string | null;
   readonly today: string;
@@ -61,6 +65,7 @@ type FilingPlanInput = {
 
 type SectionMappingState = {
   readonly familyHeadingKeys: ReadonlySet<string>;
+  readonly variantHeadingKeys: ReadonlySet<string>;
   readonly sourceUpdated: string | null;
   readonly playgroundLink: string;
   readonly sourceFolder: string;
@@ -287,20 +292,28 @@ function mapSourceSection(
   section: MarkdownSection,
   state: SectionMappingState,
 ): void {
-  const mapper = sectionMappers.get(section.key);
-  if (mapper === undefined || !mapper(section, state)) {
-    state.unmappedHeadings.push(section.name);
-    if (section.body !== "")
-      state.unmappedText.push({ section: section.name, text: section.body });
+  const key = headingKey(section.name);
+  const mapper = sectionMappers.get(key);
+  if (mapper !== undefined && mapper(section, state)) return;
+  if (state.variantHeadingKeys.has(key)) {
+    appendIfPresent(
+      state.mapped,
+      key,
+      rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+    );
+    return;
   }
+  state.unmappedHeadings.push(section.name);
+  if (section.body !== "")
+    state.unmappedText.push({ section: section.name, text: section.body });
 }
 
 function renderSectionBlocks(
-  family: Family,
+  headings: readonly PlannedHeading[],
   mapped: ReadonlyMap<string, string>,
 ): string[] {
-  return family.headings.flatMap((heading) => {
-    const content = mapped.get(heading.name.toLowerCase());
+  return headings.flatMap((heading) => {
+    const content = mapped.get(headingKey(heading.name));
     if (content !== undefined) return [`## ${heading.name}\n\n${content}`];
     return heading.optional
       ? []
@@ -316,6 +329,32 @@ export function isPlaygroundNote(sourceText: string): boolean {
       texts(parseHeader(sourceText).properties["sources"]),
     ) !== null
   );
+}
+
+function resolveTargetPath(
+  input: FilingPlanInput,
+  title: string,
+  table: FamilyTable,
+): { readonly slug: string; readonly targetPath: string } {
+  const expected = expectedNotePath(input.family.family, title, null, table);
+  const slug =
+    expected.kind === "path" ? expected.slug : slugOf(title, input.sourcePath);
+  const targetPath =
+    input.canonicalPath ??
+    (expected.kind === "path"
+      ? expected.path
+      : `${input.family.folder}${slug}.md`);
+  return { slug, targetPath };
+}
+
+function composeRecordText(
+  frontMatter: string,
+  title: string,
+  sectionBlocks: readonly string[],
+): string {
+  return sectionBlocks.length === 0
+    ? `${frontMatter}\n\n# ${title}\n`
+    : `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
 }
 
 export function planPlaygroundFiling<RecordFinding>(
@@ -338,10 +377,17 @@ export function planPlaygroundFiling<RecordFinding>(
     throw new Error(
       "Source note has no qmd://vault/context/ playground source.",
     );
+  const split = splitMarkdownSections(body, 2);
+  const variant = selectPlannedVariant(
+    input.family,
+    input.explicitVariant,
+    split.sections,
+  );
   const state: SectionMappingState = {
     familyHeadingKeys: new Set(
-      input.family.headings.map((heading) => heading.name.toLowerCase()),
+      variant.headings.map((heading) => headingKey(heading.name)),
     ),
+    variantHeadingKeys: variant.variantHeadingKeys,
     sourceUpdated: dateValue(properties["updated"]),
     playgroundLink,
     sourceFolder: posix.join(
@@ -355,7 +401,6 @@ export function planPlaygroundFiling<RecordFinding>(
     borrowedDates: [],
     provenanceParts: [],
   };
-  const split = splitMarkdownSections(body, 2);
   for (const section of split.sections) mapSourceSection(section, state);
   const unmappedText = [
     ...unmappedPreamble(split.preamble, title),
@@ -375,25 +420,16 @@ export function planPlaygroundFiling<RecordFinding>(
     created: input.family.family === "research" ? researchCreated : input.today,
     today: input.today,
     tags: collectTags(texts(properties["tags"]), table),
+    variant: variant.activeName,
     recordId: asWritten(block, "person_id") ?? asWritten(block, "record_id"),
     family: input.family,
     aliases,
     contactSources,
     summary,
   });
-  const sectionBlocks = renderSectionBlocks(input.family, state.mapped);
-  const record =
-    sectionBlocks.length === 0
-      ? `${frontMatter}\n\n# ${title}\n`
-      : `${frontMatter}\n\n# ${title}\n\n${sectionBlocks.join("\n\n")}\n`;
-  const expected = expectedNotePath(input.family.family, title, null, table);
-  const slug =
-    expected.kind === "path" ? expected.slug : slugOf(title, input.sourcePath);
-  const targetPath =
-    input.canonicalPath ??
-    (expected.kind === "path"
-      ? expected.path
-      : `${input.family.folder}${slug}.md`);
+  const sectionBlocks = renderSectionBlocks(variant.headings, state.mapped);
+  const record = composeRecordText(frontMatter, title, sectionBlocks);
+  const { slug, targetPath } = resolveTargetPath(input, title, table);
   const unmappedProperties = collectUnmappedProperties(properties, {
     properties: parseHeader(record).properties,
     text: record,
@@ -404,6 +440,7 @@ export function planPlaygroundFiling<RecordFinding>(
     source: input.sourcePath,
     targetPath,
     family: input.family.family,
+    ...(variant.hasVariants ? { proposedVariant: variant.proposedName } : {}),
     sourceFormat: "playground",
     record,
     unmappedHeadings: state.unmappedHeadings,

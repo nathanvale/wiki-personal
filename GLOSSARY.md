@@ -104,6 +104,12 @@ The read-only view of one filing: the record the note would become and every
 finding it would still have. Applying it is a separate step Nathan runs.
 _Avoid_: proposal (the vault context's word)
 
+**Proposed variant**:
+The variant a filing plan suggests when `--variant` is omitted on a family that
+declares variants: the variant whose headings share the most names with the old
+note's headings, with ties broken by family-table order, or none when no
+variant shares a heading.
+
 **Already filed**:
 Said of an unfiled note whose fingerprint equals a source that a filed record
 already holds: a file the record cites through a relative link or image, read
