@@ -1,9 +1,15 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/family/rules.ts";
 import { checkRecord } from "../src/shared/check-record.ts";
 import { parseNote } from "agent-wiki-core/notes";
 import { readRecordArray, readString } from "./support/json.ts";
-import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  repoFamilyTable,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
+
+const familyTable = repoFamilyTable();
 
 test("checkRecord reports family, tag and evidence findings together for one record", () => {
   const note = parseNote(

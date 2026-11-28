@@ -4,7 +4,7 @@ import {
   readString,
   readStringRecord,
 } from "./support/json.ts";
-import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
+import { envelopeData, root, wiki, wikiFixture } from "./support/wiki.ts";
 
 const contactBaseLines = ["aliases: []", "contact_sources: []"];
 
@@ -30,7 +30,9 @@ const meSections = [
 
 function templates(): Record<string, string> {
   return readStringRecord(
-    envelopeData(wiki("family", "render").envelope)["familyTemplates"],
+    envelopeData(wiki("family", "render", "--wiki", root).envelope)[
+      "familyTemplates"
+    ],
     "data.familyTemplates",
   );
 }

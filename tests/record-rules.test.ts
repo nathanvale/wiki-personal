@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
-import { familyTable } from "../src/family/rules.ts";
-import { checkRecord } from "../src/shared/check-record.ts";
+import { checkNote } from "agent-wiki-core/family";
+import type { Note } from "agent-wiki-core/notes";
 import { parseNote } from "agent-wiki-core/notes";
+import { noteRules } from "../src/shared/wiki-rules.ts";
 import { readRecordArray, readString } from "./support/json.ts";
-import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  repoFamilyTable,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
+
+const familyTable = repoFamilyTable();
+const check = (note: Note) => checkNote(note, familyTable, { noteRules });
 
 function filedPerson(options: {
   path?: string;
@@ -38,17 +47,16 @@ function filedPerson(options: {
     path,
     [
       "---",
-      "type: entity",
-      ...titleLine,
-      "status: active",
-      'created: "2026-11-22"',
-      'updated: "2026-11-22"',
-      "tags: [vault-pilot]",
-      "record_id: person_sam_patel",
       "family: person",
+      ...titleLine,
+      ...summaryLine,
+      'created: "2026-11-22"',
+      "tags: [vault-pilot]",
+      "status: active",
+      'updated: "2026-11-22"',
+      "record_id: person_sam_patel",
       "aliases: []",
       "contact_sources: []",
-      ...summaryLine,
       "---",
       "",
       `# ${options.title ?? "Sam Patel"}`,
@@ -89,20 +97,14 @@ test("summary rule requires a summary of at most 200 characters on every filed r
     ].join("\n"),
   );
 
-  expect(checkRecord(missing, familyTable).map((f) => f.kind)).toEqual([
+  expect(check(missing).map((f) => f.kind)).toEqual(["summary-missing"]);
+  expect(check(blank).map((f) => f.kind)).toEqual(["summary-missing"]);
+  expect(check(tooLong).map((f) => f.kind)).toEqual(["summary-too-long"]);
+  expect(check(exactLimit)).toEqual([]);
+  expect(check(archivedMissing).map((f) => f.kind)).toEqual([
     "summary-missing",
   ]);
-  expect(checkRecord(blank, familyTable).map((f) => f.kind)).toEqual([
-    "summary-missing",
-  ]);
-  expect(checkRecord(tooLong, familyTable).map((f) => f.kind)).toEqual([
-    "summary-too-long",
-  ]);
-  expect(checkRecord(exactLimit, familyTable)).toEqual([]);
-  expect(checkRecord(archivedMissing, familyTable).map((f) => f.kind)).toEqual([
-    "summary-missing",
-  ]);
-  expect(checkRecord(inboxMissing, familyTable)).toEqual([]);
+  expect(check(inboxMissing)).toEqual([]);
 });
 
 test("person title rule requires first and last name for person records only", () => {
@@ -114,9 +116,7 @@ test("person title rule requires first and last name for person records only", (
     ["Sam (work)", "wiki/people/sam-work.md"],
   ];
   for (const [title, path] of badTitles) {
-    const kinds = checkRecord(filedPerson({ title, path }), familyTable).map(
-      (f) => f.kind,
-    );
+    const kinds = check(filedPerson({ title, path })).map((f) => f.kind);
     expect({ title, kinds }).toEqual({
       title,
       kinds: ["person-title-incomplete"],
@@ -133,7 +133,7 @@ test("person title rule requires first and last name for person records only", (
   for (const [title, path] of goodTitles) {
     expect({
       title,
-      findings: checkRecord(filedPerson({ title, path }), familyTable),
+      findings: check(filedPerson({ title, path })),
     }).toEqual({ title, findings: [] });
   }
 
@@ -149,7 +149,7 @@ test("person title rule requires first and last name for person records only", (
       "# Pip\n\n## Context\n\nPip is an invented household dog.\n\n## Evidence\n\n- [vet](../../evidence/vet.pdf)\n",
     ),
   );
-  expect(checkRecord(petSingleWord, familyTable)).toEqual([]);
+  expect(check(petSingleWord)).toEqual([]);
 });
 
 test("required section rule refuses missing, blank or hint-comment-only required sections", () => {
@@ -211,19 +211,19 @@ test("required section rule refuses missing, blank or hint-comment-only required
     ),
   );
 
-  expect(checkRecord(hintOnly, familyTable).map((f) => f.kind)).toEqual([
+  expect(check(hintOnly).map((f) => f.kind)).toEqual([
     "required-section-empty",
   ]);
-  expect(checkRecord(missingContext, familyTable).map((f) => f.kind)).toEqual([
+  expect(check(missingContext).map((f) => f.kind)).toEqual([
     "required-section-empty",
   ]);
-  expect(checkRecord(headingInCode, familyTable).map((f) => f.kind)).toEqual([
+  expect(check(headingInCode).map((f) => f.kind)).toEqual([
     "required-section-empty",
   ]);
-  expect(checkRecord(hintPlusContent, familyTable)).toEqual([]);
-  expect(checkRecord(projectBlankPlan, familyTable).map((f) => f.kind)).toEqual(
-    ["required-section-empty"],
-  );
+  expect(check(hintPlusContent)).toEqual([]);
+  expect(check(projectBlankPlan).map((f) => f.kind)).toEqual([
+    "required-section-empty",
+  ]);
 });
 
 test("contact body rule catches invented Australian and international phone numbers in person, me and organization bodies", () => {
@@ -273,7 +273,7 @@ test("contact body rule catches invented Australian and international phone numb
         "",
       ].join("\n"),
     });
-    const kinds = checkRecord(note, familyTable).map((f) => f.kind);
+    const kinds = check(note).map((f) => f.kind);
     expect({ phone, kinds }).toEqual({ phone, kinds: ["phone-in-body"] });
   }
 
@@ -302,12 +302,8 @@ test("contact body rule catches invented Australian and international phone numb
     ),
   );
 
-  expect(checkRecord(meWithPhone, familyTable).map((f) => f.kind)).toEqual([
-    "phone-in-body",
-  ]);
-  expect(checkRecord(orgWithEmail, familyTable).map((f) => f.kind)).toEqual([
-    "email-in-body",
-  ]);
+  expect(check(meWithPhone).map((f) => f.kind)).toEqual(["phone-in-body"]);
+  expect(check(orgWithEmail).map((f) => f.kind)).toEqual(["email-in-body"]);
 });
 
 test("contact body rule catches emails, avoids common false positives and skips non-contact families", () => {
@@ -331,7 +327,7 @@ test("contact body rule catches emails, avoids common false positives and skips 
         "",
       ].join("\n"),
     });
-    const kinds = checkRecord(note, familyTable).map((f) => f.kind);
+    const kinds = check(note).map((f) => f.kind);
     expect({ email, kinds }).toEqual({ email, kinds: ["email-in-body"] });
   }
 
@@ -357,7 +353,7 @@ test("contact body rule catches emails, avoids common false positives and skips 
       "",
     ].join("\n"),
   });
-  expect(checkRecord(cleanPerson, familyTable)).toEqual([]);
+  expect(check(cleanPerson)).toEqual([]);
 
   const projectWithContact = parseNote(
     "wiki/projects/harbour-stop.md",
@@ -371,7 +367,7 @@ test("contact body rule catches emails, avoids common false positives and skips 
       "# Harbour Stop\n\n## Purpose\n\nBreak up the drive.\n\n## Plan\n\nHelpdesk 0491 570 156 or desk@example.com.\n\n## Evidence\n\n- [booking](../../evidence/stop.pdf)\n",
     ),
   );
-  expect(checkRecord(projectWithContact, familyTable)).toEqual([]);
+  expect(check(projectWithContact)).toEqual([]);
 });
 
 test("family check reports all four record rules from the CLI", () => {

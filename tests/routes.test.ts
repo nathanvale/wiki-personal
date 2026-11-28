@@ -1,22 +1,24 @@
 import { expect, test } from "bun:test";
+import { wikiCoreFor } from "agent-wiki-core/commands";
 import { canonicalRoutes, routeName } from "../src/shared/routes.ts";
 import {
   readObject,
   readObjectArray,
   readStringArray,
 } from "./support/json.ts";
-import { envelopeData, wiki } from "./support/wiki.ts";
+import { envelopeData, root, wiki } from "./support/wiki.ts";
 
-const coreMountedRoutes = new Set(["note check"]);
+const coreMountedRoutes = new Set(
+  wikiCoreFor("wiki-personal", {
+    repoRoot: root,
+    environment: process.env,
+  }).map((command) => command.route.join(" ")),
+);
 
 const expectedLocalRoutes = [
   "contact check",
   "duplicate check",
   "evidence check",
-  "family check",
-  "family drift",
-  "family list",
-  "family render",
   "filing plan",
   "freshness report",
   "inbox shortlist",
@@ -53,13 +55,13 @@ function discoveredLocalRoutes(): string[] {
     .sort();
 }
 
-test("canonicalRoutes matches every route this repository mounts on the CLI and excludes core-mounted note check", () => {
+test("canonicalRoutes matches every route this repository mounts on the CLI and excludes core-mounted routes", () => {
   const keys = Object.keys(canonicalRoutes);
   const listed = Object.values(canonicalRoutes)
     .map((route) => route.join(" "))
     .sort();
   expect(new Set(listed).size).toBe(keys.length);
-  expect(listed).not.toContain("note check");
+  for (const route of coreMountedRoutes) expect(listed).not.toContain(route);
   expect(listed).toEqual([...expectedLocalRoutes]);
   expect(discoveredLocalRoutes()).toEqual(listed);
   expect(routeName("contactCheck")).toBe("contact check");

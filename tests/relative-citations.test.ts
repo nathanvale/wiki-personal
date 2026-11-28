@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readObjectArray, readString } from "./support/json.ts";
 import { envelopeData, wiki, wikiFixture } from "./support/wiki.ts";
 
-type Finding = { path: string; kind: string; detail: string };
+type Finding = { path: string; check?: string; kind: string; detail: string };
 
 type CitationRow = {
   readonly form: string;
@@ -309,6 +309,7 @@ test.each(citationRows)(
         : [
             {
               path: row.path,
+              check: "wiki-rule",
               kind: "absolute-link",
               detail: `${row.absoluteTarget} is not a relative link; cite it with a path relative to wiki/people/`,
             },
@@ -334,6 +335,7 @@ test("family check names the record's own folder in the repair for a record file
   ).toEqual([
     {
       path: "wiki/alex-river.md",
+      check: "wiki-rule",
       kind: "absolute-link",
       detail:
         "file:///garden/evidence/shed.txt is not a relative link; cite it with a path relative to wiki/",

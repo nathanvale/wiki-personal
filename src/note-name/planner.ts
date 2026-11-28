@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import type { commonCauses } from "agent-cli-kernel";
 import { readFamilyTable } from "agent-wiki-core/family";
 import type { FamilyTable } from "agent-wiki-core/family";
 import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
@@ -393,11 +394,13 @@ function finishNoteNamePlan(
 }
 
 export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
+  const preconditionCause =
+    "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses;
   const loaded = readFamilyTable(wikiRoot);
   if (!loaded.ok) {
     return {
       kind: "refused",
-      causeCode: "DOMAIN_PRECONDITION_UNMET",
+      causeCode: preconditionCause,
       message: `${loaded.path}: ${loaded.detail}`,
     };
   }
@@ -406,7 +409,7 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
   if (!unfiled.ok) {
     return {
       kind: "refused",
-      causeCode: "DOMAIN_PRECONDITION_UNMET",
+      causeCode: preconditionCause,
       message: unfiled.message,
     };
   }
