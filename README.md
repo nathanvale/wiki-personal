@@ -31,10 +31,10 @@ A command gets an add-on's capability only when `installedAddons` in
 Every command only reads the wiki. `<wiki root>` is the folder that has the `wiki/` folder inside it.
 
 ```sh
-bun run start family list
-bun run start family render --json
+bun run start family list --wiki <wiki root>
+bun run start family render --wiki <wiki root> --json
 bun run start family check --wiki <wiki root>
-bun run start family drift --wiki <wiki root> [--gate-policy <gate policy>]
+bun run start family drift --wiki <wiki root>
 bun run start rename plan --wiki <wiki root>
 bun run start duplicate check --wiki <wiki root>
 bun run start record find --wiki <wiki root> --query <name, ID or source> [--filed-only]
