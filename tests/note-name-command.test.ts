@@ -464,7 +464,10 @@ test("note-name plan honours table noteNames and rewrites replaced_by targeting 
   );
 
   expect(moves).toEqual([
-    { from: "wiki/projects/old-project.md", to: "wiki/projects/new-project.md" },
+    {
+      from: "wiki/projects/old-project.md",
+      to: "wiki/projects/new-project.md",
+    },
   ]);
   expect(rewrites).toEqual([
     {
