@@ -65,6 +65,7 @@ type FilingPlanInput = {
 
 type SectionMappingState = {
   readonly familyHeadingKeys: ReadonlySet<string>;
+  readonly variantHeadingKeys: ReadonlySet<string>;
   readonly sourceUpdated: string | null;
   readonly playgroundLink: string;
   readonly sourceFolder: string;
@@ -251,6 +252,15 @@ const sectionMappers: ReadonlyMap<string, SectionMapper> = new Map(
       );
       return true;
     },
+    context: (section, state) => {
+      if (!state.familyHeadingKeys.has("context")) return false;
+      appendIfPresent(
+        state.mapped,
+        "context",
+        rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+      );
+      return true;
+    },
     "nathan told us": (section, state) => {
       if (!state.familyHeadingKeys.has("current relationship context"))
         return false;
@@ -266,6 +276,15 @@ const sectionMappers: ReadonlyMap<string, SectionMapper> = new Map(
       );
       return true;
     },
+    "open questions": (section, state) => {
+      if (!state.familyHeadingKeys.has("open questions")) return false;
+      appendIfPresent(
+        state.mapped,
+        "open questions",
+        rebasedLinks(section.body, state.sourceFolder, state.recordFolder),
+      );
+      return true;
+    },
   } satisfies Record<string, SectionMapper>),
 );
 
@@ -276,7 +295,7 @@ function mapSourceSection(
   const key = headingKey(section.name);
   const mapper = sectionMappers.get(key);
   if (mapper !== undefined && mapper(section, state)) return;
-  if (mapper === undefined && state.familyHeadingKeys.has(key)) {
+  if (state.variantHeadingKeys.has(key)) {
     appendIfPresent(
       state.mapped,
       key,
@@ -368,6 +387,7 @@ export function planPlaygroundFiling<RecordFinding>(
     familyHeadingKeys: new Set(
       variant.headings.map((heading) => headingKey(heading.name)),
     ),
+    variantHeadingKeys: variant.variantHeadingKeys,
     sourceUpdated: dateValue(properties["updated"]),
     playgroundLink,
     sourceFolder: posix.join(

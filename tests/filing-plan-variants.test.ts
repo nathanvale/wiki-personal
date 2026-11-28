@@ -1,36 +1,15 @@
 import { expect, test } from "bun:test";
 import {
-  parseJsonRecord,
   readNullableString,
   readObjectArray,
-  readRecord,
   readString,
 } from "./support/json.ts";
+import {
+  levelTwoHeadings,
+  playgroundNote,
+  runFilingPlan,
+} from "./support/filing-plan.ts";
 import { root, wikiFixture } from "./support/wiki.ts";
-
-function runFilingPlan(...args: string[]) {
-  const run = Bun.spawnSync(
-    ["bun", "src/cli.ts", "filing", "plan", ...args, "--json"],
-    {
-      cwd: root,
-      env: process.env,
-      timeout: 10_000,
-      killSignal: "SIGKILL",
-    },
-  );
-  const envelope = parseJsonRecord(run.stdout.toString(), "envelope");
-  const result = readRecord(envelope["result"], "envelope.result");
-  return {
-    exitCode: run.exitCode,
-    message: readString(envelope["message"], "envelope.message"),
-    outcome: readString(result["outcome"], "envelope.result.outcome"),
-    causeCode: readString(result["causeCode"], "envelope.result.causeCode"),
-    data:
-      result["data"] === null
-        ? null
-        : readRecord(result["data"], "envelope.result.data"),
-  };
-}
 
 const twoVariantFamilyTable = JSON.stringify(
   {
@@ -45,13 +24,13 @@ const twoVariantFamilyTable = JSON.stringify(
         familyFields: [{ name: "status", value: "active" }],
         headings: [
           {
-            name: "Goal",
+            name: "Context",
             hint: "What this event sets out to achieve.",
             optional: false,
           },
           {
-            name: "Follow-up",
-            hint: "Actions after the event.",
+            name: "Open questions",
+            hint: "Unresolved questions after the event.",
             optional: true,
             afterVariants: true,
           },
@@ -102,30 +81,13 @@ const twoVariantFamilyTable = JSON.stringify(
   2,
 );
 
-function playgroundNote(title: string, sections: readonly string[]): string {
-  return [
-    "---",
-    `title: ${JSON.stringify(title)}`,
-    "status: active",
-    `summary: ${JSON.stringify(`Summary for ${title}.`)}`,
-    "sources:",
-    "  - qmd://vault/context/events/source.md",
-    "---",
-    "",
-    `# ${title}`,
-    "",
-    ...sections,
-    "",
-  ].join("\n");
-}
-
-test("filing plan proposes the variant sharing the most headings, sets variant after tags, orders headings in D4 render order, and lists other variants", () => {
+test("filing plan proposes the variant sharing the most headings, sets variant after tags, orders headings in core render order, and lists other variants", () => {
   const folder = wikiFixture({
     "family-table.json": twoVariantFamilyTable,
     "wiki/inbox/autumn-meetup.md": playgroundNote("Autumn Meetup", [
-      "## Follow-up",
+      "## Open questions",
       "",
-      "Send notes to attendees.",
+      "Who brings the kettle?",
       "",
       "## Materials",
       "",
@@ -139,7 +101,7 @@ test("filing plan proposes the variant sharing the most headings, sets variant a
       "",
       "Community hall back room.",
       "",
-      "## Goal",
+      "## Context",
       "",
       "Gather neighbours for seasonal talks.",
     ]),
@@ -169,23 +131,20 @@ test("filing plan proposes the variant sharing the most headings, sets variant a
   expect(record).toContain(
     "tags: [vault-pilot]\nvariant: meetup\nstatus: active",
   );
-  const goalPos = record.indexOf("## Goal");
-  const agendaPos = record.indexOf("## Agenda");
-  const venuePos = record.indexOf("## Venue");
-  const followUpPos = record.indexOf("## Follow-up");
-  const evidencePos = record.indexOf("## Evidence");
-  expect(goalPos).toBeGreaterThan(-1);
-  expect(agendaPos).toBeGreaterThan(goalPos);
-  expect(venuePos).toBeGreaterThan(agendaPos);
-  expect(followUpPos).toBeGreaterThan(venuePos);
-  expect(evidencePos).toBeGreaterThan(followUpPos);
+  expect(levelTwoHeadings(record)).toEqual([
+    "Context",
+    "Agenda",
+    "Venue",
+    "Open questions",
+    "Evidence",
+  ]);
 });
 
 test("filing plan breaks variant heading ties in favour of the first variant in family-table order", () => {
   const folder = wikiFixture({
     "family-table.json": twoVariantFamilyTable,
     "wiki/inbox/shared-session.md": playgroundNote("Shared Session", [
-      "## Goal",
+      "## Context",
       "",
       "Share a joint evening.",
       "",
@@ -228,7 +187,7 @@ test("filing plan proposes no variant and reports variant-missing when no varian
   const folder = wikiFixture({
     "family-table.json": twoVariantFamilyTable,
     "wiki/inbox/open-house.md": playgroundNote("Open House", [
-      "## Goal",
+      "## Context",
       "",
       "Keep doors open on Saturday.",
       "",
@@ -281,7 +240,7 @@ test("filing plan uses --variant when given, overriding heading-match proposal",
   const folder = wikiFixture({
     "family-table.json": twoVariantFamilyTable,
     "wiki/inbox/override.md": playgroundNote("Override Event", [
-      "## Goal",
+      "## Context",
       "",
       "Run a focused workshop.",
       "",
@@ -293,9 +252,9 @@ test("filing plan uses --variant when given, overriding heading-match proposal",
       "",
       "Studio 2.",
       "",
-      "## Follow-up",
+      "## Open questions",
       "",
-      "Share slides.",
+      "Share slides?",
     ]),
   });
 

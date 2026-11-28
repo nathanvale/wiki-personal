@@ -68,19 +68,21 @@ function proposeVariant(
   return best;
 }
 
-function headingsInCoreRenderOrder(
+function headingsMirroringUnexportedCoreRenderOrder(
   family: Family,
   variant: Variant | null,
 ): readonly PlannedHeading[] {
-  if (variant === null) return family.headings;
   const before = family.headings.filter(
     (heading) => heading.afterVariants !== true,
   );
-  const variantHeadings: PlannedHeading[] = variant.headings.map((heading) => ({
-    name: heading.name,
-    ...(heading.hint === undefined ? {} : { hint: heading.hint }),
-    optional: true,
-  }));
+  const variantHeadings: PlannedHeading[] =
+    variant === null
+      ? []
+      : variant.headings.map((heading) => ({
+          name: heading.name,
+          ...(heading.hint === undefined ? {} : { hint: heading.hint }),
+          optional: true,
+        }));
   const after = family.headings.filter(
     (heading) => heading.afterVariants === true,
   );
@@ -96,6 +98,7 @@ export function selectPlannedVariant(
   readonly proposedName: string | null;
   readonly activeName: string | null;
   readonly headings: readonly PlannedHeading[];
+  readonly variantHeadingKeys: ReadonlySet<string>;
 } {
   const declared = family.variants;
   if (declared === undefined) {
@@ -103,7 +106,8 @@ export function selectPlannedVariant(
       hasVariants: false,
       proposedName: null,
       activeName: null,
-      headings: headingsInCoreRenderOrder(family, null),
+      headings: headingsMirroringUnexportedCoreRenderOrder(family, null),
+      variantHeadingKeys: new Set<string>(),
     };
   }
   const proposed =
@@ -113,7 +117,12 @@ export function selectPlannedVariant(
     hasVariants: true,
     proposedName: proposed === null ? null : proposed.name,
     activeName: active === null ? null : active.name,
-    headings: headingsInCoreRenderOrder(family, active),
+    headings: headingsMirroringUnexportedCoreRenderOrder(family, active),
+    variantHeadingKeys: new Set(
+      active === null
+        ? []
+        : active.headings.map((heading) => headingKey(heading.name)),
+    ),
   };
 }
 
