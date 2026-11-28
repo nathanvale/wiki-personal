@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { FamilyTable } from "../family/rules.ts";
+import type { FamilyTable } from "agent-wiki-core/family";
 import { decodeEntities, inertMarkup } from "./html-markup.ts";
 import { bodyOf, folderOf, parseHeader } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
@@ -66,7 +66,7 @@ function folderForFamily(
     const currentFolder = folderOf(currentPath);
     if (
       currentFolder !== null &&
-      currentFolder !== table.unfiledFolder &&
+      (table.unfiledFolder === null || currentFolder !== table.unfiledFolder) &&
       table.familyFreeFolders.includes(currentFolder)
     ) {
       return currentFolder;
@@ -109,7 +109,6 @@ export type NoteNameFinding = {
   readonly path: string;
   readonly kind:
     | "name-mismatch"
-    | "created-missing"
     | "shared-note-name"
     | "replaced-by-unresolved";
   readonly detail: string;
@@ -144,17 +143,6 @@ export function noteNameFindings(
       path: note.path,
       kind: "name-mismatch",
       detail: `expected ${expected.baseName}`,
-    },
-  ];
-}
-
-export function createdFindings(note: Note): NoteNameFinding[] {
-  if (note.created !== null) return [];
-  return [
-    {
-      path: note.path,
-      kind: "created-missing",
-      detail: "note has no ISO created date (YYYY-MM-DD)",
     },
   ];
 }
@@ -223,7 +211,9 @@ export function crossRecordNameFindings(
   table: FamilyTable,
 ): NoteNameFinding[] {
   const filed = notes.filter(
-    (note) => folderOf(note.path) !== table.unfiledFolder,
+    (note) =>
+      table.unfiledFolder === null ||
+      folderOf(note.path) !== table.unfiledFolder,
   );
   const researchByBaseName = new Map<string, Note[]>();
   for (const note of filed) {

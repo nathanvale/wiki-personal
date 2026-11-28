@@ -1,5 +1,4 @@
-import { renames } from "../family/rules.ts";
-import type { Rename } from "../family/rules.ts";
+import type { Rename } from "agent-wiki-core/family";
 import type { MarkdownFile, RenameInputs } from "agent-wiki-core/notes";
 
 export type PlannedChange = {
@@ -115,7 +114,10 @@ function headingChanges(
   });
 }
 
-export function planRenames(inputs: RenameInputs): PlannedChange[] {
+export function planRenames(
+  inputs: RenameInputs,
+  renames: readonly Rename[],
+): PlannedChange[] {
   return renames.flatMap((rename) => {
     if (rename.kind === "family") return familyChanges(inputs, rename);
     if (rename.kind === "folder") return folderChanges(inputs, rename);

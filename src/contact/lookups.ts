@@ -1,5 +1,6 @@
 import { basename } from "node:path";
-import { familyTable } from "../family/rules.ts";
+import type { FamilyTable } from "agent-wiki-core/family";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import { parseHeader, readFolderNotes } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
@@ -52,13 +53,21 @@ function isPersonCard(note: Note): boolean {
   return parseHeader(note.text).properties["type"] === "person";
 }
 
-export function personNotes(wikiRoot: string): Note[] {
-  return [
-    ...readFolderNotes(wikiRoot, "wiki/people"),
-    ...readFolderNotes(wikiRoot, familyTable.unfiledFolder).filter(
-      isPersonCard,
-    ),
-  ];
+export function personNotes(
+  wikiRoot: string,
+  table: FamilyTable,
+):
+  | { readonly ok: true; readonly notes: Note[] }
+  | { readonly ok: false; readonly message: string } {
+  const unfiled = requireUnfiledFolder(table);
+  if (!unfiled.ok) return unfiled;
+  return {
+    ok: true,
+    notes: [
+      ...readFolderNotes(wikiRoot, "wiki/people"),
+      ...readFolderNotes(wikiRoot, unfiled.folder).filter(isPersonCard),
+    ],
+  };
 }
 
 const asContact = (contact: ContactName): Contact => ({

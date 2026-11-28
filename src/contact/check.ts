@@ -1,6 +1,7 @@
 import type { commonCauses } from "agent-cli-kernel";
 import { command, station } from "agent-cli-kernel";
 import { wikiCauses } from "../shared/causes.ts";
+import { readFamilyTable } from "agent-wiki-core/family";
 import { canonicalWikiRoot, isWikiRoot } from "agent-wiki-core/notes";
 import { programPath } from "agent-wiki-core/commands";
 import { canonicalRoutes, routeName } from "../shared/routes.ts";
@@ -179,7 +180,27 @@ export const contactCheckCommand = command({
         },
         noWikiRoot,
       );
-    const notes = personNotes(wikiRoot);
+    const loaded = readFamilyTable(wikiRoot);
+    if (!loaded.ok)
+      return context.result(
+        {
+          commandIdentity: contactCheckIdentity,
+          causeCode:
+            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+        },
+        refused(`${loaded.path}: ${loaded.detail}`),
+      );
+    const loadedNotes = personNotes(wikiRoot, loaded.table);
+    if (!loadedNotes.ok)
+      return context.result(
+        {
+          commandIdentity: contactCheckIdentity,
+          causeCode:
+            "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
+        },
+        refused(loadedNotes.message),
+      );
+    const notes = loadedNotes.notes;
     const executable = resolveGog();
     const checked = !executable.ok
       ? executable

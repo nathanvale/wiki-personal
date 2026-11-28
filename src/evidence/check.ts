@@ -1,19 +1,18 @@
 import { resolve } from "node:path";
 import { command } from "agent-cli-kernel";
 import {
-  evidenceFindingKinds,
-  recordFindings,
-} from "../shared/check-record.ts";
-import { canonicalRoutes } from "../shared/routes.ts";
-import { isWikiRoot } from "agent-wiki-core/notes";
-import {
   noWikiRoot,
   preconditionUnmet,
+  refused,
   report,
   succeeded,
   wikiInput,
   wikiStations,
 } from "agent-wiki-core/commands";
+import { readFamilyTable } from "agent-wiki-core/family";
+import { folderOf, isWikiRoot, readRecords } from "agent-wiki-core/notes";
+import { recordEvidenceFindings } from "../shared/check-record.ts";
+import { canonicalRoutes } from "../shared/routes.ts";
 
 const evidenceCheckIdentity = "wiki-personal.evidence.check";
 
@@ -32,15 +31,22 @@ export const evidenceCheck = command({
         preconditionUnmet(evidenceCheckIdentity),
         noWikiRoot,
       );
-    const found = recordFindings(wikiRoot, (kind) =>
-      evidenceFindingKinds.has(kind),
+    const loaded = readFamilyTable(wikiRoot);
+    if (!loaded.ok)
+      return context.result(
+        preconditionUnmet(evidenceCheckIdentity),
+        refused(`${loaded.path}: ${loaded.detail}`),
+      );
+    const notes = readRecords(wikiRoot);
+    const findings = notes.flatMap((note) =>
+      recordEvidenceFindings(note, folderOf(note.path), loaded.table),
     );
     return context.result(
       succeeded(evidenceCheckIdentity),
-      report(
-        `${found.findings.length} findings in ${found.notes} notes.`,
-        found,
-      ),
+      report(`${findings.length} findings in ${notes.length} notes.`, {
+        notes: notes.length,
+        findings,
+      }),
     );
   },
 });

@@ -1,8 +1,8 @@
-import { planRenames } from "./accepted-renames.ts";
-import { renames } from "../family/rules.ts";
-import { canonicalRoutes } from "../shared/routes.ts";
-import { readRenameInputs } from "agent-wiki-core/notes";
 import { wikiInput, wikiReadCommand } from "agent-wiki-core/commands";
+import { readFamilyTable } from "agent-wiki-core/family";
+import { readRenameInputs } from "agent-wiki-core/notes";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { planRenames } from "./accepted-renames.ts";
 
 export const renamePlan = wikiReadCommand(
   {
@@ -13,7 +13,11 @@ export const renamePlan = wikiReadCommand(
   },
   wikiInput,
   (wikiRoot) => {
-    const changes = planRenames(readRenameInputs(wikiRoot));
+    const loaded = readFamilyTable(wikiRoot);
+    if (!loaded.ok)
+      return { kind: "refused", message: `${loaded.path}: ${loaded.detail}` };
+    const { renames } = loaded.table;
+    const changes = planRenames(readRenameInputs(wikiRoot), renames);
     return {
       message: `${changes.length} planned changes.`,
       data: { renames, changes },

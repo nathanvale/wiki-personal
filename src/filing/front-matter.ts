@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { Family, FamilyTable } from "../family/rules.ts";
+import type { Family, FamilyField, FamilyTable } from "agent-wiki-core/family";
 import { googleContactSources } from "../shared/contact-handles.ts";
 import { normalized } from "agent-wiki-core/notes";
 import { slugFromTitle } from "../shared/note-name.ts";
@@ -186,10 +186,26 @@ export function collectTags(
   sourceTags: readonly string[],
   table: FamilyTable,
 ): string[] {
-  const approved = uniqueStrings(
-    sourceTags.filter((tag) => table.discoveryTags.includes(tag)),
-  ).slice(0, table.discoveryTagLimit);
-  return [table.baseTag, ...approved];
+  const withoutBase =
+    table.baseTag === null
+      ? sourceTags
+      : sourceTags.filter((tag) => tag !== table.baseTag);
+  const filtered =
+    table.discoveryTags === null
+      ? uniqueStrings(withoutBase)
+      : uniqueStrings(
+          withoutBase.filter((tag) => table.discoveryTags?.includes(tag)),
+        );
+  const limited =
+    table.tagLimit === null
+      ? filtered
+      : filtered.slice(
+          0,
+          table.baseTag === null
+            ? table.tagLimit
+            : Math.max(0, table.tagLimit - 1),
+        );
+  return table.baseTag === null ? limited : [table.baseTag, ...limited];
 }
 
 function formatRecordId(recordId: string | null): string {
@@ -199,7 +215,7 @@ function formatRecordId(recordId: string | null): string {
     : `record_id: ${JSON.stringify(recordId)}`;
 }
 
-export function buildFrontMatter(options: {
+type FrontMatterOptions = {
   readonly title: string;
   readonly status: string;
   readonly created?: string | null;
@@ -210,30 +226,42 @@ export function buildFrontMatter(options: {
   readonly aliases: readonly string[];
   readonly contactSources: readonly string[];
   readonly summary: string | null;
-}): string {
+};
+
+function renderFamilyField(
+  field: FamilyField,
+  options: FrontMatterOptions,
+): string {
+  switch (field.name) {
+    case "status":
+      return `status: ${options.status}`;
+    case "updated":
+      return `updated: "${options.today}"`;
+    case "record_id":
+      return formatRecordId(options.recordId);
+    case "aliases":
+      return `aliases: [${options.aliases.map((item) => JSON.stringify(item)).join(", ")}]`;
+    case "contact_sources":
+      return `contact_sources: [${options.contactSources.map((item) => JSON.stringify(item)).join(", ")}]`;
+    default:
+      return `${field.name}: ${field.value}`;
+  }
+}
+
+export function buildFrontMatter(options: FrontMatterOptions): string {
   const created =
     options.created === undefined ? options.today : options.created;
   const lines = [
     "---",
-    "type: entity",
-    `title: ${JSON.stringify(options.title)}`,
-    `status: ${options.status}`,
-    ...(created === null ? [] : [`created: "${created}"`]),
-    `updated: "${options.today}"`,
-    `tags: [${options.tags.join(", ")}]`,
-    formatRecordId(options.recordId),
     `family: ${options.family.family}`,
+    `title: ${JSON.stringify(options.title)}`,
+    `summary: ${options.summary === null ? '""' : JSON.stringify(options.summary)}`,
+    ...(created === null ? [] : [`created: "${created}"`]),
+    `tags: [${options.tags.join(", ")}]`,
+    ...options.family.familyFields.map((field) =>
+      renderFamilyField(field, options),
+    ),
+    "---",
   ];
-  if (options.family.extraProperties.includes("aliases: []"))
-    lines.push(
-      `aliases: [${options.aliases.map((item) => JSON.stringify(item)).join(", ")}]`,
-    );
-  if (options.family.extraProperties.includes("contact_sources: []"))
-    lines.push(
-      `contact_sources: [${options.contactSources.map((item) => JSON.stringify(item)).join(", ")}]`,
-    );
-  if (options.summary !== null)
-    lines.push(`summary: ${JSON.stringify(options.summary)}`);
-  lines.push("---");
   return lines.join("\n");
 }

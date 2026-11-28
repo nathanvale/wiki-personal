@@ -1,4 +1,5 @@
-import { familyTable } from "../family/rules.ts";
+import type { FamilyTable } from "agent-wiki-core/family";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { contactSourcesOf } from "../shared/contact-note-sources.ts";
 import type { Ledgers, Source } from "../shared/ledgers.ts";
 import { normalized } from "agent-wiki-core/notes";
@@ -64,12 +65,17 @@ export function findMatches(
   notes: readonly Note[],
   ledgers: Ledgers,
   query: string,
+  table: FamilyTable,
   filedOnly = false,
-): Found {
+):
+  | { readonly ok: true; readonly found: Found }
+  | { readonly ok: false; readonly message: string } {
+  const unfiled = requireUnfiledFolder(table);
+  if (!unfiled.ok) return unfiled;
   const asTyped = query.trim();
   const wanted = normalized(query);
   const inScope = (path: string) =>
-    !filedOnly || !path.startsWith(familyTable.unfiledFolder);
+    !filedOnly || !path.startsWith(unfiled.folder);
   const candidates = notes.filter((note) => inScope(note.path));
   const existing = new Set(candidates.map((note) => note.path));
   const listed =
@@ -91,17 +97,20 @@ export function findMatches(
     exact.length > 0 || wanted === "" ? exact : partialHits(candidates, wanted);
   const paths = [...new Set(hits.map(([path]) => path))].sort();
   return {
-    query,
-    answer: answerOf(paths.length),
-    matches: paths.map((path) => ({
-      path,
-      matchedOn: [
-        ...new Set(hits.filter(([hit]) => hit === path).map(([, on]) => on)),
-      ],
-    })),
-    missingNotes: [
-      ...new Set(listed.filter((path) => !existing.has(path))),
-    ].sort(),
-    sourceLedger: ledgers.status,
+    ok: true,
+    found: {
+      query,
+      answer: answerOf(paths.length),
+      matches: paths.map((path) => ({
+        path,
+        matchedOn: [
+          ...new Set(hits.filter(([hit]) => hit === path).map(([, on]) => on)),
+        ],
+      })),
+      missingNotes: [
+        ...new Set(listed.filter((path) => !existing.has(path))),
+      ].sort(),
+      sourceLedger: ledgers.status,
+    },
   };
 }
