@@ -1,5 +1,22 @@
-import { readTextIfExists } from "agent-wiki-core/notes";
-import { headingAnchorsOf } from "./note-name.ts";
+import { parseHeader, readTextIfExists } from "agent-wiki-core/notes";
+import { decodeEntities, inertMarkup } from "./html-markup.ts";
+
+const inertPattern = new RegExp(inertMarkup.join("|"), "g");
+
+function headingAnchorsOf(markdown: string): ReadonlySet<string> {
+  const { body } = parseHeader(markdown);
+  const html = Bun.markdown
+    .html(body, { headings: { ids: true } })
+    .replace(inertPattern, "");
+  const anchors = new Set<string>();
+  for (const match of html.matchAll(/<h[1-6]\b([^>]*)>/gi)) {
+    const idMatch = /\bid="([^"]+)"/i.exec(match[1] ?? "");
+    if (idMatch?.[1]) {
+      anchors.add(decodeEntities(idMatch[1]));
+    }
+  }
+  return anchors;
+}
 
 export const startupRoutePrefix = "$HOME/code/wiki-personal/";
 

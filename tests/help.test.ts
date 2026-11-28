@@ -102,7 +102,7 @@ test("help lists every command with its route and summary", () => {
   const commands = listed();
   const help = wikiText("--help");
   expect(help.exitCode).toBe(0);
-  expect(commands.length).toBe(17);
+  expect(commands.length).toBe(18);
   for (const command of commands)
     expect(help.text).toContain(
       `${command.route.join(" ")} (${command.commandIdentity})  ${command.summary}`,
@@ -124,9 +124,9 @@ test("every option is described, and no help text says the table without saying 
       )
       .map((option) => option.name),
   ).toEqual([]);
-  expect(texts.filter((text) => /(?<!family )\btable\b/.test(text))).toEqual(
-    [],
-  );
+  expect(
+    texts.filter((text) => /(?<!family |-)\btable\b(?!-)/.test(text)),
+  ).toEqual([]);
 });
 
 test("help says what a wiki root looks like, and a wrong path is refused with the same words", () => {

@@ -19,7 +19,7 @@ import { renamePlan } from "./rename/plan.ts";
 import { sectionHistoryCommand } from "./section/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
 import { canonicalRoutes, routeName } from "./shared/routes.ts";
-import { crossRecordRules, noteRules } from "./shared/wiki-rules.ts";
+import { noteRules } from "./shared/wiki-rules.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
@@ -157,7 +157,6 @@ const readOnlyCommands = [
     repoRoot,
     environment: process.env,
     noteRules,
-    crossRecordRules,
   }),
   contactCheckCommand,
 ] as const;

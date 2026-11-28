@@ -1,14 +1,9 @@
-import type {
-  CrossRecordRules,
-  NoteRules,
-  WikiRuleFinding,
-} from "agent-wiki-core/commands";
+import type { NoteRules, WikiRuleFinding } from "agent-wiki-core/commands";
 import type { Family } from "agent-wiki-core/family";
-import { bodyOf, folderOf } from "agent-wiki-core/notes";
+import { bodyOf } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
 import { absoluteLinkTargets } from "./link-targets.ts";
-import { crossRecordNameFindings, noteNameFindings } from "./note-name.ts";
 
 export const provenanceLabels: readonly string[] = [
   "Confirmed fact",
@@ -88,12 +83,8 @@ function absoluteLinkFindings(note: Note): WikiRuleFinding[] {
   }));
 }
 
-export const noteRules: NoteRules = (note, family, table) => [
+export const noteRules: NoteRules = (note, family) => [
   ...personTitleFindings(note, family),
   ...contactBodyFindings(note, family),
   ...absoluteLinkFindings(note),
-  ...noteNameFindings(note, folderOf(note.path), table),
 ];
-
-export const crossRecordRules: CrossRecordRules = (records, table) =>
-  crossRecordNameFindings(records, table);

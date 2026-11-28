@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#64e0faa68197d701c36444dc10335408684e6514",
-    "agent-wiki-core": "github:nathanvale/agent-wiki-core#b955457461bcd6fdaf996dcc56c097a1e25671be",
+    "agent-wiki-core": "github:nathanvale/agent-wiki-core#e8488f6c7ef262105d6ade9f74e37974c455b41e",
     "rumdl": "0.3.5"
   },
   "devDependencies": {

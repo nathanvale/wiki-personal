@@ -10,7 +10,7 @@ import {
 import type { Note } from "agent-wiki-core/notes";
 import type { MarkdownSection } from "agent-wiki-core/notes";
 import { collectContactHandles } from "../shared/contact-handles.ts";
-import { expectedNotePath, firstHeading } from "../shared/note-name.ts";
+import { expectedNotePath, firstHeading } from "agent-wiki-core/note-name";
 import { nonBlank, texts } from "../shared/values.ts";
 import {
   buildFrontMatter,
@@ -334,16 +334,16 @@ export function isPlaygroundNote(sourceText: string): boolean {
 function resolveTargetPath(
   input: FilingPlanInput,
   title: string,
+  created: string | null,
   table: FamilyTable,
 ): { readonly slug: string; readonly targetPath: string } {
-  const expected = expectedNotePath(input.family.family, title, null, table);
-  const slug =
-    expected.kind === "path" ? expected.slug : slugOf(title, input.sourcePath);
+  const expected = expectedNotePath(
+    { family: input.family.family, title, currentPath: null, created },
+    table,
+  );
+  const slug = slugOf(title, input.sourcePath);
   const targetPath =
-    input.canonicalPath ??
-    (expected.kind === "path"
-      ? expected.path
-      : `${input.family.folder}${slug}.md`);
+    input.canonicalPath ?? expected ?? `${input.family.folder}${slug}.md`;
   return { slug, targetPath };
 }
 
@@ -414,10 +414,12 @@ export function planPlaygroundFiling<RecordFinding>(
     );
   const researchCreated =
     dateValue(properties["created"]) ?? dateValue(properties["date"]);
+  const created =
+    input.family.family === "research" ? researchCreated : input.today;
   const frontMatter = buildFrontMatter({
     title,
     status: nonBlank(properties["status"]) ?? "active",
-    created: input.family.family === "research" ? researchCreated : input.today,
+    created,
     today: input.today,
     tags: collectTags(texts(properties["tags"]), table),
     variant: variant.activeName,
@@ -429,7 +431,7 @@ export function planPlaygroundFiling<RecordFinding>(
   });
   const sectionBlocks = renderSectionBlocks(variant.headings, state.mapped);
   const record = composeRecordText(frontMatter, title, sectionBlocks);
-  const { slug, targetPath } = resolveTargetPath(input, title, table);
+  const { slug, targetPath } = resolveTargetPath(input, title, created, table);
   const unmappedProperties = collectUnmappedProperties(properties, {
     properties: parseHeader(record).properties,
     text: record,

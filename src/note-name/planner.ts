@@ -14,7 +14,7 @@ import {
   readWikiMarkdownTexts,
 } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
-import { expectedNotePath, noteTitle } from "../shared/note-name.ts";
+import { expectedNotePath, noteTitle } from "agent-wiki-core/note-name";
 import {
   findStartupRoutes,
   startupRoutePrefix,
@@ -165,7 +165,7 @@ type CollectedTargets = {
   readonly plannedBaseNames: ReadonlyMap<string, readonly string[]>;
   readonly moves: NoteMove[];
   readonly movedMap: ReadonlyMap<string, string>;
-  readonly movedResearchBases: ReadonlyMap<string, string>;
+  readonly movedBaseNames: ReadonlyMap<string, string>;
 };
 
 function pushGrouped(
@@ -187,29 +187,31 @@ function collectExpectedTargets(
   const plannedBaseNames = new Map<string, string[]>();
   const moves: NoteMove[] = [];
   const movedMap = new Map<string, string>();
-  const movedResearchBases = new Map<string, string>();
+  const movedBaseNames = new Map<string, string>();
 
   for (const note of filedNotes) {
-    const expected = expectedNotePath(
-      note.family,
-      noteTitle(note),
-      note.path,
+    const expectedPath = expectedNotePath(
+      {
+        family: note.family,
+        title: noteTitle(note) ?? "",
+        currentPath: note.path,
+        created: note.created,
+      },
       table,
     );
-    if (expected.kind === "empty-title") {
+    if (expectedPath === null) {
       emptyTitlePaths.push(note.path);
       continue;
     }
-    pushGrouped(plannedPaths, expected.path, note.path);
-    pushGrouped(plannedBaseNames, expected.baseName, note.path);
-    if (note.path === expected.path) continue;
-    moves.push({ from: note.path, to: expected.path });
-    movedMap.set(note.path, expected.path);
+    const expectedBase = posix.basename(expectedPath);
+    pushGrouped(plannedPaths, expectedPath, note.path);
+    pushGrouped(plannedBaseNames, expectedBase, note.path);
+    if (note.path === expectedPath) continue;
+    moves.push({ from: note.path, to: expectedPath });
+    movedMap.set(note.path, expectedPath);
     const oldBase = posix.basename(note.path);
-    const isResearch =
-      note.family === "research" || expected.folder === "wiki/research/";
-    if (isResearch && oldBase !== expected.baseName) {
-      movedResearchBases.set(oldBase, expected.baseName);
+    if (oldBase !== expectedBase) {
+      movedBaseNames.set(oldBase, expectedBase);
     }
   }
   moves.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
@@ -219,7 +221,7 @@ function collectExpectedTargets(
     plannedBaseNames,
     moves,
     movedMap,
-    movedResearchBases,
+    movedBaseNames,
   };
 }
 
@@ -306,7 +308,7 @@ function planSingleFile(
 
   let nextHeader = header;
   if (note.replacedBy !== null) {
-    const nextBase = collected.movedResearchBases.get(note.replacedBy);
+    const nextBase = collected.movedBaseNames.get(note.replacedBy);
     if (nextBase !== undefined) {
       const updatedHeader = rewriteReplacedByHeader(
         nextHeader,

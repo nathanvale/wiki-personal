@@ -2,7 +2,7 @@ import { posix } from "node:path";
 import type { Family, FamilyField, FamilyTable } from "agent-wiki-core/family";
 import { googleContactSources } from "../shared/contact-handles.ts";
 import { normalized } from "agent-wiki-core/notes";
-import { slugFromTitle } from "../shared/note-name.ts";
+import { noteNameFromTitle } from "agent-wiki-core/note-name";
 import { dateProperty, fieldsOf } from "../shared/values.ts";
 
 export type UnmappedProperty = {
@@ -129,8 +129,8 @@ export function dateValue(value: unknown): string | null {
 }
 
 export function slugOf(text: string, fallbackPath: string): string {
-  const slug = slugFromTitle(text);
-  if (slug !== null) return slug;
+  const slug = noteNameFromTitle(text);
+  if (slug !== "") return slug;
   const base = fallbackPath.split("/").at(-1) ?? "record";
   return base.replace(/\.md$/i, "");
 }
