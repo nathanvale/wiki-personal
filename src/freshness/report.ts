@@ -23,6 +23,7 @@ import {
   wikiStations,
 } from "agent-wiki-core/commands";
 import { utcDay } from "../shared/values.ts";
+import { canonicalRoutes } from "../shared/routes.ts";
 
 const reportIdentity = "wiki-personal.freshness.report";
 const mostDates = 60;
@@ -60,7 +61,7 @@ const withinOption = {
 
 export const freshnessReport = command({
   identity: reportIdentity,
-  route: ["freshness", "report"],
+  route: canonicalRoutes.freshnessReport,
   summary: `Ask the engine which accepted ledger claims fail on each coming date, and report the first failing day. It writes nothing. ${callerProgramDisclosure}`,
   input: {
     ...noInput,

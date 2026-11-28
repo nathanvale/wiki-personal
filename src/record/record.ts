@@ -1,5 +1,6 @@
 import { findMatches } from "./matches.ts";
 import { readLedgers } from "../shared/ledgers.ts";
+import { canonicalRoutes } from "../shared/routes.ts";
 import { readRecords } from "agent-wiki-core/notes";
 import {
   noInput,
@@ -33,7 +34,7 @@ const recordFindInput = {
 export const recordFind = wikiReadCommand(
   {
     identity: "wiki-personal.record.find",
-    route: ["record", "find"],
+    route: canonicalRoutes.recordFind,
     summary:
       "Find the existing record for a name, record ID or source before drafting a new one.",
   },

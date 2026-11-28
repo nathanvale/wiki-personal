@@ -6,6 +6,7 @@ import {
   sha256InWiki,
   writeBytesInWiki,
 } from "agent-wiki-core/notes";
+import { routeName } from "../shared/routes.ts";
 import type { NoteMove } from "./planner.ts";
 
 export function coreApplyMovesStagePath(from: string, to: string): string {
@@ -97,7 +98,7 @@ export function keepOriginals(
   } catch (error) {
     return {
       kind: "failed",
-      message: `Could not keep a verified copy of every file note-name apply would change, so nothing changed: ${reason(error)}`,
+      message: `Could not keep a verified copy of every file ${routeName("noteNameApply")} would change, so nothing changed: ${reason(error)}`,
     };
   }
 }

@@ -23,6 +23,7 @@ import { lookUpFiledSource, severalRecordsMessage } from "./filed-source.ts";
 import type { FiledSource } from "./filed-source.ts";
 import { readSourceLedger } from "../shared/ledgers.ts";
 import { melbourneDay } from "../shared/melbourne-day.ts";
+import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import {
   noInput,
   noWikiRoot,
@@ -36,6 +37,7 @@ import {
 } from "agent-wiki-core/commands";
 
 const planIdentity = "wiki-personal.filing.plan";
+const filingPlanRoute = routeName("filingPlan");
 
 const recordOption = stringOption(
   "--record",
@@ -80,7 +82,7 @@ function planMessage(
 export function filingCommandsFor(now: () => Date = () => new Date()) {
   const plan = command({
     identity: planIdentity,
-    route: ["filing", "plan"],
+    route: canonicalRoutes.filingPlan,
     summary:
       "Show the filing plan for one unfiled note in playground source format, with its unmapped headings, borrowed dates and findings. It writes nothing.",
     input: {
@@ -123,7 +125,7 @@ export function filingCommandsFor(now: () => Date = () => new Date()) {
       );
       if (note.kind === "linked")
         return refuse(
-          `${note.linkedPath} is a symlink inside the wiki root, and filing plan reads only a real file inside ${familyTable.unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${familyTable.unfiledFolder}, then run filing plan again.`,
+          `${note.linkedPath} is a symlink inside the wiki root, and ${filingPlanRoute} reads only a real file inside ${familyTable.unfiledFolder}, so it would read a note from outside the wiki. Repair: Replace ${note.linkedPath} with the real file or folder it points at, or copy the note into ${familyTable.unfiledFolder}, then run ${filingPlanRoute} again.`,
         );
       if (note.kind === "missing")
         return refuse("No note at the --record path inside the wiki root.");

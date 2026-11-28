@@ -22,6 +22,7 @@ import { recordFind } from "./record/record.ts";
 import { renamePlan } from "./rename/plan.ts";
 import { sectionHistoryCommand } from "./section/history.ts";
 import { wikiCauses } from "./shared/causes.ts";
+import { canonicalRoutes, routeName } from "./shared/routes.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
@@ -73,7 +74,7 @@ const statusUnreadableStation = station(wikiCauses, {
   guidance: {
     next: {
       kind: "instruction",
-      text: "Repair the state folder, then run status again.",
+      text: `Repair the state folder, then run ${routeName("status")} again.`,
     },
   },
   independentObservable: "wiki-personal.status:unreadable",
@@ -82,7 +83,7 @@ const statusUnreadableStation = station(wikiCauses, {
 function statusCommand(state?: StateAddon) {
   return command({
     identity: "wiki-personal.status",
-    route: ["status"],
+    route: canonicalRoutes.status,
     summary:
       "Report that this command-line tool runs and list any unfinished state operations.",
     input: noInput,

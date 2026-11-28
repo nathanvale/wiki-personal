@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { command, commonCauses, station } from "agent-cli-kernel";
 import type { stateAddon } from "agent-cli-kernel/addons/state";
 import { wikiCauses } from "../shared/causes.ts";
+import { canonicalRoutes, routeName } from "../shared/routes.ts";
 import { canonicalWikiRoot, isWikiRoot } from "agent-wiki-core/notes";
 import {
   noWikiRoot,
@@ -15,35 +16,28 @@ import { planNoteNames } from "./planner.ts";
 import {
   findUnfinishedNoteName,
   formatUnresolvedMessage,
+  noteNameStationWords,
+  statusInspectStep,
 } from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
 const planIdentity = "wiki-personal.note-name.plan";
-
-const stationWords = {
-  retryDelayPolicy: { kind: "none" },
-  reachability: "required",
-  unreachableRationale: null,
-} as const;
-
-const statusStep = {
-  kind: "command",
-  command: "wiki-personal.status",
-  args: [],
-} as const;
+const planRoute = routeName("noteNamePlan");
+const applyRoute = routeName("noteNameApply");
+const statusRoute = routeName("status");
 
 export function noteNamePlanFor(state?: StateAddon) {
   return command({
     identity: planIdentity,
-    route: ["note-name", "plan"],
+    route: canonicalRoutes.noteNamePlan,
     summary:
       "Plan note name changes and link, route and replaced_by rewrites without changing files.",
     input: wikiInput,
     capabilities: {},
     stations: [
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode: "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses,
         trigger: "The note name plan succeeded with no collisions or errors.",
@@ -52,7 +46,7 @@ export function noteNamePlanFor(state?: StateAddon) {
         independentObservable: `${planIdentity}:planned`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode:
           "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses,
@@ -62,13 +56,13 @@ export function noteNamePlanFor(state?: StateAddon) {
         guidance: {
           next: {
             kind: "instruction",
-            text: "Correct the --wiki path and run note-name plan again.",
+            text: `Correct the --wiki path and run ${planRoute} again.`,
           },
         },
         independentObservable: `${planIdentity}:precondition`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode: "DOMAIN_NOTE_NAME_COLLISION",
         trigger: "Two notes share an expected name or a target path exists.",
@@ -76,53 +70,50 @@ export function noteNamePlanFor(state?: StateAddon) {
         guidance: {
           next: {
             kind: "instruction",
-            text: "Retitle one colliding note, then run note-name plan again.",
+            text: `Retitle one colliding note, then run ${planRoute} again.`,
           },
         },
         independentObservable: `${planIdentity}:collision`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode: "DOMAIN_NOTE_NAME_TITLE_EMPTY",
         trigger: "A filed note's title produces an empty slug.",
-        repairAction:
-          "Retitle the note with ASCII letters or digits, then run note-name plan again.",
+        repairAction: `Retitle the note with ASCII letters or digits, then run ${planRoute} again.`,
         guidance: {
           next: {
             kind: "instruction",
-            text: "Retitle the note with ASCII letters or digits, then run note-name plan again.",
+            text: `Retitle the note with ASCII letters or digits, then run ${planRoute} again.`,
           },
         },
         independentObservable: `${planIdentity}:title-empty`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode: "DOMAIN_NOTE_NAME_LINK_UNREWRITABLE",
         trigger: "A relative link needing rewrite uses an unrewritable form.",
-        repairAction:
-          "Write each listed link as an inline Markdown link, then run note-name plan again.",
+        repairAction: `Write each listed link as an inline Markdown link, then run ${planRoute} again.`,
         guidance: {
           next: {
             kind: "instruction",
-            text: "Rewrite each listed link as an inline Markdown link, then run note-name plan again.",
+            text: `Rewrite each listed link as an inline Markdown link, then run ${planRoute} again.`,
           },
         },
         independentObservable: `${planIdentity}:link-unrewritable`,
       }),
       station(wikiCauses, {
-        ...stationWords,
+        ...noteNameStationWords,
         commandIdentity: planIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
-        trigger: "An earlier note-name apply for this wiki never finished.",
-        repairAction:
-          "Run status to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; note-name plan and apply then run again.",
+        trigger: `An earlier ${applyRoute} for this wiki never finished.`,
+        repairAction: `Run ${statusRoute} to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${planRoute} and apply then run again.`,
         guidance: {
           handoff: {
             owner: "human",
             reason: "An earlier change to this wiki is unresolved.",
-            inspect: [statusStep],
+            inspect: [statusInspectStep],
           },
         },
         independentObservable: `${planIdentity}:unresolved`,
