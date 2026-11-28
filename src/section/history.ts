@@ -1,21 +1,21 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { command } from "agent-cli-kernel";
 import type { ProgramResult } from "agent-cli-kernel";
 import { sectionHistory } from "./section-history.ts";
 import type { RecordVersion } from "./section-history.ts";
 import { canonicalRoutes } from "../shared/routes.ts";
-import { isFile, isWikiRoot, sectionBodies } from "agent-wiki-core/notes";
-import { programPath } from "agent-wiki-core/commands";
+import { isFile, sectionBodies } from "agent-wiki-core/notes";
 import {
   noInput,
-  noWikiRoot,
   preconditionUnmet,
+  programPath,
   refused,
   report,
   stringOption,
   succeeded,
   wikiOption,
   wikiStations,
+  withWikiRoot,
 } from "agent-wiki-core/commands";
 
 const mostCommits = 500;
@@ -66,15 +66,22 @@ export const sectionHistoryCommand = command({
         preconditionUnmet(sectionHistoryIdentity),
         refused(message),
       );
-    const wikiRoot = resolve(input["--wiki"]);
-    if (!isWikiRoot(wikiRoot))
+    const checked = withWikiRoot(input["--wiki"], (wikiRoot) => {
+      const record = input["--record"];
+      if (!isFile(join(wikiRoot, record)))
+        return {
+          ok: false as const,
+          message: "No record at the --record path inside the wiki root.",
+        };
+      return { ok: true as const, wikiRoot, record };
+    });
+    if (!checked.ok)
       return context.result(
         preconditionUnmet(sectionHistoryIdentity),
-        noWikiRoot,
+        checked.refusal,
       );
-    const record = input["--record"];
-    if (!isFile(join(wikiRoot, record)))
-      return refuse("No record at the --record path inside the wiki root.");
+    if (!checked.value.ok) return refuse(checked.value.message);
+    const { wikiRoot, record } = checked.value;
     const git = Bun.which("git");
     if (git === null) return refuse("git is not on the path.");
     const run = (args: string[]) =>

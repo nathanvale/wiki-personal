@@ -1,28 +1,18 @@
-import { resolve } from "node:path";
-import { command } from "agent-cli-kernel";
 import { readFamilyTable } from "agent-wiki-core/family";
 import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 import { inboxShortlist } from "./shortlist-groups.ts";
 import { canonicalRoutes } from "../shared/routes.ts";
-import { isWikiRoot, readFolderNotes } from "agent-wiki-core/notes";
-import {
-  noWikiRoot,
-  preconditionUnmet,
-  refused,
-  report,
-  succeeded,
-  wikiInput,
-  wikiStations,
-} from "agent-wiki-core/commands";
+import { readFolderNotes } from "agent-wiki-core/notes";
+import { wikiInput, wikiReadCommand } from "agent-wiki-core/commands";
 
-const identity = "wiki-personal.inbox.shortlist";
-
-export const inboxShortlistCommand = command({
-  identity,
-  route: canonicalRoutes.inboxShortlist,
-  summary:
-    "Group inbox notes for review using filed people's names, aliases and record IDs. It writes nothing.",
-  input: {
+export const inboxShortlistCommand = wikiReadCommand(
+  {
+    identity: "wiki-personal.inbox.shortlist",
+    route: canonicalRoutes.inboxShortlist,
+    summary:
+      "Group inbox notes for review using filed people's names, aliases and record IDs. It writes nothing.",
+  },
+  {
     ...wikiInput,
     options: [
       ...wikiInput.options,
@@ -36,36 +26,21 @@ export const inboxShortlistCommand = command({
         value: null,
       },
     ],
-  },
-  capabilities: {},
-  stations: wikiStations(identity),
-  run: (input, context) => {
-    const root = resolve(input["--wiki"]);
-    if (!isWikiRoot(root))
-      return context.result(preconditionUnmet(identity), noWikiRoot);
-    const loaded = readFamilyTable(root);
+  } as const,
+  (wikiRoot, input) => {
+    const loaded = readFamilyTable(wikiRoot);
     if (!loaded.ok)
-      return context.result(
-        preconditionUnmet(identity),
-        refused(`${loaded.path}: ${loaded.detail}`),
-      );
+      return { kind: "refused", message: `${loaded.path}: ${loaded.detail}` };
     const unfiled = requireUnfiledFolder(loaded.table);
-    if (!unfiled.ok)
-      return context.result(
-        preconditionUnmet(identity),
-        refused(unfiled.message),
-      );
+    if (!unfiled.ok) return { kind: "refused", message: unfiled.message };
     const shortlist = inboxShortlist(
-      readFolderNotes(root, unfiled.folder),
-      readFolderNotes(root, "wiki/people"),
+      readFolderNotes(wikiRoot, unfiled.folder),
+      readFolderNotes(wikiRoot, "wiki/people"),
       input["--person-cards"] === true,
     );
-    return context.result(
-      succeeded(identity),
-      report(
-        `Ready for review: ${shortlist.readyForReview.length}. Hold: ${shortlist.hold.length}.`,
-        shortlist,
-      ),
-    );
+    return {
+      message: `Ready for review: ${shortlist.readyForReview.length}. Hold: ${shortlist.hold.length}.`,
+      data: shortlist,
+    };
   },
-});
+);
