@@ -37,3 +37,13 @@ Lint refuses a comment in code, so say it in a name, a type or a test title.
 A comment that opens with `Platform:` or `Interface:` makes a claim that a reviewer checks. It is not a way to keep a comment.
 
 The lint rule files in config/ are the template's. Change a lint rule in the template, not here.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub issues in `nathanvale/wiki-personal`, synced to Linear for management. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Root `GLOSSARY.md` for this repository's words plus `GLOSSARY-MAP.md` pointing to external glossaries. See `docs/agents/domain.md`.
