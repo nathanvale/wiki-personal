@@ -103,13 +103,15 @@ These are Nathan's always-on personal rules; every agent session loads this file
 - Long unattended local run on a sleep-capable Mac: launch it under
   `caffeinate -dimsu`, then prove the process completed. This does not protect
   a closed laptop lid.
-- Wayfinder maps for `wiki-personal` efforts: file maps and decision tickets as
-  GitHub issues in `nathanvale/wiki-personal` (synced to Linear), following
-  `$HOME/code/wiki-personal/docs/agents/issue-tracker.md`.
-- Cross-ecosystem planning or delivery: read the configured vault's
+- Agent ecosystem planning (cross-repository or ecosystem delivery): read the
+  configured vault's
   `projects/mac-mini-development-migration/research/linear-project-planning.md`
   for the live Linear map and subsystem questions. Use its cutover ledger to
   distinguish active Linear work from retained GitHub evidence.
+- Wayfinder map or its decision tickets: file as GitHub issues on the owning
+  repository, synced to Linear, following that repository's
+  `docs/agents/issue-tracker.md` where it has one; wiki-personal's is
+  `$HOME/code/wiki-personal/docs/agents/issue-tracker.md`.
 - Beads-backed research, planning, implementation, or review: read
   `$HOME/code/wiki-personal/wiki/systems/beads.md` before work.
 - Architecture decision proposal or lifecycle change: read

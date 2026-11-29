@@ -2,7 +2,7 @@
 
 Issues, specs, and Wayfinder maps for `nathanvale/wiki-personal` live as GitHub issues. Linear syncs them in for management; write maps and tickets to GitHub, never directly in Linear.
 
-Run every `gh` command below through this repository's GitHub wrapper: `ghh exec --account nathanvale -- <gh arguments>` (verify auth with `ghh check --account nathanvale`).
+Replace the leading `gh` of each command below with the machine's GitHub wrapper `ghh exec --account nathanvale --` (for example, `gh issue view 74` becomes `ghh exec --account nathanvale -- issue view 74`; verify auth with `ghh check --account nathanvale`).
 
 ## Conventions
 
