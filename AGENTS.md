@@ -24,7 +24,7 @@ This repository is Nathan's private Personal home: its wiki, its CLI and its ins
 - Create and import notes only through this CLI (`bun run start family render --wiki .` for family templates and `bun run start filing plan` to file an inbox note), never by copying files in with git or by hand.
 - Before renaming or moving any filed note, run `bun run start note-name plan --wiki .` and apply with `note-name apply` so relative links, `startup.md` routes and `replaced_by` stay intact.
 - Leave `wiki/inbox/` to Nathan: he files each copied note himself. Sort or move unfiled notes only when he asks.
-- Plans, decisions and open work live in Linear: team myagentdojo, project "Agent ecosystem", epic MAG-90.
+- Plans, specs, tickets and Wayfinder maps for this repository are GitHub issues here (see `docs/agents/issue-tracker.md`), which Linear syncs into team myagentdojo, project "Agent ecosystem", epic MAG-90 for management.
 - Change code, templates and these instructions on a task branch in `.worktrees/` with a draft pull request.
 - File confirmed wiki content straight to `main` (Nathan's accepted rule). Ask Nathan before filing an interpretation he has not confirmed.
 - Keep personal content inside this repository and local tools; send none to an outside service. One exception: `startup.md` and the wiki files it points to, which agent sessions read.
@@ -37,3 +37,13 @@ Lint refuses a comment in code, so say it in a name, a type or a test title.
 A comment that opens with `Platform:` or `Interface:` makes a claim that a reviewer checks. It is not a way to keep a comment.
 
 The lint rule files in config/ are the template's. Change a lint rule in the template, not here.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub issues in `nathanvale/wiki-personal`, synced to Linear for management. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Root `GLOSSARY.md` for this repository's words plus `GLOSSARY-MAP.md` pointing to external glossaries. See `docs/agents/domain.md`.
