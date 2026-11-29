@@ -374,8 +374,8 @@ A record in the reference family. It holds durable facts kept for lookup that
 belong to no single project.
 
 **Research note**:
-A record in the research family, kept in `wiki/research/`. It records what was
-true on its `created` date (the source's original date). After merge, only a
+Owned by the wiki core; see **Research note** in `node_modules/agent-wiki-core/GLOSSARY.md`.
+In this wiki, research notes are kept in `wiki/research/`. After merge, only a
 typo, a broken link or a `replaced_by` property may be edited; new findings go
 in a new research note that links back to the old one.
 
