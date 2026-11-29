@@ -5,7 +5,7 @@ How the engineering skills consume this repo's domain documentation when explori
 ## Before exploring, read these
 
 - **`GLOSSARY.md`** at the repo root: owns every word defined by this repository's wiki CLI.
-- **`GLOSSARY-MAP.md`** at the repo root: points to the glossaries that own every other word (wiki core, kernel, template, Command Contract 3, agent ecosystem, vault context, engine, design words). Read each glossary relevant to the topic.
+- **`GLOSSARY-MAP.md`** at the repo root: points to the glossaries that own every other word. Read each glossary relevant to the topic.
 - **`docs/adr/`**: read ADRs that touch the area you are about to work in.
 
 If any of these files do not exist, **proceed silently**. Do not flag their absence or suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions are resolved.
