@@ -4,7 +4,13 @@ import {
   readRecordArray,
   readString,
 } from "./support/json.ts";
-import { envelopeData, root, wiki, wikiFixture } from "./support/wiki.ts";
+import {
+  envelopeData,
+  researchRequiredBody,
+  root,
+  wiki,
+  wikiFixture,
+} from "./support/wiki.ts";
 
 function findingsOf(folder: string): {
   readonly path: string;
@@ -26,21 +32,34 @@ function findingsOf(folder: string): {
   );
 }
 
+function researchNote(
+  title: string,
+  summary: string,
+  extraFrontmatter: readonly string[] = [],
+): string {
+  return [
+    "---",
+    "family: research",
+    ...extraFrontmatter,
+    "tags: [vault-pilot]",
+    "variant: engineering",
+    `summary: "${summary}"`,
+    "---",
+    "",
+    `# ${title}`,
+    "",
+    ...researchRequiredBody,
+    "",
+  ].join("\n");
+}
+
 test("AC-01: family check reports name-mismatch and created-missing for a research note", () => {
   const datedFolder = wikiFixture({
-    "wiki/research/2026-09-09-herdr-theming.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-09"',
-      "tags: [vault-pilot]",
-      'summary: "Herdr theming findings."',
-      "---",
-      "",
-      "# Herdr theming research",
-      "",
-      "Findings from the audit.",
-      "",
-    ].join("\n"),
+    "wiki/research/2026-09-09-herdr-theming.md": researchNote(
+      "Herdr theming research",
+      "Herdr theming findings.",
+      ['created: "2026-09-09"'],
+    ),
   });
   expect(findingsOf(datedFolder)).toEqual([
     {
@@ -53,18 +72,10 @@ test("AC-01: family check reports name-mismatch and created-missing for a resear
   ]);
 
   const undatedFolder = wikiFixture({
-    "wiki/research/herdr-theming-research.md": [
-      "---",
-      "family: research",
-      "tags: [vault-pilot]",
-      'summary: "Herdr theming findings."',
-      "---",
-      "",
-      "# Herdr theming research",
-      "",
-      "Findings from the audit.",
-      "",
-    ].join("\n"),
+    "wiki/research/herdr-theming-research.md": researchNote(
+      "Herdr theming research",
+      "Herdr theming findings.",
+    ),
   });
   expect(findingsOf(undatedFolder).map((f) => f.kind)).toEqual([
     "created-missing",
@@ -166,86 +177,43 @@ test("AC-03: family check reports one shared-note-name naming both paths and ign
 
 test("AC-04: family check validates replaced_by against existing research notes and created dates", () => {
   const missingTarget = wikiFixture({
-    "wiki/research/old-finding.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-09"',
-      'replaced_by: "does-not-exist.md"',
-      "tags: [vault-pilot]",
-      'summary: "Old finding."',
-      "---",
-      "",
-      "# Old finding",
-      "",
-      "Body.",
-      "",
-    ].join("\n"),
+    "wiki/research/old-finding.md": researchNote(
+      "Old finding",
+      "Old finding.",
+      ['created: "2026-09-09"', 'replaced_by: "does-not-exist.md"'],
+    ),
   });
   expect(findingsOf(missingTarget).map((f) => f.kind)).toEqual([
     "replaced-by-unresolved",
   ]);
 
   const olderTarget = wikiFixture({
-    "wiki/research/old-finding.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-09"',
-      'replaced_by: "earlier-finding.md"',
-      "tags: [vault-pilot]",
-      'summary: "Old finding."',
-      "---",
-      "",
-      "# Old finding",
-      "",
-      "Body.",
-      "",
-    ].join("\n"),
-    "wiki/research/earlier-finding.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-01"',
-      "tags: [vault-pilot]",
-      'summary: "Earlier finding."',
-      "---",
-      "",
-      "# Earlier finding",
-      "",
-      "Body.",
-      "",
-    ].join("\n"),
+    "wiki/research/old-finding.md": researchNote(
+      "Old finding",
+      "Old finding.",
+      ['created: "2026-09-09"', 'replaced_by: "earlier-finding.md"'],
+    ),
+    "wiki/research/earlier-finding.md": researchNote(
+      "Earlier finding",
+      "Earlier finding.",
+      ['created: "2026-09-01"'],
+    ),
   });
   expect(findingsOf(olderTarget).map((f) => f.kind)).toEqual([
     "replaced-by-unresolved",
   ]);
 
   const newerTarget = wikiFixture({
-    "wiki/research/old-finding.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-09"',
-      'replaced_by: "newer-finding.md"',
-      "tags: [vault-pilot]",
-      'summary: "Old finding."',
-      "---",
-      "",
-      "# Old finding",
-      "",
-      "Body.",
-      "",
-    ].join("\n"),
-    "wiki/research/newer-finding.md": [
-      "---",
-      "family: research",
-      'created: "2026-09-12"',
-      "tags: [vault-pilot]",
-      'summary: "Newer finding."',
-      "---",
-      "",
-      "# Newer finding",
-      "",
-      "Body.",
-      "",
-    ].join("\n"),
+    "wiki/research/old-finding.md": researchNote(
+      "Old finding",
+      "Old finding.",
+      ['created: "2026-09-09"', 'replaced_by: "newer-finding.md"'],
+    ),
+    "wiki/research/newer-finding.md": researchNote(
+      "Newer finding",
+      "Newer finding.",
+      ['created: "2026-09-12"'],
+    ),
   });
   expect(findingsOf(newerTarget)).toEqual([]);
 });

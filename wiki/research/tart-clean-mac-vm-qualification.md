@@ -2,6 +2,7 @@
 family: research
 created: "2026-09-09"
 tags: [vault-pilot]
+variant: engineering
 summary: "Use Tart for the reproducible-Mac clean qualification."
 ---
 
@@ -11,7 +12,11 @@ Date: 2026-09-09 (Australia/Melbourne)
 
 Status: research complete; no package, image or VM change performed.
 
-## Decision
+## Question
+
+Should Tart or UTM be used for reproducible clean-Mac VM qualification, and under what install, licensing, and image contract?
+
+## Answer
 
 Use Tart for the reproducible-Mac clean qualification. Keep UTM outside this
 ticket unless a separate package tidy-up proves it has no remaining use.
@@ -31,7 +36,9 @@ access. [Tart clone source](https://github.com/openai/tart/blob/2.36.0/Sources/t
 [digest reference parser](https://github.com/openai/tart/blob/2.36.0/Sources/tart/OCI/RemoteName.swift),
 and [official SSH route](https://github.com/openai/tart/blob/2.36.0/docs/quick-start.md#ssh-access).
 
-## Current owner, install route and license
+## Findings
+
+### Current owner, install route and license
 
 Tart moved from `cirruslabs/tart` to `openai/tart` in 2026. The current
 upstream README and generated Homebrew formula both name this installation
@@ -88,7 +95,7 @@ formula as authority. [Stale rendered quick start](https://tart.run/quick-start/
 license](https://raw.githubusercontent.com/openai/tart/2.32.1/LICENSE), and
 [Tart 2.33.0 license](https://raw.githubusercontent.com/openai/tart/2.33.0/LICENSE).
 
-## Image identity and resource envelope
+### Image identity and resource envelope
 
 The images remain published under `ghcr.io/cirruslabs` after the Tart source
 and formula moved to OpenAI. For this ticket use:
@@ -128,7 +135,7 @@ baseline plus one disposable clone stays within two guest copies. Delete or
 reuse that clone before creating another; do not retain a baseline plus two
 qualification clones. [Apple macOS Tahoe 26 license, section 2B(iii)](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf).
 
-## Tart compared with the already-declared UTM
+## Options compared
 
 UTM remains a capable interactive VM application and supports macOS guests on
 Apple Silicon. Its official macOS path uses the new-VM wizard, either
@@ -162,7 +169,21 @@ The dotfiles Brewfile already declares `cask "utm"`. Homebrew recorded UTM
 despite its declaration and receipt. It does not justify removing UTM within
 this ticket.
 
-## Proposed bounded execution
+## Method
+
+The image digest, tags and manifest size were read through the public GHCR OCI
+Distribution API. Local checks inspected the Brewfile, Homebrew receipts,
+`/Applications/UTM.app`, `utmctl` and `tart`. They observed:
+
+```text
+tart: absent
+openai/tools tap: absent
+UTM 4.7.5 Homebrew receipt: present
+/Applications/UTM.app: absent
+utmctl: absent
+```
+
+## Follow-up
 
 After foreground approval for the Brewfile change, package installation and
 resource allocation:
@@ -188,16 +209,6 @@ Before implementation, extend the existing Brewfile evaluator to prove three
 cases: an ordinary desktop omits Tart, a server omits Tart even when the host
 flag is set, and an opted-in desktop emits exactly one trusted Tart formula.
 
-## Read-only proof
+## Evidence
 
-The image digest, tags and manifest size were read through the public GHCR OCI
-Distribution API. Local checks inspected the Brewfile, Homebrew receipts,
-`/Applications/UTM.app`, `utmctl` and `tart`. They observed:
-
-```text
-tart: absent
-openai/tools tap: absent
-UTM 4.7.5 Homebrew receipt: present
-/Applications/UTM.app: absent
-utmctl: absent
-```
+- Primary references linked above, including [Tart 2.36.0 release](https://github.com/openai/tart/releases/tag/2.36.0), [Pinned Homebrew formula](https://github.com/openai/homebrew-tools/blob/2b0b3deb1c45b6a829e358fa5d1ae28f4036d141/Formula/tart.rb), and [Official GHCR package and digest](https://github.com/cirruslabs/macos-image-templates/pkgs/container/macos-tahoe-vanilla).

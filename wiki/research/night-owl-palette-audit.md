@@ -2,6 +2,7 @@
 family: research
 created: "2026-09-09"
 tags: [vault-pilot]
+variant: engineering
 summary: "The installed VS Code Night Owl extension is the canonical source."
 ---
 
@@ -9,7 +10,19 @@ summary: "The installed VS Code Night Owl extension is the canonical source."
 
 Date: 2026-09-09 (Australia/Melbourne)
 
-## Canonical local palette
+## Question
+
+What is the canonical local Night Owl palette, and where do local tools align or drift?
+
+## Answer
+
+Herdr, tmux, Bat, Delta, and Glow now use the VS Code Night Owl palette. Glow
+uses a Night Owl JSON style through its shell environment rather than its
+default configuration file.
+
+## Findings
+
+### Canonical local palette
 
 The installed VS Code Night Owl extension is the canonical source. Its terminal
 palette is mirrored in `config/ghostty/themes/NightOwlDark` (`dotfiles: config/ghostty/themes/NightOwlDark`):
@@ -29,7 +42,7 @@ palette is mirrored in `config/ghostty/themes/NightOwlDark` (`dotfiles: config/g
 
 `config/ghostty/config` (`dotfiles: config/ghostty/config`) selects `NightOwlDark`, so this is active. Ghostty loads a named custom theme from its theme directories and a theme defines the palette, background, foreground, cursor, and selection values. [Ghostty theme documentation](https://ghostty.org/docs/features/theme)
 
-## Consumers and drift
+### Consumers and drift
 
 | Path | Status | Finding |
 | --- | --- | --- |
@@ -43,11 +56,7 @@ palette is mirrored in `config/ghostty/themes/NightOwlDark` (`dotfiles: config/g
 | `config/lnav/config.json` (`dotfiles: config/lnav/config.json`), `config/lnav/configs/default/night-owl.json.sample` (`dotfiles: config/lnav/configs/default/night-owl.json.sample`) | Active | lnav selects `night-owl`; the shipped definition provides its UI and syntax roles. lnav themes are JSON configuration. [lnav documentation](https://docs.lnav.org/en/stable/config.html) |
 | `README.md` (`dotfiles: README.md`), `vscode-extensions-backup.txt` (`dotfiles: vscode-extensions-backup.txt`) | Reference or archive | These mention Night Owl but do not configure a running UI. |
 
-Herdr, tmux, Bat, Delta, and Glow now use the VS Code Night Owl palette. Glow
-uses a Night Owl JSON style through its shell environment rather than its
-default configuration file.
-
-## Home Assistant
+### Home Assistant
 
 `config/home-assistant/themes/night-owl.yaml` (`dotfiles: config/home-assistant/themes/night-owl.yaml`)
 now contains the palette as a Home Assistant dark theme. This checkout still
@@ -60,8 +69,12 @@ Home Assistant supports custom frontend themes under `frontend: themes:`,
 including dark-mode layers, and reloads YAML definitions through
 `frontend.reload_themes`. [Home Assistant frontend theming documentation](https://www.home-assistant.io/integrations/frontend/#defining-themes)
 
-## Scope and proof
+## Method
 
 The audit was followed by a targeted alignment of Ghostty, tmux, Bat, and
 Herdr, plus a Home Assistant theme file. Home Assistant was not queried or
 changed.
+
+## Evidence
+
+- Official theme documentation linked above, including [Ghostty](https://ghostty.org/docs/features/theme), [Herdr](https://herdr.dev/docs/configuration/#theme), and [Home Assistant](https://www.home-assistant.io/integrations/frontend/#defining-themes).

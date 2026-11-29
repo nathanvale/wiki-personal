@@ -2,6 +2,7 @@
 family: research
 created: "2026-08-27"
 tags: [vault-pilot]
+variant: engineering
 summary: "The Browser Use ADRs survive in the archived claude-code-config repository."
 ---
 
@@ -11,7 +12,11 @@ Date: 2026-08-27 (Australia/Melbourne)
 
 Status: source evidence complete; restoration not started.
 
-## Outcome
+## Question
+
+Where do the Browser Use ADRs survive, which files are recoverable, and what gates govern their restoration?
+
+## Answer
 
 The Browser Use ADRs survive in the archived `claude-code-config` repository.
 The archive is a clean checkout at commit
@@ -27,7 +32,9 @@ The current Browser Use source is
 not the repository-level ADR set. Restoration requires a namespace decision
 before files or pointers change.
 
-## Recovery boundary
+## Findings
+
+### Recovery boundary
 
 - Recover immutable source bytes from the archived commit above.
 - Preserve each recorded status. Recovery does not make a superseded or
@@ -40,7 +47,7 @@ before files or pointers change.
 - Choose the destination namespace before copying. Dotfiles and the retired
   repository have independent ADR number sequences.
 
-## Recoverable corpus
+### Recoverable corpus
 
 `Reachability` records why each file is in scope:
 
@@ -75,16 +82,16 @@ before files or pointers change.
 | `0033-reviewed-actions-have-a-separate-authoring-front-door.md` | status metadata absent | number | `56f020ab53c5fcf13cdb2e8755173df6be0d06b23fe39bb7f2e5be2fb109987b` |
 | `0034-session-release-is-an-adapter-registry-mechanic.md` | accepted | adjacent | `8fbb1a59201d5b6f913fabaef00d65a2b40f8c990c638887d654cbd9ce34c834` |
 
-## Unrecoverable or external references
+### Unrecoverable or external references
 
 | Referenced path | Classification | Required action |
 | --- | --- | --- |
 | `docs/adr/0014-browser-use-prepare-and-operation-front-door.md` | Planned in `2026-06-04-001-feat-browser-use-prepare-operation-front-door-plan.md`; never committed and absent from all archived refs and objects. | Treat the plan entry as unrealized scope. Do not reconstruct an accepted ADR from the plan. |
 | `docs/adr/0016-runtime-continuation-guidance.md` | Explicitly attributed to `side-quest-engineering` by the referring plan. | Recover from that repository only if the historical plan must become self-contained. Do not import it as a Browser Use ADR. |
 
-## Migration hazards
+### Migration hazards
 
-### Duplicate ADR number
+#### Duplicate ADR number
 
 The retired repository contains two different files numbered 0031:
 
@@ -96,14 +103,14 @@ The retired repository contains two different files numbered 0031:
 Current prose uses bare `ADR 0031` for both meanings. Restoration must replace
 those references with descriptive titles or full filenames.
 
-### Independent ADR namespaces
+#### Independent ADR namespaces
 
 Dotfiles already owns ADRs 0001 to 0003. The retired repository has unrelated
 ADRs with the same numbers and later duplicate numbers. Copying its complete
 `docs/adr` directory into Dotfiles would create one directory with two
 independent sequences and ambiguous human references.
 
-### Broken relative links
+#### Broken relative links
 
 The retired source path was `skills/browser-use`. The current source path is
 `config/agents/skills/personal/browser-use`. Links such as
@@ -111,7 +118,7 @@ The retired source path was `skills/browser-use`. The current source path is
 the Dotfiles root. Copying files without rewriting those links leaves the
 corpus broken.
 
-### Status drift
+#### Status drift
 
 ADR 0008 is explicitly superseded. ADRs 0031 Private Runbook Catalog, 0032,
 and 0033 have no status or date frontmatter in the archived source. Preserve
@@ -121,24 +128,7 @@ The current Browser Use context also retires the Browser Adapter Router while
 ADRs 0012 and 0013 remain marked accepted. Reconcile that contradiction before
 presenting either ADR as a current runtime owner.
 
-## Restoration gates
-
-1. Choose a collision-free destination for the recovered Browser Use ADRs.
-   Compare a domain namespace such as `docs/adr/browser-use/` with a
-   skill-local namespace. Record the owner before copying.
-2. Classify each recoverable file as current, superseded, historical, or
-   status-unresolved against the imported runtime and current `CONTEXT.md`.
-3. Copy only the approved set from archived commit
-   `175e1bd20c4d7470c0e5050160dbcf76d40b14cb`.
-4. Verify every copied file against the SHA-256 value in this manifest.
-5. Rewrite each live pointer to a collision-free path. Replace bare `ADR 0031`
-   references with the exact decision title or filename.
-6. Resolve or explicitly retain every historical broken link. Do not silently
-   redirect an old reference to a different decision.
-7. Run a complete Browser Use ADR-reference scan and the smallest tests that
-   enforce the affected ownership boundaries.
-
-## Proof commands
+## Method
 
 Confirm the archived snapshot and remote agreement:
 
@@ -161,6 +151,27 @@ Verify a recovered file:
 shasum -a 256 <recovered-file>
 ```
 
+## Follow-up
+
+1. Choose a collision-free destination for the recovered Browser Use ADRs.
+   Compare a domain namespace such as `docs/adr/browser-use/` with a
+   skill-local namespace. Record the owner before copying.
+2. Classify each recoverable file as current, superseded, historical, or
+   status-unresolved against the imported runtime and current `CONTEXT.md`.
+3. Copy only the approved set from archived commit
+   `175e1bd20c4d7470c0e5050160dbcf76d40b14cb`.
+4. Verify every copied file against the SHA-256 value in this manifest.
+5. Rewrite each live pointer to a collision-free path. Replace bare `ADR 0031`
+   references with the exact decision title or filename.
+6. Resolve or explicitly retain every historical broken link. Do not silently
+   redirect an old reference to a different decision.
+7. Run a complete Browser Use ADR-reference scan and the smallest tests that
+   enforce the affected ownership boundaries.
+
 Completion requires every restored file to match this manifest, every live
 pointer to resolve, every ambiguity to have an explicit owner, and no
 unapproved ADR to acquire accepted status.
+
+## Evidence
+
+- [Archived claude-code-config ADR snapshot](../../../.archive/claude-code-config-20260819/docs/adr) at commit `175e1bd20c4d7470c0e5050160dbcf76d40b14cb`.

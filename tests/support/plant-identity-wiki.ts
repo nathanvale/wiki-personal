@@ -5,7 +5,7 @@ const requiredHeadingsByFamily: Readonly<Record<string, readonly string[]>> = {
   project: ["Purpose", "Plan", "Evidence"],
   place: ["Context", "Evidence"],
   person: ["Context", "Evidence"],
-  research: [],
+  research: ["Question", "Answer", "Findings", "Evidence"],
   system: [],
 };
 
@@ -151,6 +151,9 @@ function writePlantedNote(wikiRoot: string, note: PlantedNote): void {
     lines.push(`created: "${note.created ?? "2026-01-10"}"`);
   }
   lines.push(`tags: [${(note.tags ?? ["vault-pilot"]).join(", ")}]`);
+  if (family === "research") {
+    lines.push("variant: engineering");
+  }
   if (note.replacedBy !== undefined) {
     lines.push(`replaced_by: ${note.replacedBy}`);
   }
