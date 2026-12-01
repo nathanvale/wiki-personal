@@ -25,20 +25,26 @@ of these facts:
 
 - The source image tag, OCI digest, macOS version, and build match the declared
   inputs.
-- The guest starts without Homebrew, Mise, Node, Bun, Beads, or npm. Record any
+- The guest starts without Homebrew, Mise, Node, Bun, or npm. Record any
   system Python and Git launchers separately.
-- `./install.sh` completes from `$HOME/code/setup`, followed by
-  `setup install --profile desktop` without a manual repair or retry. When a
-  base image already has `~/.zprofile` or `~/.gitconfig`, `setup install`
-  refuses with `DOMAIN_SETUP_INSTALL_CONFLICT`. The `--backup` flag is the only
-  stated repair for those conflicting regular files.
+- `./install.sh` completes from `$HOME/code/setup`. When a guest already has
+  `~/.zprofile` or `~/.gitconfig`, `./install.sh` refuses with
+  `DOMAIN_SETUP_INSTALL_CONFLICT`. The only stated repair for those conflicting
+  regular files is rerunning `install --profile shell --backup` through `mise`.
+- Nathan installs Homebrew in the guest with Homebrew's own installer before
+  the desktop install. Setup does not install Homebrew, and
+  `install --profile desktop` refuses with `DOMAIN_SETUP_INSTALL_TOOL_MISSING`
+  until `brew` is on `PATH`.
+- `install --profile desktop` completes through `mise` without a manual repair
+  or retry.
 - An interactive login shell selects the intended Git owner and the exact
-  Mise-managed Node, Bun, Python, Beads, and npm versions.
-- `setup check --json` reports `SUCCESS_UNCHANGED` with no drift, and
-  `setup status --json` reports `SUCCESS_UNCHANGED` with no unfinished setup
-  operations.
-- A second `setup install --profile desktop` exits zero and produces no
-  unexpected replacement, backup, version, or ownership change.
+  Mise-managed Node, Bun, Python, Claude Code, and npm versions.
+- `check --profile desktop --json` exits zero and reports `SUCCESS_UNCHANGED`
+  with no drift. `status --json` exits zero with `SUCCESS_UNCHANGED` and an
+  empty `result.data.unfinished` array (`status` returns `SUCCESS_UNCHANGED`
+  even when unfinished operations remain).
+- A second `install --profile desktop` exits zero and produces no unexpected
+  replacement, backup, version, or ownership change.
 - The retained receipts identify the candidate commit and tree, source archive
   digest, image digest, VM name, commands, exit codes, and final verdict.
 
@@ -353,31 +359,40 @@ Capture the baseline inventory before setup (`sw_vers`, `df -h /`,
 zsh -lc 'cd "$HOME/code/setup" && ./install.sh'
 ```
 
-`./install.sh` installs the pinned `mise` into `~/.local/bin/mise`, installs
-`bun` and repository dependencies, and runs `setup install --profile shell`.
-Because `setup` is not on `PATH` after bootstrap, run later commands through
-`~/.local/bin/mise exec -- bun run src/cli.ts`:
+`./install.sh` uses an existing `mise` on `PATH` when it matches the pin, and
+otherwise installs the pinned `mise` into `$HOME/.local/bin`. It then installs
+`bun` and repository dependencies, and runs `install --profile shell` with no
+extra arguments. Because `setup` is not on `PATH` after bootstrap, put
+`$HOME/.local/bin` first on `PATH`. Run later commands through
+`mise exec -- bun run src/cli.ts`.
+
+When a guest already has `~/.zprofile` or `~/.gitconfig`, `./install.sh`
+refuses with exit 3 and `DOMAIN_SETUP_INSTALL_CONFLICT`. Back up those
+conflicting regular files by rerunning the shell install through `mise` with
+`--backup`, then continue:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts install --profile shell --backup'
 ```
 
-When a base image already has `~/.zprofile` or `~/.gitconfig`, `install`
-refuses with exit 3 and `DOMAIN_SETUP_INSTALL_CONFLICT`. Inspect `--json` for
-the repair line, then re-run with `--backup` to back up conflicting regular
-files before linking:
+Nothing in setup installs Homebrew. Before the desktop install, Nathan installs
+Homebrew in the guest with Homebrew's own installer because it prompts for the
+guest admin password. Until `brew` is on `PATH`, `install --profile desktop`
+refuses with `DOMAIN_SETUP_INSTALL_TOOL_MISSING`.
+
+After Homebrew is installed, run the desktop install through `mise`:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop --backup --json'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts install --profile desktop'
 ```
 
 After `install --profile desktop` succeeds, run `check --profile desktop --json`,
 `plan --profile desktop --json`, and `status --json`:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json'
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts plan --profile desktop --json'
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts status --json'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts check --profile desktop --json'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts plan --profile desktop --json'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts status --json'
 ```
 
 After the first setup, measure ownership inside the intended interactive login
@@ -385,7 +400,9 @@ shell from `$HOME/code/setup`:
 
 ```bash
 /bin/zsh -lic '
-  cd "$HOME/code/setup" || exit 1
+  set -eo pipefail
+  export PATH="$HOME/.local/bin:$PATH"
+  cd "$HOME/code/setup"
   git_path="$(command -v git 2>/dev/null || true)"
   [[ "$git_path" == "/usr/bin/git" ]] || {
     printf "expected Git at /usr/bin/git, got %s\n" "${git_path:-unavailable}" >&2
@@ -399,23 +416,27 @@ shell from `$HOME/code/setup`:
     printf "expected an executable Claude Code at PATH or %s\n" "$HOME/.local/bin/claude" >&2
     exit 1
   }
-  command -v node bun python bd npm >/dev/null
+  command -v node bun python npm >/dev/null
   printf "git_path=%s\nclaude_path=%s\n" "$git_path" "$claude_path"
   git --version
+  "$claude_path" --version
   node --version
   bun --version
   python --version
-  bd --version
   npm --version
-  ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json
-  ~/.local/bin/mise exec -- bun run src/cli.ts status --json
+  mise exec -- bun run src/cli.ts check --profile desktop --json
+  status_json="$(mise exec -- bun run src/cli.ts status --json)"
+  printf "%s\n" "$status_json"
+  printf "%s\n" "$status_json" | jq -e ".result.data.unfinished | length == 0" >/dev/null
 '
 ```
 
-Both commands must exit zero. `setup check --profile desktop --json` must
-report `SUCCESS_UNCHANGED` with no drift, and `setup status --json` must report
-`SUCCESS_UNCHANGED` with no unfinished setup operations. Any nonzero exit,
-`DOMAIN_SETUP_CHECK_DRIFT`, or unfinished operation fails the check.
+`set -eo pipefail` stops the block on any missing tool or nonzero exit,
+including exit 3 with `DOMAIN_SETUP_CHECK_DRIFT` from `check`. `status --json`
+returns exit zero and `SUCCESS_UNCHANGED` even when unfinished operations
+remain, so the block also requires `result.data.unfinished` to be empty. Any
+nonzero exit, `DOMAIN_SETUP_CHECK_DRIFT`, or non-empty `result.data.unfinished`
+fails the check.
 
 A bare SSH command does not load the same startup files and can select Homebrew
 fallback runtimes. Record that non-interactive state if useful, but do not use
@@ -424,11 +445,11 @@ it as the user-shell ownership verdict. Also avoid assigning to lowercase
 lookup.
 
 Before the second install, snapshot the managed symlink targets, tool versions,
-and any backup directories. Run `setup install --profile desktop` a second
-time, retain its log and exit code, and compare the snapshot:
+and any backup directories. Run `install --profile desktop` a second time,
+retain its log and exit code, and compare the snapshot:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop'
+zsh -lc 'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/code/setup" && mise exec -- bun run src/cli.ts install --profile desktop'
 ```
 
 Expected package-manager refresh output is not configuration drift. Unexpected

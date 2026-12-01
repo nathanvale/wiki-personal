@@ -23,14 +23,17 @@ remain in force.
 
 ## New-machine defaults
 
-Run `./install.sh` from `$HOME/code/setup`, then run `setup install --profile desktop`.
-That route installs the portable coordinator pointer (`../../config/herdr/coordinator-instructions.txt`)
-into the user-level `coordinator.instructions`. It adds to existing instructions.
-Project additions and other settings stay intact. Herdr's `HERDR_PROJECTS_HOME`
-and `HERDR_PROJECTS_CONFIG_DIR` overrides select the settings location. All existing and future
-coordinators inherit the pointer, even when Herdr Projects is installed after setup.
-`setup check` verifies the default. Fresh chats load it at startup. Ask a
-running coordinator to read the policy without restarting active work.
+The `$HOME/code/setup` repository does not yet install or check the Herdr
+coordinator default. Until setup owns that route, set the user-level
+`coordinator.instructions` field by hand in
+`$HOME/.herdr-projects/settings/config.json`. Herdr's `HERDR_PROJECTS_HOME`
+and `HERDR_PROJECTS_CONFIG_DIR` overrides change that settings location to
+`$HERDR_PROJECTS_HOME/settings/config.json` or
+`$HERDR_PROJECTS_CONFIG_DIR/config.json`. Add the coordinator pointer to
+existing instructions so project additions and other settings stay intact. All
+existing and future coordinators inherit `coordinator.instructions`, and fresh
+chats load it at startup. Ask a running coordinator to read the policy without
+restarting active work.
 
 ## Desktop conversations
 
