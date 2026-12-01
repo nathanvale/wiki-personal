@@ -2,15 +2,15 @@
 family: system
 created: "2026-09-15"
 tags: [vault-pilot]
-summary: "Use this runbook to prove that one exact dotfiles candidate can bootstrap a clean macOS guest, select the intended tools, and apply a second time without unwanted changes."
+summary: "Use this runbook to prove that one exact setup candidate can bootstrap a clean macOS guest, select the intended tools, and apply a second time without unwanted changes."
 ---
 
 # Tart clean macOS qualification
 
 Source: `dotfiles@51609b76:docs/agents/tart-vm-qualification.md`
 
-Use this runbook to prove that one exact dotfiles candidate can bootstrap a
-clean macOS guest, select the intended tools, and apply a second time without
+Use this runbook to prove that one exact setup candidate can bootstrap a clean
+macOS guest, select the intended tools, and apply a second time without
 unwanted changes. Treat the VM as qualification evidence, not as a replacement
 for attended permission and hardware checks on a physical Mac.
 
@@ -23,22 +23,24 @@ Qualify one immutable candidate commit on two sequential disposable clones of
 the same source-clean prepared baseline. A run passes only when it records all
 of these facts:
 
-- The source image tag, OCI digest, macOS version and build match the declared
+- The source image tag, OCI digest, macOS version, and build match the declared
   inputs.
-- The guest starts without Homebrew, Mise, Node, Bun, Beads or npm. Record any system
-  Python and Git launchers separately.
-- The first `./setup.sh --desktop` exits zero without a manual repair or retry.
-  Phase 5 uses serial Homebrew downloads and may retry its `brew bundle`
-  command once automatically after a nonzero first attempt. That bounded retry
-  remains part of the same setup invocation and is not a resumed run or manual
-  repair.
+- The guest starts without Homebrew, Mise, Node, Bun, Beads, or npm. Record any
+  system Python and Git launchers separately.
+- `./install.sh` completes from `$HOME/code/setup`, followed by
+  `setup install --profile desktop` without a manual repair or retry. When a
+  base image already has `~/.zprofile` or `~/.gitconfig`, `setup install`
+  refuses with `DOMAIN_SETUP_INSTALL_CONFLICT`. The `--backup` flag is the only
+  stated repair for those conflicting regular files.
 - An interactive login shell selects the intended Git owner and the exact
-  Mise-managed Node, Bun, Python, Beads and npm versions.
-- `bin/dotfiles/toolchain status --json` reports the selected owners ready.
-- The second full setup exits zero and produces no unexpected replacement,
-  backup, version or ownership change.
+  Mise-managed Node, Bun, Python, Beads, and npm versions.
+- `setup check --json` reports `SUCCESS_UNCHANGED` with no drift, and
+  `setup status --json` reports `SUCCESS_UNCHANGED` with no unfinished setup
+  operations.
+- A second `setup install --profile desktop` exits zero and produces no
+  unexpected replacement, backup, version, or ownership change.
 - The retained receipts identify the candidate commit and tree, source archive
-  digest, image digest, VM name, commands, exit codes and final verdict.
+  digest, image digest, VM name, commands, exit codes, and final verdict.
 
 Do not qualify an exploratory run, a resumed failed run, or a candidate that
 was later rebased or merged. Rebuild the source archive and repeat both clones
@@ -48,28 +50,28 @@ after the candidate identity changes.
 
 Use an Apple Silicon Mac with enough free storage. Keep one source-clean
 prepared baseline and at most one disposable qualification clone at a time.
-The only allowed baseline mutation is the one-time disk expansion below; never
-install source or tools into it. This keeps the run inside the guest count
-described in the supporting research and makes cleanup obvious.
+The only allowed baseline mutation is the one-time disk expansion below. Never
+install source or tools into the baseline. This keeps the run inside the guest
+count described in the supporting research and makes cleanup obvious.
 
 Install the VM host package through the repository-owned opt-in:
 
 ```bash
 export HOMEBREW_DOTFILES_PROFILE=desktop
 export HOMEBREW_DOTFILES_VM_HOST=1
-brew bundle --file=config/brew/Brewfile
+brew bundle --file="$HOME/code/setup/config/brew/Brewfile"
 tart --version
 ```
 
 Pin the image by readable tag and immutable digest. Never qualify `latest`.
 
 ```bash
-export DOTFILES_VM_IMAGE='ghcr.io/cirruslabs/macos-tahoe-vanilla:26.6.2'
-export DOTFILES_VM_DIGEST='sha256:eeec54bfe1f076e27786c5d92b89187a05b1d109b5071eb2dcdf02d596e34640'
-export DOTFILES_VM_BASELINE='dotfiles-macos-26.6.2-baseline'
+export SETUP_VM_IMAGE='ghcr.io/cirruslabs/macos-tahoe-vanilla:26.6.2'
+export SETUP_VM_DIGEST='sha256:eeec54bfe1f076e27786c5d92b89187a05b1d109b5071eb2dcdf02d596e34640'
+export SETUP_VM_BASELINE='dotfiles-macos-26.6.2-baseline'
 
-tart clone "${DOTFILES_VM_IMAGE%@*}@${DOTFILES_VM_DIGEST}" "$DOTFILES_VM_BASELINE"
-tart set "$DOTFILES_VM_BASELINE" --cpu 4 --memory 8192 --disk-size 100
+tart clone "${SETUP_VM_IMAGE%@*}@${SETUP_VM_DIGEST}" "$SETUP_VM_BASELINE"
+tart set "$SETUP_VM_BASELINE" --cpu 4 --memory 8192 --disk-size 100
 ```
 
 If the tagged variable has no digest suffix, the expression above produces the
@@ -87,7 +89,7 @@ Boot the baseline into Recovery and use Screen Sharing for Recovery Terminal:
 
 ```bash
 tart run --recovery --vnc-experimental --no-audio --no-clipboard \
-  "$DOTFILES_VM_BASELINE"
+  "$SETUP_VM_BASELINE"
 ```
 
 In Recovery Terminal, inspect before changing anything:
@@ -111,29 +113,29 @@ diskutil apfs list
 ```
 
 The first resize can absorb only the former Recovery partition. Repairing the
-partition map makes the enlarged virtual disk boundary visible; the second
+partition map makes the enlarged virtual disk boundary visible. The second
 resize consumes the remaining free space. Require `disk0s2` to be about 99.5
 GB before shutting down Recovery.
 
 Recovery input can arrive late or one character at a time. Wake a black Screen
 Sharing window with Space, reconnect if keys queue, and send each complete
 command once. Prefer the piped confirmation above for `repairDisk`. Never place
-the VNC credential in a repository file, receipt or task message.
+the VNC credential in a repository file, receipt, or task message.
 
 Boot normally and record a health check before cloning:
 
 ```bash
-export DOTFILES_VM_BASELINE_EVIDENCE="$HOME/.local/state/dotfiles-vm-qualification/$DOTFILES_VM_BASELINE"
-mkdir -p "$DOTFILES_VM_BASELINE_EVIDENCE"
+export SETUP_VM_BASELINE_EVIDENCE="$HOME/.local/state/dotfiles-vm-qualification/$SETUP_VM_BASELINE"
+mkdir -p "$SETUP_VM_BASELINE_EVIDENCE"
 
-tart run --no-graphics --no-audio --no-clipboard "$DOTFILES_VM_BASELINE" \
-  >"$DOTFILES_VM_BASELINE_EVIDENCE/tart-run.log" 2>&1 &
+tart run --no-graphics --no-audio --no-clipboard "$SETUP_VM_BASELINE" \
+  >"$SETUP_VM_BASELINE_EVIDENCE/tart-run.log" 2>&1 &
 baseline_pid=$!
-printf '%s\n' "$baseline_pid" >"$DOTFILES_VM_BASELINE_EVIDENCE/tart-run.pid"
+printf '%s\n' "$baseline_pid" >"$SETUP_VM_BASELINE_EVIDENCE/tart-run.pid"
 
 baseline_ip=''
 for attempt in {1..60}; do
-  if baseline_ip="$(tart ip "$DOTFILES_VM_BASELINE" 2>/dev/null)" && \
+  if baseline_ip="$(tart ip "$SETUP_VM_BASELINE" 2>/dev/null)" && \
       [[ -n "$baseline_ip" ]]; then
     break
   fi
@@ -147,18 +149,18 @@ for attempt in {1..60}; do
 done
 if [[ -z "$baseline_ip" ]]; then
   printf 'baseline IP was not ready within 120 seconds\n' >&2
-  tart stop "$DOTFILES_VM_BASELINE"
+  tart stop "$SETUP_VM_BASELINE"
   exit 1
 fi
 printf 'baseline_ip=%s\n' "$baseline_ip"
 ```
 
-Set `DOTFILES_VM_BASELINE_SSH_TARGET` to the exact `user@address` that passed
-the baseline's public-key SSH check. Record the host health and reject the
-baseline before any clone when a forbidden development tool is present:
+Set `SETUP_VM_BASELINE_SSH_TARGET` to the exact `user@address` that passed the
+baseline's public-key SSH check. Record the host health and reject the baseline
+before any clone when a forbidden development tool is present:
 
 ```bash
-if ! ssh "$DOTFILES_VM_BASELINE_SSH_TARGET" /bin/bash <<'GUEST'
+if ! ssh "$SETUP_VM_BASELINE_SSH_TARGET" /bin/bash <<'GUEST'
 set -euo pipefail
 sw_vers
 diskutil list physical
@@ -179,10 +181,10 @@ for tool in python git; do
 done
 GUEST
 then
-  tart stop "$DOTFILES_VM_BASELINE"
+  tart stop "$SETUP_VM_BASELINE"
   exit 1
 fi
-tart stop "$DOTFILES_VM_BASELINE"
+tart stop "$SETUP_VM_BASELINE"
 ```
 
 The forbidden-tool assertions keep a contaminated guest from becoming the
@@ -192,57 +194,46 @@ install source or tools into the baseline.
 
 ## Freeze the candidate source
 
-Create the source artifact from the candidate commit on the host. A pristine
-vanilla guest has the `/usr/bin/git` launcher but no Command Line Tools, so a
-Git bundle cannot bootstrap the first setup run. Use an exact Git archive for
-bootstrap and retain a HEAD-only bundle for later provenance checks.
+Create one source artifact from the candidate commit in `$HOME/code/setup` on
+the host. Because `setup` is private and a pristine vanilla guest has no
+Command Line Tools, pass an exact prefixed Git archive through a read-only
+Tart directory share instead of cloning inside the guest.
 
-When a read-only Tart handoff replaces `scp`, find the mounted directory under
-`/Volumes` before building its archive path; this image presents a label such
-as `qualification` at `/Volumes/My Shared Files/qualification`. Before
-`setup.sh`, use the archive checksum, `tar`, and `test` only. Running the
-system Git launcher starts the Command Line Tools installer and contaminates
-the clean preflight; inspect the retained bundle only after setup installs Git.
+Write the archive and its SHA-256 checksum directly into
+`$HOME/setup-proof-share`. Tart mounts that host folder read-only in the guest
+at `/Volumes/My Shared Files/proof`. Before running `./install.sh`, use only
+the archive checksum, `tar`, and `test`. Running the system `/usr/bin/git`
+launcher starts the Command Line Tools installer and contaminates the clean
+preflight.
 
 ```bash
-export DOTFILES_CANDIDATE="$(git rev-parse HEAD)"
-export DOTFILES_TREE="$(git rev-parse HEAD^{tree})"
-export DOTFILES_EVIDENCE="$HOME/.local/state/dotfiles-vm-qualification/$DOTFILES_CANDIDATE"
-mkdir -p "$DOTFILES_EVIDENCE"
+export SETUP_CANDIDATE="$(git -C "$HOME/code/setup" rev-parse HEAD)"
+export SETUP_TREE="$(git -C "$HOME/code/setup" rev-parse HEAD^{tree})"
+export SETUP_EVIDENCE="$HOME/.local/state/dotfiles-vm-qualification/$SETUP_CANDIDATE"
+export SETUP_PROOF_SHARE="$HOME/setup-proof-share"
+mkdir -p "$SETUP_EVIDENCE" "$SETUP_PROOF_SHARE"
 
-git archive --format=tar.gz \
-  --output="$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.tar.gz" \
-  "$DOTFILES_CANDIDATE"
-git bundle create "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.bundle" \
-  HEAD
-
-bundle_heads="$(git bundle list-heads \
-  "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.bundle")"
-[[ "$(printf '%s\n' "$bundle_heads" | wc -l | tr -d ' ')" == 1 ]]
-[[ "${bundle_heads##* }" == HEAD ]]
-printf '%s\n' "$bundle_heads" \
-  >"$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.bundle-heads.txt"
+git -C "$HOME/code/setup" archive --format=tar.gz --prefix=setup/ \
+  -o "$SETUP_PROOF_SHARE/setup-$SETUP_CANDIDATE.tar.gz" \
+  "$SETUP_CANDIDATE"
 
 (
-  cd "$DOTFILES_EVIDENCE"
-  shasum -a 256 "dotfiles-$DOTFILES_CANDIDATE.tar.gz" \
-    >"dotfiles-$DOTFILES_CANDIDATE.tar.gz.sha256"
-  shasum -a 256 "dotfiles-$DOTFILES_CANDIDATE.bundle"
-  shasum -a 256 "dotfiles-$DOTFILES_CANDIDATE.bundle-heads.txt"
+  cd "$SETUP_PROOF_SHARE"
+  shasum -a 256 "setup-$SETUP_CANDIDATE.tar.gz" \
+    >"setup-$SETUP_CANDIDATE.tar.gz.sha256"
 )
+cp "$SETUP_PROOF_SHARE/setup-$SETUP_CANDIDATE.tar.gz.sha256" \
+  "$SETUP_EVIDENCE/"
+cat "$SETUP_PROOF_SHARE/setup-$SETUP_CANDIDATE.tar.gz.sha256"
 ```
-
-Retain the bundle only when `git bundle list-heads` reports one advertised head
-named `HEAD`. `--all` exposes every local ref and must never create a
-qualification bundle.
 
 ## Run one disposable clone
 
 Use a unique name for every attempt:
 
 ```bash
-export DOTFILES_VM_RUN="dotfiles-qualification-$(date +%Y%m%d-%H%M%S)"
-tart clone "$DOTFILES_VM_BASELINE" "$DOTFILES_VM_RUN"
+export SETUP_VM_RUN="dotfiles-qualification-$(date +%Y%m%d-%H%M%S)"
+tart clone "$SETUP_VM_BASELINE" "$SETUP_VM_RUN"
 ```
 
 Select the start path from the clone's SSH state. When the clone already accepts
@@ -251,49 +242,51 @@ public key and its tiny installer in a dedicated handoff directory, then launch
 the graphical bootstrap from a dedicated host terminal:
 
 ```bash
-export DOTFILES_SSH_HANDOFF="$HOME/.local/state/dotfiles-vm-qualification/ssh-handoff"
-test -f "$DOTFILES_SSH_HANDOFF/public-key"
-test -x "$DOTFILES_SSH_HANDOFF/install-key"
+export SETUP_SSH_HANDOFF="$HOME/.local/state/dotfiles-vm-qualification/ssh-handoff"
+test -f "$SETUP_SSH_HANDOFF/public-key"
+test -x "$SETUP_SSH_HANDOFF/install-key"
 
 tart run --no-audio --no-clipboard \
-  --dir="qualification:$DOTFILES_SSH_HANDOFF:ro" \
-  "$DOTFILES_VM_RUN"
+  --dir="qualification:$SETUP_SSH_HANDOFF:ro" \
+  "$SETUP_VM_RUN"
 ```
 
 Use the guest desktop to run the installer. From a second host terminal, wait
 for `tart ip`, verify public-key SSH, then run:
 
 ```bash
-tart stop "$DOTFILES_VM_RUN"
+tart stop "$SETUP_VM_RUN"
 ```
 
-The next start must be headless and omit `--dir`; the qualification source and
-receipt root remain outside the graphical share. Never share the receipt root,
-because it can contain the private half of the key, VNC logs or other private
-evidence.
+The next start is headless. Replace the SSH handoff share with the read-only
+proof share (`--dir="proof:$SETUP_PROOF_SHARE:ro"`), and keep the receipt root
+outside every share. Never share the receipt root, because it can contain the
+private half of the key, VNC logs, or other private evidence.
 
 Synthesized keyboard input into a Tart window can lose Shift-modified
-characters, turn underscores into hyphens or duplicate a long command. Keep the
-desktop command short and lowercase, such as
+characters, turn underscores into hyphens, or duplicate a long command. Keep
+the desktop command short and lowercase, such as
 `/volumes/*/qualification/install-key`, then verify SSH from the host. Observe
 the terminal before retrying an uncertain input. Do not type a public key or a
 long setup command through the virtual keyboard.
 
-Start the clone headless, retain the Tart process evidence, and wait at most 120
-seconds for an IP address:
+Start the clone headless with the read-only proof share mounted, retain the
+Tart process evidence, and wait at most 120 seconds for an IP address:
 
 ```bash
-export DOTFILES_VM_RUN_EVIDENCE="$DOTFILES_EVIDENCE/$DOTFILES_VM_RUN"
-mkdir -p "$DOTFILES_VM_RUN_EVIDENCE"
+export SETUP_VM_RUN_EVIDENCE="$SETUP_EVIDENCE/$SETUP_VM_RUN"
+mkdir -p "$SETUP_VM_RUN_EVIDENCE"
 
-tart run --no-graphics --no-audio --no-clipboard "$DOTFILES_VM_RUN" \
-  >"$DOTFILES_VM_RUN_EVIDENCE/tart-run.log" 2>&1 &
+tart run --no-graphics --no-audio --no-clipboard \
+  --dir="proof:$SETUP_PROOF_SHARE:ro" \
+  "$SETUP_VM_RUN" \
+  >"$SETUP_VM_RUN_EVIDENCE/tart-run.log" 2>&1 &
 run_pid=$!
-printf '%s\n' "$run_pid" >"$DOTFILES_VM_RUN_EVIDENCE/tart-run.pid"
+printf '%s\n' "$run_pid" >"$SETUP_VM_RUN_EVIDENCE/tart-run.pid"
 
 run_ip=''
 for attempt in {1..60}; do
-  if run_ip="$(tart ip "$DOTFILES_VM_RUN" 2>/dev/null)" && \
+  if run_ip="$(tart ip "$SETUP_VM_RUN" 2>/dev/null)" && \
       [[ -n "$run_ip" ]]; then
     break
   fi
@@ -307,19 +300,19 @@ for attempt in {1..60}; do
 done
 if [[ -z "$run_ip" ]]; then
   printf 'clone IP was not ready within 120 seconds\n' >&2
-  tart stop "$DOTFILES_VM_RUN"
+  tart stop "$SETUP_VM_RUN"
   exit 1
 fi
-export DOTFILES_VM_IP="$run_ip"
-printf 'run_ip=%s\n' "$DOTFILES_VM_IP"
+export SETUP_VM_IP="$run_ip"
+printf 'run_ip=%s\n' "$SETUP_VM_IP"
 ```
 
-Set `DOTFILES_VM_SSH_TARGET` to the exact `user@address` that passed the
+Set `SETUP_VM_SSH_TARGET` to the exact `user@address` that passed the
 public-key check. After every guest reboot, poll outbound GitHub connectivity
-before invoking setup; a 120-second miss fails the clone:
+before invoking setup. A 120-second miss fails the clone:
 
 ```bash
-ssh "$DOTFILES_VM_SSH_TARGET" /bin/bash <<'GUEST'
+ssh "$SETUP_VM_SSH_TARGET" /bin/bash <<'GUEST'
 github_ready=false
 for attempt in {1..30}; do
   if /usr/bin/curl --fail --silent --max-time 2 \
@@ -336,25 +329,8 @@ done
 GUEST
 ```
 
-Copy the candidate archive and checksum to the running clone:
-
-```bash
-scp "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.tar.gz" \
-  "$DOTFILES_EVIDENCE/dotfiles-$DOTFILES_CANDIDATE.tar.gz.sha256" \
-  "$DOTFILES_VM_SSH_TARGET:/tmp/"
-```
-
-On the host, create a prefixed `git archive` of the `setup` commit and record
-its SHA-256 (mounted read-only into the guest with
-`--dir=proof:$HOME/setup-proof-share:ro`):
-
-```bash
-git -C "$HOME/code/setup" archive --format=tar.gz --prefix=setup/ \
-  -o "setup-<sha>.tar.gz" "<sha>"
-shasum -a 256 "setup-<sha>.tar.gz"
-```
-
-In the guest, verify the archive SHA-256 and unpack it into `$HOME/code/setup`:
+In the guest, verify the archive SHA-256 from the read-only proof share and
+unpack it into `$HOME/code`:
 
 ```bash
 A="/Volumes/My Shared Files/proof/setup-<sha>.tar.gz"
@@ -365,43 +341,47 @@ tar -xzf "$A" -C "$HOME/code"
 ls "$HOME/code/setup" | head
 ```
 
-Because the archive is created with `--prefix=setup/`, extracting into
-`$HOME/code` creates `$HOME/code/setup` cleanly. Do not mount the host home
-directory or a live checkout into the guest.
+Because the archive uses `--prefix=setup/`, extracting into `$HOME/code`
+creates `$HOME/code/setup` cleanly. Do not mount the host home directory or a
+live checkout into the guest.
 
-Capture the baseline inventory before setup. Then run `./install.sh` in a login
-zsh shell from `$HOME/code/setup`:
+Capture the baseline inventory before setup (`sw_vers`, `df -h /`,
+`command -v brew mise bun node git`, and `xcode-select -p`). Then run
+`./install.sh` in a login zsh shell from `$HOME/code/setup`:
 
 ```bash
 zsh -lc 'cd "$HOME/code/setup" && ./install.sh'
 ```
 
 `./install.sh` installs the pinned `mise` into `~/.local/bin/mise`, installs
-`bun` and repository dependencies, and invokes `setup install`. Because `setup`
-is not on `PATH` after bootstrap, run subsequent commands through
+`bun` and repository dependencies, and runs `setup install --profile shell`.
+Because `setup` is not on `PATH` after bootstrap, run later commands through
 `~/.local/bin/mise exec -- bun run src/cli.ts`:
 
 ```bash
 zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop'
 ```
 
-When the base image already has `~/.zprofile` (or `~/.gitconfig`), `install`
-refuses with exit 3 (`DOMAIN_SETUP_INSTALL_CONFLICT`). Inspect `--json` for the
-repair line, then re-run with `--backup` to back up conflicting regular files
-before linking:
+When a base image already has `~/.zprofile` or `~/.gitconfig`, `install`
+refuses with exit 3 and `DOMAIN_SETUP_INSTALL_CONFLICT`. Inspect `--json` for
+the repair line, then re-run with `--backup` to back up conflicting regular
+files before linking:
 
 ```bash
 zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop --backup --json'
 ```
 
-After `install --profile desktop` succeeds, run `setup check`:
+After `install --profile desktop` succeeds, run `check --profile desktop --json`,
+`plan --profile desktop --json`, and `status --json`:
 
 ```bash
-zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --json'
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json'
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts plan --profile desktop --json'
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts status --json'
 ```
 
 After the first setup, measure ownership inside the intended interactive login
-shell:
+shell from `$HOME/code/setup`:
 
 ```bash
 /bin/zsh -lic '
@@ -427,48 +407,36 @@ shell:
   python --version
   bd --version
   npm --version
-  toolchain_exit=0
-  toolchain_output="$(bin/dotfiles/toolchain status --json)" || toolchain_exit=$?
-  printf "%s\n" "$toolchain_output"
-  [[ "$toolchain_exit" -eq 2 ]] || {
-    printf "expected toolchain status exit 2, got %s\n" "$toolchain_exit" >&2
-    exit 1
-  }
-  printf "%s\n" "$toolchain_output" | jq -e --arg mise_root "$HOME/.local/share/mise" '\''
-    .status == "ready" and
-    .exact_reconstruction == "not_qualified" and
-    ([.tools[] | select(.name == "git" or .name == "node" or .name == "bun" or .name == "python" or .name == "bd" or .name == "npm")] | length == 6) and
-    all(.tools[]; .executable_path != "" and .effective_version == .expected_version and .version_matches == true) and
-    (.tools[] | select(.name == "git") |
-      .selected_owner == "system" and .observed_owner == "system" and
-      .selected_owner_matches == true and .executable_path == "/usr/bin/git") and
-    all(.tools[] | select(.name == "node" or .name == "bun" or .name == "python" or .name == "bd" or .name == "npm");
-      .selected_owner == "mise" and .observed_owner == "mise" and
-      .selected_owner_matches == true and
-      (.executable_path | startswith($mise_root + "/")))
-  '\'' >/dev/null
+  ~/.local/bin/mise exec -- bun run src/cli.ts check --profile desktop --json
+  ~/.local/bin/mise exec -- bun run src/cli.ts status --json
 '
 ```
 
-Exit 2 is expected here: the selected owners are ready, while exact
-reconstruction remains `not_qualified` until the external two-clone evidence is
-accepted. Any other exit, a status other than `ready`, or a different
-qualification value fails the ownership check.
+Both commands must exit zero. `setup check --profile desktop --json` must
+report `SUCCESS_UNCHANGED` with no drift, and `setup status --json` must report
+`SUCCESS_UNCHANGED` with no unfinished setup operations. Any nonzero exit,
+`DOMAIN_SETUP_CHECK_DRIFT`, or unfinished operation fails the check.
 
 A bare SSH command does not load the same startup files and can select Homebrew
 fallback runtimes. Record that non-interactive state if useful, but do not use
 it as the user-shell ownership verdict. Also avoid assigning to lowercase
-`path` in zsh: it is tied to the `PATH` array and can erase command lookup.
+`path` in zsh because it is tied to the `PATH` array and can erase command
+lookup.
 
-Before the second setup, snapshot the managed symlink targets, tool versions,
-toolchain content ID, and any repository-created backup directories. Run the
-same full setup again, retain its log and exit code, and compare the snapshot.
-Expected package-manager refresh output is not itself configuration drift.
-Unexpected link replacement, new backup data, owner changes, version changes,
-or a nonzero exit fails the run.
+Before the second install, snapshot the managed symlink targets, tool versions,
+and any backup directories. Run `setup install --profile desktop` a second
+time, retain its log and exit code, and compare the snapshot:
+
+```bash
+zsh -lc 'cd "$HOME/code/setup" && ~/.local/bin/mise exec -- bun run src/cli.ts install --profile desktop'
+```
+
+Expected package-manager refresh output is not configuration drift. Unexpected
+link replacement, new backup data, owner changes, version changes, or a nonzero
+exit fails the run.
 
 Copy all receipts to the host before stopping the VM. Remove secrets, tokens,
-passwords and VNC URLs from retained output.
+passwords, and VNC URLs from retained output.
 
 ## Repeat and close
 
@@ -476,27 +444,28 @@ Stop and delete the named disposable clone after its receipts are safely on the
 host:
 
 ```bash
-tart stop "$DOTFILES_VM_RUN"
-tart delete "$DOTFILES_VM_RUN"
+tart stop "$SETUP_VM_RUN"
+tart delete "$SETUP_VM_RUN"
 ```
 
 Create a second clone from the same prepared baseline and repeat the complete
 journey with the same candidate archive. Do not reuse the first clone or repair
-a failed run in place. A failure creates diagnostic evidence; it does not count
+a failed run in place. A failure creates diagnostic evidence. It does not count
 as a passing qualification.
 
 After both runs pass:
 
 1. Record a per-run manifest and verdict plus one summary that binds both runs
-   to the candidate commit, tree and archive SHA-256.
-2. Obtain an independent review of the commands, retained receipts and verdict.
-3. Run the repository's required Fallow, Biome, typecheck and relevant setup
+   to the candidate commit, tree, and archive SHA-256.
+2. Obtain an independent review of the commands, retained receipts, and
+   verdict.
+3. Run the repository's required Fallow, Biome, typecheck, and relevant setup
    tests against the final candidate.
 4. Update the reproducible Mac project proof with receipt paths and remaining
    physical-Mac gaps.
-5. Delete the disposable clone. Retain or remove the prepared baseline through
-   an explicit storage decision.
+5. Delete the disposable clone and remove `$SETUP_PROOF_SHARE`. Retain or
+   remove the prepared baseline through an explicit storage decision.
 
-Do not record `exact_reconstruction` as qualified until both clean clones pass
-against the final candidate. A same-machine retry, a resumed setup, or a clean
-run against an earlier commit is diagnostic evidence only.
+Do not record the candidate as qualified until both clean clones pass against
+the final commit. A same-machine retry, a resumed setup, or a clean run against
+an earlier commit is diagnostic evidence only.
