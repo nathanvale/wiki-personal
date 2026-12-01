@@ -37,8 +37,11 @@ of these facts:
   until `brew` is on `PATH`.
 - `install --profile desktop` completes through `mise` without a manual repair
   or retry.
-- An interactive login shell selects the intended Git owner and the exact
-  Mise-managed Node, Bun, Python, Claude Code, and npm versions.
+- An interactive login shell selects the intended Git owner and finds Node,
+  Bun, Python, Claude Code, and npm. The `$HOME/code/setup` repository does
+  not yet select Mise-managed runtimes, so a run does not prove which owner
+  provides each runtime. Until setup owns that route, record each runtime's
+  version.
 - `check --profile desktop --json` exits zero and reports `SUCCESS_UNCHANGED`
   with no drift. `status --json` exits zero with `SUCCESS_UNCHANGED` and an
   empty `result.data.unfinished` array (`status` returns `SUCCESS_UNCHANGED`
