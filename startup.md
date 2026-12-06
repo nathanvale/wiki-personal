@@ -88,6 +88,13 @@ These are Nathan's always-on personal rules; every agent session loads this file
   pages: read
   `$HOME/code/wiki-personal/wiki/systems/browser-access.md#private-previews` before
   selecting the route.
+- OrbStack restart on the Mini: quit the app, then reopen it the way the
+  LaunchAgent does:
+  `osascript -e 'quit app "OrbStack"'` then `open -g -a OrbStack`.
+  Never use `orb stop`, `orb start` or `orb restart`: they break Home
+  Assistant's route to LAN devices, and HTTP 200 still passes. Verify one real
+  device read afterwards. A restart stops every container, so tell each running
+  build's owner first.
 - Coordinator or worker startup, resume, or model change (Herdr, Herdr
   Projects, or a Monash worker such as Sol 6.1): read
   `$HOME/code/wiki-personal/wiki/systems/model-selection.md` before selecting or
