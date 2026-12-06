@@ -257,6 +257,7 @@ function startBunTest(
     env: {
       ...options.env,
       STATE_TEST_DIR: runFolder,
+      XDG_STATE_HOME: join(runFolder, "xdg-state"),
       TMP: runFolder,
       TEMP: runFolder,
       TMPDIR: runFolder,

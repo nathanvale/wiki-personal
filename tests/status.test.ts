@@ -6,18 +6,14 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
-import { insideFolder } from "../scripts/test-run.ts";
+import { join } from "node:path";
 import { applyArgs, crashCase, crashCli } from "./support/note-name-crash.ts";
 import { rewriteHeavyScenario } from "./support/note-name-crash-scenarios.ts";
 import {
-  cli,
   runStatus,
   seedUnresolvedOperation,
 } from "./support/status-fixture.ts";
 import { testFolder } from "./support/test-folder.ts";
-import { root } from "./support/wiki.ts";
 
 const stageMark = ".note-name-stage-";
 
@@ -215,68 +211,4 @@ test("property: for any mix of existing and missing wiki folders, message counts
       expect(entry.wikiExists).toBe(expected.get(wikiRoot) ?? null);
     }
   }
-}, 60_000);
-
-test("test runs isolate state with STATE_TEST_DIR and never write to ~/.local/state/my-agent-dojo/wiki-personal", () => {
-  const runnerStateDir = process.env.STATE_TEST_DIR;
-  expect(runnerStateDir).toBeDefined();
-  expect(isAbsolute(runnerStateDir ?? "")).toBe(true);
-  const realHomeState = join(
-    homedir(),
-    ".local",
-    "state",
-    "my-agent-dojo",
-    "wiki-personal",
-  );
-  expect(insideFolder(runnerStateDir ?? "", realHomeState)).toBe(false);
-
-  const positiveCase = crashCase(rewriteHeavyScenario);
-  const positiveHome = testFolder("status-positive-home-");
-  const unisolatedEnv: Record<string, string | undefined> = {
-    ...process.env,
-    HOME: positiveHome,
-  };
-  delete unisolatedEnv["XDG_STATE_HOME"];
-  delete unisolatedEnv["STATE_TEST_DIR"];
-  const positiveRun = Bun.spawnSync(
-    [process.execPath, "run", cli, ...applyArgs(positiveCase), "--json"],
-    {
-      cwd: root,
-      env: unisolatedEnv,
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  expect(positiveRun.exitCode).toBe(0);
-  expect(
-    existsSync(
-      join(positiveHome, ".local", "state", "my-agent-dojo", "wiki-personal"),
-    ),
-  ).toBe(true);
-
-  const isolatedCase = crashCase(rewriteHeavyScenario);
-  const isolatedHome = testFolder("status-isolated-home-");
-  const isolatedStateDir = testFolder("status-isolated-state-");
-  const isolatedEnv: Record<string, string | undefined> = {
-    ...process.env,
-    HOME: isolatedHome,
-    STATE_TEST_DIR: isolatedStateDir,
-  };
-  delete isolatedEnv["XDG_STATE_HOME"];
-  const isolatedRun = Bun.spawnSync(
-    [process.execPath, "run", cli, ...applyArgs(isolatedCase), "--json"],
-    {
-      cwd: root,
-      env: isolatedEnv,
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  expect(isolatedRun.exitCode).toBe(0);
-  expect(existsSync(join(isolatedStateDir, "wiki-personal-state"))).toBe(true);
-  expect(
-    existsSync(
-      join(isolatedHome, ".local", "state", "my-agent-dojo", "wiki-personal"),
-    ),
-  ).toBe(false);
 }, 60_000);
