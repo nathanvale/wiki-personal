@@ -88,8 +88,9 @@ These are Nathan's always-on personal rules; every agent session loads this file
   pages: read
   `$HOME/code/wiki-personal/wiki/systems/browser-access.md#private-previews` before
   selecting the route.
-- OrbStack restart on the Mini: quit the app (`osascript -e 'quit app
-  "OrbStack"'`), then run `open -g -a OrbStack`, the LaunchAgent's own path.
+- OrbStack restart on the Mini: quit the app, then reopen it the way the
+  LaunchAgent does:
+  `osascript -e 'quit app "OrbStack"'` then `open -g -a OrbStack`.
   Never use `orb stop`, `orb start` or `orb restart`: they break Home
   Assistant's route to LAN devices, and HTTP 200 still passes. Verify one real
   device read afterwards. A restart stops every container, so tell each running
