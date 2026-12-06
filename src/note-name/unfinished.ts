@@ -1,10 +1,10 @@
-import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import type {
   HistoryData,
   UnfinishedEntry,
   stateAddon,
 } from "agent-cli-kernel/addons/state";
+import { isFile, pathExistsInWiki } from "agent-wiki-core/notes";
 import { routeName } from "../shared/routes.ts";
 import {
   compareWithRecord,
@@ -64,12 +64,9 @@ function wikiRootFromScope(scope: HistoryData["scope"]): string | null {
 }
 
 function wikiFolderExists(wikiRoot: string): boolean {
-  if (!isAbsolute(wikiRoot)) return false;
-  try {
-    return statSync(wikiRoot).isDirectory();
-  } catch {
-    return false;
-  }
+  return (
+    isAbsolute(wikiRoot) && pathExistsInWiki(wikiRoot, ".") && !isFile(wikiRoot)
+  );
 }
 
 function describeCase(
