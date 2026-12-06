@@ -1,4 +1,10 @@
-import type { stateAddon } from "agent-cli-kernel/addons/state";
+import { isAbsolute } from "node:path";
+import type {
+  HistoryData,
+  UnfinishedEntry,
+  stateAddon,
+} from "agent-cli-kernel/addons/state";
+import { isFile, pathExistsInWiki } from "agent-wiki-core/notes";
 import { routeName } from "../shared/routes.ts";
 import {
   compareWithRecord,
@@ -36,6 +42,33 @@ export type UnfinishedNoteName = {
   readonly restored: boolean;
 };
 
+export type UnfinishedWikiScope =
+  | { readonly kind: "existing"; readonly wikiRoot: string }
+  | { readonly kind: "missing"; readonly wikiRoot: string }
+  | { readonly kind: "unscoped" };
+
+export type UnfinishedOperationDetails = {
+  readonly wikiScope: UnfinishedWikiScope;
+  readonly noteName: UnfinishedCase | null;
+};
+
+const wikiScopeKeyPrefix = "key:";
+
+function wikiRootFromScope(scope: HistoryData["scope"]): string | null {
+  const wikiKey = scope.resources
+    .find((resource) => resource.resource === "wiki")
+    ?.keys.find((key) => key.startsWith(wikiScopeKeyPrefix));
+  return wikiKey === undefined
+    ? null
+    : wikiKey.slice(wikiScopeKeyPrefix.length);
+}
+
+function wikiFolderExists(wikiRoot: string): boolean {
+  return (
+    isAbsolute(wikiRoot) && pathExistsInWiki(wikiRoot, ".") && !isFile(wikiRoot)
+  );
+}
+
 function describeCase(
   operationId: string,
   wikiRoot: string,
@@ -58,7 +91,7 @@ export async function findUnfinishedNoteName(
 ): Promise<UnfinishedNoteName | null> {
   const report = state.report();
   if (!report.ok) return null;
-  const expectedScopeKey = `key:${canonicalRoot}`;
+  const expectedScopeKey = `${wikiScopeKeyPrefix}${canonicalRoot}`;
   const cases: UnfinishedCase[] = [];
   for (const entry of report.unfinished) {
     if (entry.commandIdentity !== noteNameApplyIdentity) continue;
@@ -82,17 +115,32 @@ export async function findUnfinishedNoteName(
   };
 }
 
-export async function unfinishedCaseForOperation(
+export async function unfinishedOperationForStatus(
   state: StateAddon,
-  operationId: string,
-): Promise<UnfinishedCase | null> {
-  const item = await state.history(operationId);
-  if (!item.ok || item.history.status !== "unresolved") return null;
-  const wikiKey = item.history.scope.resources
-    .find((resource) => resource.resource === "wiki")
-    ?.keys.find((key) => key.startsWith("key:"));
-  if (wikiKey === undefined) return null;
-  return describeCase(operationId, wikiKey.slice(4), item.history.revisions);
+  entry: UnfinishedEntry,
+): Promise<UnfinishedOperationDetails> {
+  const item = await state.history(entry.operationId);
+  if (!item.ok || item.history.status !== "unresolved")
+    return { wikiScope: { kind: "unscoped" }, noteName: null };
+  const wikiRoot = wikiRootFromScope(item.history.scope);
+  if (wikiRoot === null)
+    return { wikiScope: { kind: "unscoped" }, noteName: null };
+  const exists = wikiFolderExists(wikiRoot);
+  const wikiScope: UnfinishedWikiScope = exists
+    ? { kind: "existing", wikiRoot }
+    : { kind: "missing", wikiRoot };
+  const noteName =
+    entry.commandIdentity === noteNameApplyIdentity
+      ? exists
+        ? describeCase(entry.operationId, wikiRoot, item.history.revisions)
+        : {
+            operationId: entry.operationId,
+            recorded: false,
+            locations: [],
+            differs: [],
+          }
+      : null;
+  return { wikiScope, noteName };
 }
 
 const noteNameApplyRoute = routeName("noteNameApply");

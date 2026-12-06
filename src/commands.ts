@@ -10,10 +10,8 @@ import { inboxShortlistCommand } from "./inbox/shortlist.ts";
 import { wikiCoreFor } from "agent-wiki-core/commands";
 import { noteNameApplyFor } from "./note-name/apply.ts";
 import { noteNamePlanFor } from "./note-name/plan.ts";
-import {
-  noteNameApplyIdentity,
-  unfinishedCaseForOperation,
-} from "./note-name/unfinished.ts";
+import { unfinishedOperationForStatus } from "./note-name/unfinished.ts";
+import type { UnfinishedWikiScope } from "./note-name/unfinished.ts";
 import { recordFind } from "./record/record.ts";
 import { renamePlan } from "./rename/plan.ts";
 import { sectionHistoryCommand } from "./section/history.ts";
@@ -56,7 +54,7 @@ const statusStation = station(wikiCauses, {
   guidance: {
     next: {
       kind: "instruction",
-      text: "Check any unfinished operations before applying another change to the same wiki.",
+      text: "Check each unfinished operation's wiki root before applying another change to that wiki; a run for a wiki that no longer exists blocks nothing.",
     },
   },
   independentObservable: "wiki-personal.status:ready",
@@ -76,6 +74,34 @@ const statusUnreadableStation = station(wikiCauses, {
   },
   independentObservable: "wiki-personal.status:unreadable",
 });
+
+function formatStatusMessage(scopes: readonly UnfinishedWikiScope[]): string {
+  if (scopes.length === 0) return "The command-line tool runs.";
+  let existing = 0;
+  let missing = 0;
+  let unscoped = 0;
+  for (const scope of scopes) {
+    switch (scope.kind) {
+      case "existing":
+        existing += 1;
+        break;
+      case "missing":
+        missing += 1;
+        break;
+      case "unscoped":
+        unscoped += 1;
+        break;
+      default: {
+        const unhandled: never = scope;
+        return unhandled;
+      }
+    }
+  }
+  const existingPart = `${existing} unfinished ${existing === 1 ? "operation" : "operations"} for ${existing === 1 ? "an existing wiki" : "existing wikis"}`;
+  const missingPart = `${missing} for ${missing === 1 ? "a wiki that no longer exists" : "wikis that no longer exist"}`;
+  const unscopedPart = unscoped > 0 ? `; ${unscoped} with no wiki scope` : "";
+  return `The command-line tool runs (${existingPart}; ${missingPart}${unscopedPart}).`;
+}
 
 function statusCommand(state?: StateAddon) {
   return command({
@@ -102,38 +128,47 @@ function statusCommand(state?: StateAddon) {
           },
         );
       }
-      const unfinished =
+      const inspected =
         state !== undefined && report !== undefined && report.ok
           ? await Promise.all(
               report.unfinished.map(async (entry) => {
-                const noteName =
-                  entry.commandIdentity === noteNameApplyIdentity
-                    ? await unfinishedCaseForOperation(state, entry.operationId)
-                    : null;
-                return {
-                  operationId: entry.operationId,
-                  commandIdentity: entry.commandIdentity,
-                  effects: entry.effects,
-                  ...(noteName === null
-                    ? {}
+                const details = await unfinishedOperationForStatus(
+                  state,
+                  entry,
+                );
+                const wikiFields =
+                  details.wikiScope.kind === "unscoped"
+                    ? { wikiRoot: null, wikiExists: null }
                     : {
-                        locations: noteName.locations,
-                        differs: noteName.differs,
-                      }),
+                        wikiRoot: details.wikiScope.wikiRoot,
+                        wikiExists: details.wikiScope.kind === "existing",
+                      };
+                return {
+                  wikiScope: details.wikiScope,
+                  output: {
+                    operationId: entry.operationId,
+                    commandIdentity: entry.commandIdentity,
+                    effects: entry.effects,
+                    ...wikiFields,
+                    ...(details.noteName === null
+                      ? {}
+                      : {
+                          locations: details.noteName.locations,
+                          differs: details.noteName.differs,
+                        }),
+                  },
                 };
               }),
             )
           : [];
+      const unfinished = inspected.map((item) => item.output);
       return context.result(
         {
           commandIdentity: "wiki-personal.status",
           causeCode: succeeded,
         },
         {
-          message:
-            unfinished.length === 0
-              ? "The command-line tool runs."
-              : `The command-line tool runs (${unfinished.length} unfinished operations).`,
+          message: formatStatusMessage(inspected.map((item) => item.wikiScope)),
           data: { ready: true, unfinished },
           effects: noEffects,
         },
