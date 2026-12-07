@@ -3,7 +3,7 @@ family: research
 created: "2026-09-09"
 tags: [vault-pilot]
 variant: engineering
-summary: "Herdr can be themed. Its default UI theme is catppuccin; the installed release is 0.9.0."
+summary: "Herdr has no built-in Night Owl theme (default is catppuccin in 0.9.0); set theme.name = 'terminal' and theme the host terminal instead."
 ---
 
 # Herdr theming research
