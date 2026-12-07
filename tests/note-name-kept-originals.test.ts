@@ -193,3 +193,20 @@ test("kept copies left by an interrupted note-name apply never show in git statu
     listedInGitStatus: [],
   });
 }, 60_000);
+
+test("note-name plan and apply recovery stations point to state report rather than retired status", async () => {
+  const run = crashCase(rewriteHeavyScenario);
+  for (const identity of [
+    "wiki-personal.note-name.plan",
+    "wiki-personal.note-name.apply",
+  ]) {
+    const discovered = await crashCli(run, ["--discover-command", identity]);
+    expect(discovered.exitCode).toBe(0);
+    const serialized = JSON.stringify(discovered.data);
+    expect(serialized).toContain("state report");
+    expect(serialized).toContain("wiki-personal.state.report");
+    expect(serialized).not.toContain("wiki-personal.status");
+    expect(serialized).not.toContain("Run status");
+    expect(serialized).not.toContain("run status");
+  }
+});

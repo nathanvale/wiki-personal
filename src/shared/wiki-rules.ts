@@ -74,12 +74,16 @@ export const noteRules: NoteRules = (note, family, table) => [
 ];
 
 export const crossRecordRules: CrossRecordRules = (records, table) => {
-  const filed =
+  const unfiledPrefix =
     table.unfiledFolder === null
+      ? null
+      : table.unfiledFolder.endsWith("/")
+        ? table.unfiledFolder
+        : `${table.unfiledFolder}/`;
+  const filed =
+    unfiledPrefix === null
       ? records
-      : records.filter(
-          (note) => !note.path.startsWith(table.unfiledFolder ?? ""),
-        );
+      : records.filter((note) => !note.path.startsWith(unfiledPrefix));
   return findDuplicates(filed).duplicates.flatMap((group) => {
     const familySuffix =
       group.family === null ? "" : ` in family ${group.family}`;

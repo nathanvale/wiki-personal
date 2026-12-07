@@ -17,15 +17,14 @@ name.
 ### A wiki and what it holds
 
 **Wiki**:
-One domain's Markdown knowledge: its records, family templates, evidence and,
-when the engine runs on it, its ledgers. The engine and Obsidian call it a
-vault.
+One domain's Markdown knowledge: its records, family templates and evidence.
+Obsidian calls it a vault.
 _Avoid_: vault, second brain, knowledge base
 
 **Wiki folder**:
-The `wiki/` folder inside a wiki root. It holds the family folders, the
-family-free folders and, when present, the ledgers. The engine fixes its name.
-_Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes (the engine has its own notes folder inside the wiki folder)
+The `wiki/` folder inside a wiki root. It holds the family folders and the
+family-free folders.
+_Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes
 
 **Note**:
 One Markdown file inside the wiki folder. It holds knowledge. A family

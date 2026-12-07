@@ -47,6 +47,7 @@ test("family check reports unlinked fact lines, malformed relationship claims an
       "- Moving soon. As of 2026-11-18. Nathan's report.\n\n" +
       "## Evidence\n\nSee the email.\n",
     "wiki/projects/no-evidence.md": `${head("project", "No Evidence", "project_none")}## Purpose\n\nA stop.\n\n## Plan\n\nBooked.\n`,
+    "wiki/inbox/unfiled-person.md": `${head("person", "Unfiled Person", "person_unfiled")}## Facts\n\n- Unlinked inbox draft.\n`,
   });
   const before = fingerprint(folder);
   expect(evidenceFindings(folder)).toEqual([

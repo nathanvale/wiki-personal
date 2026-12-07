@@ -1,6 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { contractFor, runInProcess } from "agent-cli-kernel";
+import { diagnosticsAddon } from "agent-cli-kernel/addons/diagnostics";
+import { programsAddon } from "agent-cli-kernel/addons/programs";
+import { stateAddon } from "agent-cli-kernel/addons/state";
+import { stateReportIdentity, usePathParser } from "agent-wiki-core/commands";
+import { commandsFor } from "../src/commands.ts";
+import { wikiCauses } from "../src/shared/causes.ts";
 import { testFolder } from "./support/test-folder.ts";
 import { readEnvelope, root, wikiFixture } from "./support/wiki.ts";
 
@@ -138,4 +145,94 @@ test("state report runs cleanly on a fresh state folder", () => {
     stderr: "",
   });
   expect(reported.envelope.result.outcome).toBe("success");
+});
+
+test("note create and note file stamp Australia/Melbourne local dates at UTC date boundaries", async () => {
+  const stateHome = testFolder("note-melbourne-date-");
+  const fixture = wikiFixture({
+    "wiki/inbox/draft-note.md": [
+      "---",
+      'title: "Melbourne Boundary Note"',
+      'summary: "Tests local Melbourne date stamping."',
+      "---",
+      "",
+      "# Melbourne Boundary Note",
+      "",
+      "## Purpose",
+      "",
+      "Check date stamping.",
+      "",
+      "## Plan",
+      "",
+      "Verify created and updated.",
+      "",
+      "## Evidence",
+      "",
+      "- [ref](../../evidence/ref.txt)",
+      "",
+    ].join("\n"),
+  });
+  const state = stateAddon({
+    root: join(stateHome, "state"),
+    report: stateReportIdentity("wiki-personal"),
+  });
+  const contract = contractFor({
+    cli: "wiki-personal",
+    commands: commandsFor(state),
+    causes: wikiCauses,
+    state: state.descriptor,
+    installedAddons: ["state", "programs", "diagnostics"],
+  });
+  usePathParser(contract.boundary.path);
+  const run = runInProcess(contract, {
+    addons: {
+      programs: programsAddon(),
+      diagnostics: diagnosticsAddon({
+        cli: "wiki-personal",
+        environment: { ...process.env, XDG_STATE_HOME: stateHome },
+        argv: [],
+      }),
+    },
+  });
+
+  setSystemTime(new Date("2026-06-15T15:00:00Z"));
+  try {
+    const created = await run([
+      "note",
+      "create",
+      "--wiki",
+      fixture,
+      "--family",
+      "reference",
+      "--title",
+      "Melbourne Created Note",
+    ]);
+    expect(created).toMatchObject({ kind: "envelope", exitCode: 0 });
+    const createdContent = readFileSync(
+      join(fixture, "wiki/reference/melbourne-created-note.md"),
+      "utf8",
+    );
+    expect(createdContent).toContain('created: "2026-06-16"');
+    expect(createdContent).toContain('updated: "2026-06-16"');
+
+    const filed = await run([
+      "note",
+      "file",
+      "--wiki",
+      fixture,
+      "--record",
+      "wiki/inbox/draft-note.md",
+      "--family",
+      "project",
+    ]);
+    expect(filed).toMatchObject({ kind: "envelope", exitCode: 0 });
+    const filedContent = readFileSync(
+      join(fixture, "wiki/projects/melbourne-boundary-note.md"),
+      "utf8",
+    );
+    expect(filedContent).toContain('created: "2026-06-16"');
+    expect(filedContent).toContain('updated: "2026-06-16"');
+  } finally {
+    setSystemTime();
+  }
 });
