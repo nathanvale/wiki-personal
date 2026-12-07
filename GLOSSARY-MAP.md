@@ -16,17 +16,13 @@ defines. Where another glossary shows one of them, `GLOSSARY.md` is right.
 | Agent ecosystem         | Words shared across projects that no repository glossary defines: Domain, Domain home, Cockpit, Connectors, Kernel and Template provenance. Private, so only its name and owner here                                                                                                                                                                             | "Agent ecosystem glossary (living)" in Linear, owner Engineering through Linear MAG-64                                                                                                                                    |
 | Vault context           | The words for durable knowledge and its evidence: Canonical note, Canonical owner, Evidence, Source evidence, Source handle, Source artifact note, Interpretation, Proposal, Accepted decision, Authority of a claim, Area, Capture and Route                                                                                                                       | `CONTEXT.md` at the root of the private `my-second-brain-playground` repository                                                                                                                                           |
 | Personal wiki decisions | Fact: a confirmed statement that an agent may commit, set against an uncertain interpretation that goes to Nathan                                                                                                                                                                                                                                                 | "Personal Wiki foundations and accepted decisions" in Linear (project Agent ecosystem)                                                                                                                                    |
-| Engine                  | The engine's own words: Source ledger, Claim ledger, Raw capture, Inbox, Transaction, Lint, Mode and Freshness. Its word for a wiki is vault, and it appears here only where the CLI passes the engine's `--vault` option                                                                                                                                          | [WIKI.md in Claude Obsidian v3.0.1](https://github.com/AgriciDaniel/claude-obsidian/blob/v3.0.1/WIKI.md). That file uses "fresh" rather than "Freshness"; the engine's lint tests and ingest guide use Freshness           |
 | Design words            | Module, Interface, Seam and Adapter, with Implementation, Depth, Leverage and Locality                                                                                                                                                                                                                                                                            | The `codebase-design` skill, under "Glossary" in its `SKILL.md`                                                                                                                                                           |
 
 Use **wiki root** for the folder and **domain home** for the repository that
 holds it. Use **record** for a note that owns one thing, and **note** for any
 Markdown file inside the wiki folder. A record is what the vault context calls a canonical note.
 
-Two words mean something else here than in the vault context. **Project** here
+One word means something else here than in the vault context. **Project** here
 is a record family:
 one record for a holiday or a home project. The vault context's Project is an
-undertaking that holds Goals. **Freshness** here is the engine's: whether a
-source still supports a ledger claim on a given date. The wiki's own word for
-the day that stops is first failing day. The vault context's Freshness is the
-time context of a claim or view.
+undertaking that holds Goals.

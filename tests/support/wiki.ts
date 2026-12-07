@@ -108,15 +108,6 @@ export function wikiText(...args: string[]): {
   };
 }
 
-export function note(
-  family: string | null,
-  tags: string,
-  body: string,
-): string {
-  const familyLine = family === null ? "" : `family: ${family}\n`;
-  return `---\n${familyLine}title: "T"\ncreated: 2026-11-19\ntags: [${tags}]\nstatus: active\nupdated: 2026-11-19\nrecord_id: r\n---\n\n# T\n\n${body}`;
-}
-
 export function record(
   family: string | null,
   title: string,

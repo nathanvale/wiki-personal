@@ -225,9 +225,9 @@ test("an uninterrupted plan, apply, apply still reports 0 changes on the second 
     changeCount: 0,
   });
 
-  const statusAfter = runNoteNameWithState(stateHome, "status");
-  expect(statusAfter.exitCode).toBe(0);
-  expect(statusAfter.data?.["unfinished"]).toEqual([]);
+  const reportAfter = runNoteNameWithState(stateHome, "state", "report");
+  expect(reportAfter.exitCode).toBe(0);
+  expect(reportAfter.data?.["unfinished"]).toEqual([]);
 });
 
 test("destination with different bytes from its source still refuses with DOMAIN_NOTE_NAME_COLLISION and changes nothing", () => {

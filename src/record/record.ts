@@ -1,14 +1,13 @@
-import { readFamilyTable } from "agent-wiki-core/family";
-import { findMatches } from "./matches.ts";
-import { readLedgers } from "../shared/ledgers.ts";
-import { canonicalRoutes } from "../shared/routes.ts";
-import { readRecords } from "agent-wiki-core/notes";
 import {
   noInput,
   stringOption,
   wikiOption,
   wikiReadCommand,
 } from "agent-wiki-core/commands";
+import { readFamilyTable } from "agent-wiki-core/family";
+import { readRecords } from "agent-wiki-core/notes";
+import { canonicalRoutes } from "../shared/routes.ts";
+import { findMatches } from "./matches.ts";
 
 const recordFindInput = {
   ...noInput,
@@ -16,7 +15,7 @@ const recordFindInput = {
     wikiOption,
     stringOption(
       "--query",
-      "A name, alias, record ID, source locator or source fingerprint. A name matches whole, ignoring case. If no name matches whole, part of a name matches.",
+      "A name, alias, record ID or contact source. A name matches whole, ignoring case. If no name matches whole, part of a name matches.",
       true,
       512,
     ),
@@ -37,7 +36,7 @@ export const recordFind = wikiReadCommand(
     identity: "wiki-personal.record.find",
     route: canonicalRoutes.recordFind,
     summary:
-      "Find the existing record for a name, record ID or source before drafting a new one.",
+      "Find the existing record for a name, alias, record ID or contact source before drafting a new one.",
   },
   recordFindInput,
   (wikiRoot, input) => {
@@ -46,7 +45,6 @@ export const recordFind = wikiReadCommand(
       return { kind: "refused", message: `${loaded.path}: ${loaded.detail}` };
     const matched = findMatches(
       readRecords(wikiRoot),
-      readLedgers(wikiRoot),
       input["--query"],
       loaded.table,
       input["--filed-only"] === true,

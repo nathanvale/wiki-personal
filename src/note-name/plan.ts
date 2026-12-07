@@ -17,7 +17,8 @@ import {
   findUnfinishedNoteName,
   formatUnresolvedMessage,
   noteNameStationWords,
-  statusInspectStep,
+  stateReportInspectStep,
+  stateReportRoute,
 } from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
@@ -25,9 +26,8 @@ type StateAddon = ReturnType<typeof stateAddon>;
 const planIdentity = "wiki-personal.note-name.plan";
 const planRoute = routeName("noteNamePlan");
 const applyRoute = routeName("noteNameApply");
-const statusRoute = routeName("status");
 
-export function noteNamePlanFor(state?: StateAddon) {
+export function noteNamePlanFor(state: StateAddon) {
   return command({
     identity: planIdentity,
     route: canonicalRoutes.noteNamePlan,
@@ -93,12 +93,12 @@ export function noteNamePlanFor(state?: StateAddon) {
         commandIdentity: planIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED",
         trigger: `An earlier ${applyRoute} for this wiki never finished.`,
-        repairAction: `Run ${statusRoute} to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${planRoute} and apply then run again.`,
+        repairAction: `Run ${stateReportRoute} to see each unfinished operation. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${planRoute} and apply then run again.`,
         guidance: {
           handoff: {
             owner: "human",
             reason: "An earlier change to this wiki is unresolved.",
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${planIdentity}:unresolved`,
@@ -106,18 +106,16 @@ export function noteNamePlanFor(state?: StateAddon) {
     ],
     run: async (input, context) => {
       const outcome = await withWikiRoot(input["--wiki"], async (wikiRoot) => {
-        if (state !== undefined) {
-          const unfinished = await findUnfinishedNoteName(
-            state,
-            canonicalWikiRoot(wikiRoot),
-          );
-          if (unfinished !== null && !unfinished.restored) {
-            return {
-              kind: "refused" as const,
-              causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED" as const,
-              message: formatUnresolvedMessage(unfinished),
-            };
-          }
+        const unfinished = await findUnfinishedNoteName(
+          state,
+          canonicalWikiRoot(wikiRoot),
+        );
+        if (unfinished !== null && !unfinished.restored) {
+          return {
+            kind: "refused" as const,
+            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED" as const,
+            message: formatUnresolvedMessage(unfinished),
+          };
         }
         return planNoteNames(wikiRoot);
       });

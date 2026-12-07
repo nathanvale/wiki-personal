@@ -80,6 +80,7 @@ const contactFamilies: readonly {
 ];
 
 function recordWith(family: string, title: string, written: string): string {
+  const recordId = `${family}_${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
   return [
     "---",
     `family: ${family}`,
@@ -89,7 +90,7 @@ function recordWith(family: string, title: string, written: string): string {
     "tags: [vault-pilot]",
     "status: active",
     'updated: "2026-11-22"',
-    `record_id: ${family}_invented`,
+    `record_id: ${recordId}`,
     "aliases: []",
     "contact_sources: []",
     "---",

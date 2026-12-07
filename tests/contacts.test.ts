@@ -110,21 +110,37 @@ test("record find finds a note by its contact source ID", () => {
   ]);
 });
 
-test("two notes with one contact source ID are reported as duplicates", () => {
+test("two notes with one contact source ID are reported as duplicates by family check", () => {
   const shared = 'contact_sources: ["google:people/c1000000003"]';
   const folder = wikiFixture({
     "wiki/people/robin.md": record("person", "Robin Invented", [shared]),
     "wiki/people/rob.md": record("person", "Rob Invented", [shared]),
   });
-  const groups = envelopeData(
-    wiki("duplicate", "check", "--wiki", folder).envelope,
-  )["duplicates"];
-  expect(groups).toEqual([
+  const findings = readObjectArray(
+    envelopeData(wiki("family", "check", "--wiki", folder).envelope)[
+      "findings"
+    ],
+    "data.findings",
+    (finding, path) => ({
+      path: readString(finding["path"], `${path}.path`),
+      kind: readString(finding["kind"], `${path}.kind`),
+      detail: readString(finding["detail"], `${path}.detail`),
+    }),
+  ).filter((finding) => finding.kind === "duplicate-contact-source");
+  expect(
+    findings.map(({ path, kind, detail }) => ({ path, kind, detail })),
+  ).toEqual([
     {
-      kind: "contact-source",
-      family: null,
-      value: "google:people/c1000000003",
-      paths: ["wiki/people/rob.md", "wiki/people/robin.md"],
+      path: "wiki/people/rob.md",
+      kind: "duplicate-contact-source",
+      detail:
+        'shares contact-source "google:people/c1000000003" with wiki/people/robin.md',
+    },
+    {
+      path: "wiki/people/robin.md",
+      kind: "duplicate-contact-source",
+      detail:
+        'shares contact-source "google:people/c1000000003" with wiki/people/rob.md',
     },
   ]);
 });

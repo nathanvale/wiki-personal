@@ -318,11 +318,6 @@ test.each(citationRows)(
   },
 );
 
-test("evidence check leaves absolute citations to the family check", () => {
-  const reported = findings("evidence", citationFixture());
-  expect(reported).toEqual([]);
-});
-
 test("family check names the record's own folder in the repair for a record filed directly under wiki/", () => {
   const folder = wikiFixture({
     "wiki/index.md": "# Index\n",

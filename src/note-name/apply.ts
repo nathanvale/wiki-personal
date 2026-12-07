@@ -32,18 +32,18 @@ import {
   formatUnresolvedMessage,
   noteNameApplyIdentity,
   noteNameStationWords,
-  statusInspectStep,
+  stateReportInspectStep,
+  stateReportRoute,
 } from "./unfinished.ts";
 
 type StateAddon = ReturnType<typeof stateAddon>;
 
 const applyIdentity = noteNameApplyIdentity;
 const applyRoute = routeName("noteNameApply");
-const statusRoute = routeName("status");
 
-const unresolvedRepair = `Run ${statusRoute} to see each touched file, its kept original and each path that differs from the record. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${applyRoute} then runs again. Until then apply and plan refuse.`;
+const unresolvedRepair = `Run ${stateReportRoute} to see each unfinished operation. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; ${applyRoute} then runs again. Until then apply and plan refuse.`;
 
-const failedRepair = `Run ${applyRoute} again: it runs when every touched file matches its kept original. If it refuses, run ${statusRoute}, copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file.`;
+const failedRepair = `Run ${applyRoute} again: it runs when every touched file matches its kept original. If it refuses, run ${stateReportRoute}, copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file.`;
 
 type EffectTransaction = {
   readonly record: <T>(
@@ -140,7 +140,7 @@ function failedMessage(stateKind: string, work: ApplyWork): string {
     work.effects.kind === "failed" ? ` (${work.effects.reason})` : "";
   const next = work.putBack
     ? `Every touched file was put back from its kept original; run ${applyRoute} again.`
-    : `Run ${statusRoute} to see each touched file and its kept original.`;
+    : `Run ${stateReportRoute} to see the unfinished operation.`;
   return `Note-name apply ended in state ${stateKind}${reason}. ${next}`;
 }
 
@@ -254,12 +254,12 @@ export function noteNameApplyFor(state: StateAddon) {
         commandIdentity: applyIdentity,
         causeCode: "DOMAIN_NOTE_NAME_APPLY_HELD",
         trigger: `Another ${applyRoute} holds the lock for this wiki.`,
-        repairAction: `Wait for the running ${applyRoute} to finish, then run ${statusRoute}.`,
+        repairAction: `Wait for the running ${applyRoute} to finish, then run ${stateReportRoute}.`,
         guidance: {
           handoff: {
             owner: "operator",
             reason: "Another change to this wiki is in progress.",
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:held`,
@@ -274,7 +274,7 @@ export function noteNameApplyFor(state: StateAddon) {
           handoff: {
             owner: "human",
             reason: "An earlier change to this wiki is unresolved.",
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unresolved`,
@@ -285,12 +285,12 @@ export function noteNameApplyFor(state: StateAddon) {
         causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
         trigger:
           "The state store could not open a transaction for this wiki, or a verified copy of a file to change could not be kept.",
-        repairAction: `Check filesystem permissions on the state folder and run ${statusRoute}.`,
+        repairAction: `Check filesystem permissions on the state folder and run ${stateReportRoute}.`,
         guidance: {
           handoff: {
             owner: "operator",
             reason: "State coordination is unavailable for this wiki.",
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unavailable`,
@@ -305,7 +305,7 @@ export function noteNameApplyFor(state: StateAddon) {
           handoff: {
             owner: "human",
             reason: `Only part of the ${applyRoute} completed.`,
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:partial`,
@@ -320,7 +320,7 @@ export function noteNameApplyFor(state: StateAddon) {
           handoff: {
             owner: "human",
             reason: `A ${applyRoute} effect could not be confirmed.`,
-            inspect: [statusInspectStep],
+            inspect: [stateReportInspectStep],
           },
         },
         independentObservable: `${applyIdentity}:unconfirmed`,

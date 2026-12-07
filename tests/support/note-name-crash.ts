@@ -12,13 +12,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { fsStepPreload } from "./fs-step.ts";
 import type { CrashScenario } from "./note-name-crash-scenarios.ts";
-import {
-  parseJson,
-  readList,
-  readObjectArray,
-  readRecord,
-  readString,
-} from "./json.ts";
+import { parseJson, readList, readRecord, readString } from "./json.ts";
 import { testFolder } from "./test-folder.ts";
 import { readResultFields, root } from "./wiki.ts";
 
@@ -207,66 +201,39 @@ export function namedLocations(message: string): ReadonlyMap<string, string> {
   return locations;
 }
 
-export type UnfinishedReport = {
-  readonly locations: readonly {
-    readonly original: string;
-    readonly location: string;
-  }[];
-  readonly differs: readonly {
-    readonly path: string;
-    readonly reason: string;
-  }[];
-};
-
-export function unfinishedReports(
-  status: CrashRun,
-): readonly UnfinishedReport[] {
-  return readObjectArray(
-    status.data?.["unfinished"],
-    "status.data.unfinished",
-    (item, path) => ({
-      locations: readObjectArray(
-        item["locations"] ?? [],
-        `${path}.locations`,
-        (location, locationPath) => ({
-          original: readString(
-            location["original"],
-            `${locationPath}.original`,
-          ),
-          location: readString(
-            location["location"],
-            `${locationPath}.location`,
-          ),
-        }),
-      ),
-      differs: readObjectArray(
-        item["differs"] ?? [],
-        `${path}.differs`,
-        (differ, differPath) => ({
-          path: readString(differ["path"], `${differPath}.path`),
-          reason: readString(differ["reason"], `${differPath}.reason`),
-        }),
-      ),
-    }),
-  );
+export function namedDiffers(
+  message: string,
+): readonly { readonly path: string; readonly reason: string }[] {
+  const marker = "Paths that differ from its record: ";
+  const start = message.indexOf(marker);
+  if (start === -1) return [];
+  const end = message.indexOf(". ", start + marker.length);
+  const slice =
+    end === -1
+      ? message.slice(start + marker.length).replace(/\.$/, "")
+      : message.slice(start + marker.length, end);
+  return slice.split("; ").flatMap((entry) => {
+    const match = /^(.+) \(([^)]+)\)$/.exec(entry);
+    return match?.[1] !== undefined && match[2] !== undefined
+      ? [{ path: match[1], reason: match[2] }]
+      : [];
+  });
 }
 
-export function restoreFromReport(
+export function restoreFromMessage(
   fixture: string,
-  reports: readonly UnfinishedReport[],
+  message: string,
   keepOut: ReadonlySet<string> = new Set(),
 ): void {
-  for (const report of reports) {
-    for (const item of report.locations) {
-      if (keepOut.has(item.original)) continue;
-      const target = join(fixture, item.original);
-      mkdirSync(dirname(target), { recursive: true });
-      copyFileSync(join(fixture, item.location), target);
-    }
-    for (const item of report.differs) {
-      if (item.reason !== "leftover" || keepOut.has(item.path)) continue;
-      rmSync(join(fixture, item.path), { force: true });
-    }
+  for (const [original, location] of namedLocations(message)) {
+    if (keepOut.has(original)) continue;
+    const target = join(fixture, original);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(fixture, location), target);
+  }
+  for (const item of namedDiffers(message)) {
+    if (item.reason !== "leftover" || keepOut.has(item.path)) continue;
+    rmSync(join(fixture, item.path), { force: true });
   }
 }
 
@@ -349,8 +316,7 @@ async function checkRefusedRerun(
   }
   if (!sameTree(treeSnapshot(run.fixture), after))
     problems.push("refused rerun changed files");
-  const status = await crashCli(run, ["status"]);
-  restoreFromReport(run.fixture, unfinishedReports(status));
+  restoreFromMessage(run.fixture, rerun.message);
   const restored = await crashCli(run, applyArgs(run));
   if (restored.causeCode !== "SUCCESS_COMPLETED")
     problems.push(`restore then rerun: ${restored.causeCode}`);
@@ -373,9 +339,12 @@ async function checkFinalState(
     second.data?.["changeCount"] !== 0
   )
     problems.push(`second apply: ${second.causeCode}`);
-  const status = await crashCli(run, ["status"]);
-  if (readList(status.data?.["unfinished"], "status.data.unfinished").length)
-    problems.push("status still lists an unfinished operation");
+  const stateReport = await crashCli(run, ["state", "report"]);
+  if (
+    readList(stateReport.data?.["unfinished"], "stateReport.data.unfinished")
+      .length
+  )
+    problems.push("state report still lists an unfinished operation");
   return problems;
 }
 

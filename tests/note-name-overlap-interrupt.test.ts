@@ -188,31 +188,21 @@ async function runOverlapScenario(scenario: OverlapScenario): Promise<void> {
     );
   }
 
-  const status = runNoteNameWithState(stateHome, "status");
-  expect(status.exitCode).toBe(0);
+  const report = runNoteNameWithState(stateHome, "state", "report");
+  expect(report.exitCode).toBe(0);
   const unfinished = readObjectArray(
-    status.data?.["unfinished"],
-    "status.data.unfinished",
+    report.data?.["unfinished"],
+    "report.data.unfinished",
     (item, path) => ({
       commandIdentity: readString(
         item["commandIdentity"],
         `${path}.commandIdentity`,
       ),
-      locations: readObjectArray(
-        item["locations"],
-        `${path}.locations`,
-        (loc, locPath) => ({
-          original: readString(loc["original"], `${locPath}.original`),
-          location: readString(loc["location"], `${locPath}.location`),
-        }),
-      ),
     }),
   );
-  expect(unfinished).toHaveLength(1);
-  const statusMap = new Map(
-    (unfinished[0]?.locations ?? []).map((loc) => [loc.original, loc.location]),
-  );
-  assertNamedOriginals(fixture, scenario, statusMap, "status");
+  expect(unfinished.map((item) => item.commandIdentity)).toEqual([
+    "wiki-personal.note-name.apply",
+  ]);
 }
 
 test("overlapping moves (chain a->b->c->d, swap, and 3-cycle) killed mid-run refuse rerun with DOMAIN_NOTE_NAME_APPLY_UNRESOLVED, change nothing, and name each original's location with original bytes", async () => {

@@ -64,11 +64,6 @@ export function readNumber(value: unknown, path: string): number {
   return value;
 }
 
-export function readBoolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") wrongShape(path, "boolean", value);
-  return value;
-}
-
 export function readNullableRecord(
   value: unknown,
   path: string,

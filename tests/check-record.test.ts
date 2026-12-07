@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { checkRecord } from "../src/shared/check-record.ts";
+import { checkNote } from "agent-wiki-core/family";
 import { parseNote } from "agent-wiki-core/notes";
+import { noteRules } from "../src/shared/wiki-rules.ts";
 import { readRecordArray, readString } from "./support/json.ts";
 import {
   envelopeData,
@@ -11,7 +12,7 @@ import {
 
 const familyTable = repoFamilyTable();
 
-test("checkRecord reports family, tag and evidence findings together for one record", () => {
+test("checkNote with noteRules reports family, tag and evidence findings together for one record", () => {
   const note = parseNote(
     "wiki/people/alex-river.md",
     [
@@ -44,7 +45,7 @@ test("checkRecord reports family, tag and evidence findings together for one rec
     ].join("\n"),
   );
 
-  const kinds = checkRecord(note, familyTable)
+  const kinds = checkNote(note, familyTable, { noteRules })
     .map((finding) => finding.kind)
     .sort();
 
@@ -63,7 +64,7 @@ test("checkRecord reports family, tag and evidence findings together for one rec
   ]);
 });
 
-test("checkRecord gives unfiled inbox notes only the evidence checks and passes a valid filed record", () => {
+test("checkNote with noteRules skips unfiled inbox notes and passes a valid filed record", () => {
   const unfiled = parseNote(
     "wiki/inbox/draft-alex.md",
     [
@@ -113,13 +114,11 @@ test("checkRecord gives unfiled inbox notes only the evidence checks and passes 
     ].join("\n"),
   );
 
-  expect(
-    checkRecord(unfiled, familyTable).map((finding) => finding.kind),
-  ).toEqual(["fact-without-link", "evidence-without-link"]);
-  expect(checkRecord(filed, familyTable)).toEqual([]);
+  expect(checkNote(unfiled, familyTable, { noteRules })).toEqual([]);
+  expect(checkNote(filed, familyTable, { noteRules })).toEqual([]);
 });
 
-test("checkRecord judges a record against the family table it receives", () => {
+test("checkNote with noteRules judges a record against the family table it receives", () => {
   const note = parseNote(
     "wiki/people/alex-river.md",
     [
@@ -145,7 +144,7 @@ test("checkRecord judges a record against the family table it receives", () => {
   );
 
   expect(
-    checkRecord(note, familyTable)
+    checkNote(note, familyTable, { noteRules })
       .map((finding) => finding.kind)
       .sort(),
   ).toEqual(["base-tag-missing", "unapproved-tag", "unapproved-tag"]);
@@ -155,7 +154,7 @@ test("checkRecord judges a record against the family table it receives", () => {
     baseTag: "custom-base",
     discoveryTags: ["garden"],
   };
-  expect(checkRecord(note, customTable)).toEqual([]);
+  expect(checkNote(note, customTable, { noteRules })).toEqual([]);
 });
 
 test("system and reference notes with arbitrary headings pass family check, and missing front matter is reported", () => {
