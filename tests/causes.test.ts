@@ -210,6 +210,10 @@ const expectedWikiCauses = {
     ...expectedDomainRefusal,
     carriesData: true,
   },
+  DOMAIN_INGESTION_EPOCH_STALE: {
+    ...expectedDomainRefusal,
+    carriesData: true,
+  },
   DOMAIN_INGESTION_HELD: expectedHandoffRefusal,
   DOMAIN_INGESTION_UNRESOLVED: expectedHandoffRefusal,
   DOMAIN_INGESTION_UNAVAILABLE: expectedHandoffRefusal,
