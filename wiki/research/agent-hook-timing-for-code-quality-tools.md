@@ -3,7 +3,7 @@ family: research
 created: "2026-09-12"
 tags: [vault-pilot]
 variant: engineering
-summary: "Where should Biome, the Fallow changed-code audit and the TypeScript typecheck run inside Claude Code and Codex agent loops?"
+summary: "Use three hook layers: Biome on edited files in PostToolUse, delta checks in Stop, and full verification before commit or push."
 ---
 
 # Agent hook timing for code-quality tools
