@@ -11,6 +11,7 @@ const expectedIdentityFindings: readonly (readonly [string, string])[] = [
   ["base-tag-missing", "wiki/projects/no-base-tag.md"],
   ["created-missing", "wiki/projects/no-created.md"],
   ["email-in-body", "wiki/people/email-person.md"],
+  ["evidence-without-link", "wiki/people/no-family.md"],
   ["family-mismatch", "wiki/places/mismatch.md"],
   ["family-missing", "wiki/people/no-family.md"],
   ["name-mismatch", "wiki/places/mismatch.md"],

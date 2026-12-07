@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import {
-  readBoolean,
-  readNumber,
   readObjectArray,
   readRecordArray,
   readString,
@@ -14,7 +12,6 @@ import {
   approved,
   envelopeData,
   fingerprint,
-  note,
   personTemplate,
   root,
   wiki,
@@ -117,7 +114,8 @@ test("check reports each folder, family and tag defect and nothing else", () => 
     title = "Alex River",
   ) => {
     const familyLine = family === null ? "" : `family: ${family}\n`;
-    return `---\n${familyLine}title: "${title}"\nsummary: "Invented fixture summary."\ncreated: 2026-11-19\ntags: [${tags}]\nstatus: active\nupdated: 2026-11-19\nrecord_id: r\n---\n\n# ${title}\n\n${body}`;
+    const recordId = title.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    return `---\n${familyLine}title: "${title}"\nsummary: "Invented fixture summary."\ncreated: 2026-11-19\ntags: [${tags}]\nstatus: active\nupdated: 2026-11-19\nrecord_id: ${recordId}\n---\n\n# ${title}\n\n${body}`;
   };
   const projectBody =
     "## Purpose\n\nStop.\n\n## Plan\n\nBooked.\n\n## Evidence\n\n- [a](b)\n";
@@ -198,49 +196,7 @@ test("check reports each folder, family and tag defect and nothing else", () => 
   expect(fingerprint(folder)).toBe(before);
 });
 
-test("rename plan lists every accepted rename, flags collisions and changes nothing", () => {
-  const folder = wikiFixture({
-    "wiki/index.md":
-      "- [[wiki/entities/alex|Alex]]\n- [[entities/alex]]\n- [[wiki/projects/stop|Stop]]\n",
-    "wiki/projects/stop.md": note("trip", "vault-pilot", "## Purpose\n"),
-    "wiki/products/lamp.md": note("purchase", "vault-pilot", "## Item\n"),
-    "wiki/entities/alex.md": note("person", "vault-pilot", "## Context\n"),
-    "wiki/people/alex.md": note("person", "vault-pilot", "## Context\n"),
-    "wiki/systems/calendar.md":
-      note("system", "vault-pilot", "## Purpose\n\nx\n").replaceAll(
-        "\n",
-        "\r\n",
-      ) + "\r\n## Operating status \r\n\r\ny\r\n",
-    "wiki/meta/ledgers/source-ledger.json":
-      '{"sources":{"s":{"pages":["wiki/entities/alex.md"]}}}\n',
-    "templates/trip.md": "---\nfamily: trip\n---\n",
-    "templates/product.md": "---\nfamily: purchase\n---\n",
-  });
-  const before = fingerprint(folder);
-  const data = envelopeData(wiki("rename", "plan", "--wiki", folder).envelope);
-  const changes = readRecordArray(
-    data["changes"],
-    "data.changes",
-    (c, path) => {
-      const collision = readBoolean(c["collision"], `${path}.collision`);
-      return `${readString(c["path"], `${path}.path`)} ${readString(c["kind"], `${path}.kind`)} -> ${readString(c["to"], `${path}.to`)} x${readNumber(c["occurrences"], `${path}.occurrences`)}${collision ? " COLLISION" : ""}`;
-    },
-  ).sort();
-  expect(changes).toEqual([
-    "templates/product.md family-property -> product x1",
-    "templates/trip.md family-property -> project x1",
-    "templates/trip.md move-template -> templates/project.md x1",
-    "wiki/entities/alex.md move-note -> wiki/people/alex.md x1 COLLISION",
-    "wiki/index.md path-reference -> wiki/people/ x2",
-    "wiki/meta/ledgers/source-ledger.json path-reference -> wiki/people/ x1",
-    "wiki/products/lamp.md family-property -> product x1",
-    "wiki/projects/stop.md family-property -> project x1",
-    "wiki/systems/calendar.md heading -> Current state x1",
-  ]);
-  expect(fingerprint(folder)).toBe(before);
-});
-
-test("a path with no wiki folder is refused with exit code 3, for family and rename commands", () => {
+test("a path with no wiki folder is refused with exit code 3, for family commands", () => {
   const inside = join(wikiFixture({ "wiki/index.md": "# Index\n" }), "wiki");
   for (const path of [
     join(testFolder("wiki-cli-"), "no-such-wiki-root"),
@@ -250,7 +206,6 @@ test("a path with no wiki folder is refused with exit code 3, for family and ren
     for (const command of [
       ["family", "list"],
       ["family", "check"],
-      ["rename", "plan"],
     ] as const) {
       const { exitCode, envelope } = wiki(...command, "--wiki", path);
       expect(exitCode).toBe(3);

@@ -1,32 +1,15 @@
-import type { NoteRules, WikiRuleFinding } from "agent-wiki-core/commands";
+import type {
+  CrossRecordRules,
+  NoteRules,
+  WikiRuleFinding,
+} from "agent-wiki-core/commands";
 import type { Family } from "agent-wiki-core/family";
-import { bodyOf } from "agent-wiki-core/notes";
+import { bodyOf, folderOf } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
+import { recordEvidenceFindings } from "./check-record.ts";
 import { emailMatches, phoneMatches } from "./contact-rule.ts";
+import { findDuplicates } from "./duplicate-groups.ts";
 import { absoluteLinkTargets } from "./link-targets.ts";
-
-export const provenanceLabels: readonly string[] = [
-  "Confirmed fact",
-  "Nathan's report",
-  "Approved interpretation",
-];
-
-export const relationshipClaimLimit = 3;
-
-export const assessmentWords: readonly string[] = [
-  "big five",
-  "openness",
-  "conscientiousness",
-  "extraversion",
-  "extroversion",
-  "agreeableness",
-  "neuroticism",
-  "percentile",
-  "myers-briggs",
-  "mbti",
-  "enneagram",
-  "attachment style",
-];
 
 const contactFamilies: readonly string[] = ["person", "me", "organization"];
 
@@ -83,8 +66,34 @@ function absoluteLinkFindings(note: Note): WikiRuleFinding[] {
   }));
 }
 
-export const noteRules: NoteRules = (note, family) => [
+export const noteRules: NoteRules = (note, family, table) => [
   ...personTitleFindings(note, family),
   ...contactBodyFindings(note, family),
   ...absoluteLinkFindings(note),
+  ...recordEvidenceFindings(note, folderOf(note.path), table),
 ];
+
+export const crossRecordRules: CrossRecordRules = (records, table) => {
+  const unfiledPrefix =
+    table.unfiledFolder === null
+      ? null
+      : table.unfiledFolder.endsWith("/")
+        ? table.unfiledFolder
+        : `${table.unfiledFolder}/`;
+  const filed =
+    unfiledPrefix === null
+      ? records
+      : records.filter((note) => !note.path.startsWith(unfiledPrefix));
+  return findDuplicates(filed).duplicates.flatMap((group) => {
+    const familySuffix =
+      group.family === null ? "" : ` in family ${group.family}`;
+    return group.paths.map((path): WikiRuleFinding => {
+      const others = group.paths.filter((peer) => peer !== path).join(", ");
+      return {
+        path,
+        kind: `duplicate-${group.kind}`,
+        detail: `shares ${group.kind} "${group.value}"${familySuffix} with ${others}`,
+      };
+    });
+  });
+};

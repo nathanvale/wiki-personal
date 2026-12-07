@@ -141,23 +141,6 @@ type CommandCase = {
 
 const pipeAndLinkCases: readonly CommandCase[] = [
   {
-    label: "evidence check",
-    argsFor: (folder) => ["evidence", "check", "--wiki", folder],
-  },
-  {
-    label: "filing plan",
-    argsFor: (folder) => [
-      "filing",
-      "plan",
-      "--wiki",
-      folder,
-      "--record",
-      "wiki/inbox/robin.md",
-      "--family",
-      "person",
-    ],
-  },
-  {
     label: "note-name plan",
     argsFor: (folder) => ["note-name", "plan", "--wiki", folder],
   },

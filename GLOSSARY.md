@@ -17,15 +17,14 @@ name.
 ### A wiki and what it holds
 
 **Wiki**:
-One domain's Markdown knowledge: its records, family templates, evidence and,
-when the engine runs on it, its ledgers. The engine and Obsidian call it a
-vault.
+One domain's Markdown knowledge: its records, family templates and evidence.
+Obsidian calls it a vault.
 _Avoid_: vault, second brain, knowledge base
 
 **Wiki folder**:
-The `wiki/` folder inside a wiki root. It holds the family folders, the
-family-free folders and, when present, the ledgers. The engine fixes its name.
-_Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes (the engine has its own notes folder inside the wiki folder)
+The `wiki/` folder inside a wiki root. It holds the family folders and the
+family-free folders.
+_Avoid_: vault; wiki (for the folder: a wiki is the whole), wiki notes
 
 **Note**:
 One Markdown file inside the wiki folder. It holds knowledge. A family
@@ -99,26 +98,6 @@ _Avoid_: inbox (unqualified: the engine owns Inbox)
 Turning an unfiled note into a record in its family folder. Nathan names the
 family; filing changes the note's shape, never his choice of family.
 
-**Filing plan**:
-The read-only view of one filing: the record the note would become and every
-finding it would still have. Applying it is a separate step Nathan runs.
-_Avoid_: proposal (the vault context's word)
-
-**Proposed variant**:
-The variant a filing plan suggests when `--variant` is omitted on a family that
-declares variants: the variant whose headings share the most names with the old
-note's headings, with ties broken by family-table order, or none when no
-variant shares a heading.
-
-**Already filed**:
-Said of an unfiled note whose fingerprint equals a source that a filed record
-already holds: a file the record cites through a relative link or image, read
-the way the Markdown renderer reads it, or a source ledger row that lists the
-record. A citation into the unfiled folder, including one of the note itself,
-does not count. Filing plan names that record and proposes
-zero edits. A matching record ID names the record to update, but does not by
-itself make a note already filed.
-
 **Shortlist**:
 What the `inbox shortlist` command reports: the unfiled notes in the inbox
 folder, grouped into Ready for review and Hold by the filed people each note
@@ -141,17 +120,12 @@ a conflict on its own. A one-word name is uncertain when a capitalised
 word follows it, as in "May Pike" or "May I", unless the two words are a
 filed person's full name.
 
-**Source format**:
-The way one old vault writes a note, such as the playground's short person
-notes or the legacy vault's long profiles. Filing keeps what fits the chosen
-family and links to the old note for what does not.
-
 **Record check**:
 Every rule about one record on its own: its folder, family, tags, headings,
 title, summary, links and body. It is made of independent checks, each named on
 its findings: base fields, heading rule, note name and wiki rules. Two records
 that share a record ID, a contact source, or a title or alias within one family
-form a duplicate group, which is not a record check.
+form a duplicate group, reported by `family check` under wiki rules.
 
 **Family template**:
 The Markdown file a new record of one family starts from.
@@ -175,11 +149,6 @@ _Avoid_: label (a provenance label is a different thing); category
 The most tags one note may carry, the base tag included, as the family table
 sets it.
 
-**Accepted rename**:
-A change of a family name, a family folder or a heading that Nathan accepted
-and that an existing wiki has to follow.
-_Avoid_: migration
-
 ### Evidence in a record
 
 **Fact line**:
@@ -189,11 +158,6 @@ _Avoid_: fact (for the line: a fact is any confirmed statement, wherever it sits
 **Relationship claim**:
 One line in a record's Current relationship context section. It carries an as-of
 date, one provenance label and a link.
-_Avoid_: claim (unqualified: the engine's claim ledger holds ledger claims)
-
-**Ledger claim**:
-One row in the engine's claim ledger.
-_Avoid_: claim (unqualified)
 
 **Provenance label**:
 The words that say what kind of relationship claim a line is: Confirmed fact,
@@ -206,16 +170,6 @@ Words that name a personality assessment or its results.
 **Fingerprint**:
 The SHA-256 of a source's content.
 _Avoid_: checksum, digest; hash (unqualified)
-
-**First failing day**:
-The first date on which the engine fails an accepted ledger claim.
-_Avoid_: lapse, expiry
-
-### The tools around a wiki
-
-**Engine**:
-The Claude Obsidian core that owns a wiki's ledgers, transactions and lint.
-_Avoid_: core (unqualified), Obsidian (the reader app is not the engine)
 
 ### What a check reports
 
@@ -260,11 +214,6 @@ _Avoid_: contact sync (for the check: it writes nothing)
 A finding that an installed family template differs from the family table's
 render.
 
-**Planned change**:
-One change that an accepted rename would make to a wiki. Planning it changes
-nothing.
-_Avoid_: migration step
-
 **Name change**:
 Moving a filed note to the path its `family` property and title give, together
 with every relative link, `startup.md` route and `replaced_by` rewrite that the
@@ -301,9 +250,9 @@ The cause codes `note-name plan` and `note-name apply` return when they refuse o
 - `DOMAIN_NOTE_NAME_COLLISION`: `note-name plan` or `note-name apply` refuses, unchanged, when two filed notes share a name or a target path already exists. Retitle one note so every filed note has a unique name, then run the command again.
 - `DOMAIN_NOTE_NAME_TITLE_EMPTY`: `note-name plan` or `note-name apply` refuses, unchanged, when a filed note's title gives no name. Retitle the note with ASCII letters or digits, then run the command again.
 - `DOMAIN_NOTE_NAME_LINK_UNREWRITABLE`: `note-name plan` or `note-name apply` refuses, unchanged, when a relative link that needs rewriting uses a form the command cannot rewrite. Write each listed link as an inline Markdown link, then run the command again.
-- `DOMAIN_NOTE_NAME_APPLY_HELD`: The held-lock station, where `note-name apply` refuses, unchanged, with a handoff because another `note-name apply` holds the coordination lock for the wiki. Wait for the running `note-name apply` to finish, then run `status`.
-- `DOMAIN_NOTE_NAME_APPLY_UNRESOLVED`: The unresolved-case station, where `note-name apply` refuses, unchanged, with a handoff because an earlier `note-name apply` for the wiki never finished and the wiki differs from its record. The refusal and `status` name each touched file's kept original and each path that differs. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; `note-name apply` then runs again and clears the earlier case. `note-name plan` refuses under the same rule.
-- `DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE`: A refused, unchanged station with a handoff when `note-name apply` cannot keep a verified copy of every file it would change, cannot open a transaction in the state store for the wiki, or stops before any effect starts. Check filesystem permissions on the state folder and run `status`.
+- `DOMAIN_NOTE_NAME_APPLY_HELD`: The held-lock station, where `note-name apply` refuses, unchanged, with a handoff because another `note-name apply` holds the coordination lock for the wiki. Wait for the running `note-name apply` to finish, then run `state report`.
+- `DOMAIN_NOTE_NAME_APPLY_UNRESOLVED`: The unresolved-case station, where `note-name apply` refuses, unchanged, with a handoff because an earlier `note-name apply` for the wiki never finished and the wiki differs from its record. The refusal names each touched file's kept original and each path that differs, and `state report` lists each unfinished operation. Copy each kept original back to its path (or restore the wiki from git when git holds those exact bytes) and remove each leftover file; `note-name apply` then runs again and clears the earlier case. `note-name plan` refuses under the same rule.
+- `DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE`: A refused, unchanged station with a handoff when `note-name apply` cannot keep a verified copy of every file it would change, cannot open a transaction in the state store for the wiki, or stops before any effect starts. Check filesystem permissions on the state folder and run `state report`.
 - `DOMAIN_NOTE_NAME_APPLY_PARTIAL`: A failed, partially-completed station with a handoff when `note-name apply` confirmed moves and rewrites never started. `note-name apply` puts every touched file back from its kept original before it answers and says whether it did; run it again.
 - `DOMAIN_NOTE_NAME_APPLY_UNCONFIRMED`: A failed, unknown station with a handoff when a move or rewrite in `note-name apply` could not be confirmed on read-back or an operation failed. `note-name apply` puts every touched file back from its kept original before it answers and says whether it did; run it again.
 
@@ -320,10 +269,9 @@ _Avoid_: verdict (the template's gates give a verdict), result (for a search ans
 
 ### Running the wiki
 
-Words for operating the wiki. The CLI uses Me note, Section history, Untouched,
-Source locator and Tool status. Its family templates start a record at Status
-active. The other terms are accepted for intake work that has not been built
-yet.
+Words for operating the wiki. The CLI uses Me note, and its family templates
+start a record at Status active. The other terms are accepted for intake work
+that has not been built yet.
 
 **Candidate**:
 A source the coordinator proposes for intake. Nathan picks which candidates go
@@ -345,24 +293,6 @@ _Avoid_: skip record (the record of it is a rejected row in the engine's source 
 **Refresh date**:
 The date by which a source must be checked again to still count as fresh. A
 sent email or a receipt keeps until its event ends, or for a year.
-
-**Section history**:
-For each section of one record, when it was added, when it last changed, how
-many times it changed and any earlier names, read from the record's history.
-A section since removed is listed with the day it went.
-
-**Untouched**:
-Said of a section that has not changed since it was added. A record needs at
-least three commits over thirty days before any section is called untouched.
-
-**Source locator**:
-Where a source itself can be found, such as a Gmail message, as the source
-ledger records it. Record find answers a source locator with the records that
-the source's ledger row lists.
-
-**Tool status**:
-What the status command reports: that the command-line tool runs. It is not a
-record's Status.
 
 **Status**:
 Where a record is in its life: seed while it is being planned, active while it
@@ -402,3 +332,16 @@ These terms are no longer used in this repository. Each line states why.
 - **Mined.** Never accepted, unused in code, and its definition ("through the engine's inbox") contradicts the definitions of inbox folder, Filing and Filing plan.
 - **Cutover.** Never accepted and unused in code; it referred to the old playground's vault routing file.
 - **Gate policy.** Removed when this repository moved to the wiki core's family engine; heading rules now live in `family-table.json` alone.
+- **Filing plan.** Retired in front-door cleanup Wave 1; filing now uses `note file` from `agent-wiki-core`.
+- **Proposed variant.** Retired with `filing plan` in front-door cleanup Wave 1.
+- **Already filed.** Retired with `filing plan` in front-door cleanup Wave 1.
+- **Source format.** Retired with `filing plan` in front-door cleanup Wave 1.
+- **Accepted rename.** Retired with `rename plan` in front-door cleanup Wave 1.
+- **Planned change.** Retired with `rename plan` in front-door cleanup Wave 1.
+- **Ledger claim.** Retired with `freshness report` and `src/shared/ledgers.ts` in front-door cleanup Wave 1.
+- **First failing day.** Retired with `freshness report` in front-door cleanup Wave 1.
+- **Engine.** Retired with `freshness report` and `src/shared/ledgers.ts` in front-door cleanup Wave 1; `agent-wiki-core` owns wiki commands.
+- **Section history.** Retired with `section history` in front-door cleanup Wave 1.
+- **Untouched.** Retired with `section history` in front-door cleanup Wave 1.
+- **Tool status.** Retired with `status` in front-door cleanup Wave 1; `state report` from `agent-wiki-core` inspects unfinished state operations.
+- **Source locator.** Retired when `record find` dropped `src/shared/ledgers.ts` in front-door cleanup Wave 1.

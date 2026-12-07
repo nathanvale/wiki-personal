@@ -23,17 +23,10 @@ const coreMountedRoutes = new Set(
 
 const expectedLocalRoutes = [
   "contact check",
-  "duplicate check",
-  "evidence check",
-  "filing plan",
-  "freshness report",
   "inbox shortlist",
   "note-name apply",
   "note-name plan",
   "record find",
-  "rename plan",
-  "section history",
-  "status",
 ] as const;
 
 function discoveredLocalRoutes(): string[] {
@@ -74,5 +67,5 @@ test("canonicalRoutes matches every route this repository mounts on the CLI and 
   expect(listed).toEqual([...expectedLocalRoutes]);
   expect(discoveredLocalRoutes()).toEqual(listed);
   expect(routeName("contactCheck")).toBe("contact check");
-  expect(routeName("status")).toBe("status");
+  expect(routeName("recordFind")).toBe("record find");
 });

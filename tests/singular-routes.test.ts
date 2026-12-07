@@ -1,8 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeGog } from "./support/contacts.ts";
-import { gitFixture } from "./support/git-fixture.ts";
 import {
   parseJson,
   readNumber,
@@ -49,12 +48,6 @@ const singularRoutes: readonly RouteSpec[] = [
     identity: "wiki-personal.family.render",
   },
   {
-    fixtureName: "rename-plan",
-    removedRoute: ["renames", "plan"],
-    route: ["rename", "plan"],
-    identity: "wiki-personal.rename.plan",
-  },
-  {
     fixtureName: "note-check",
     removedRoute: ["notes", "check"],
     route: ["note", "check"],
@@ -72,18 +65,16 @@ const singularRoutes: readonly RouteSpec[] = [
     route: ["contact", "check"],
     identity: "wiki-personal.contact.check",
   },
-  {
-    fixtureName: "duplicate-check",
-    removedRoute: ["duplicates", "check"],
-    route: ["duplicate", "check"],
-    identity: "wiki-personal.duplicate.check",
-  },
-  {
-    fixtureName: "section-history",
-    removedRoute: ["sections", "history"],
-    route: ["section", "history"],
-    identity: "wiki-personal.section.history",
-  },
+];
+
+const retiredWave1Routes: readonly (readonly string[])[] = [
+  ["filing", "plan"],
+  ["freshness", "report"],
+  ["rename", "plan"],
+  ["section", "history"],
+  ["evidence", "check"],
+  ["duplicate", "check"],
+  ["status"],
 ];
 
 const cliPath = join(root, "src/cli.ts");
@@ -171,39 +162,8 @@ function makeFixtures() {
       "",
     ].join("\n"),
   });
-  const historyRoot = gitFixture("singular-route-history-");
-  const historyRecord = "wiki/me/robin.md";
-  mkdirSync(join(historyRoot, "wiki/me"), { recursive: true });
-  writeFileSync(
-    join(historyRoot, historyRecord),
-    '---\ntitle: "Robin"\nfamily: me\n---\n\n# Robin\n\n## Identity\n\nFirst.\n',
-  );
-  const commitEnv = {
-    ...process.env,
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_AUTHOR_NAME: "Fixture",
-    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-    GIT_COMMITTER_NAME: "Fixture",
-    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    GIT_AUTHOR_DATE: "2026-11-23T00:00:00Z",
-    GIT_COMMITTER_DATE: "2026-11-23T00:00:00Z",
-  };
-  for (const args of [
-    ["add", "--", historyRecord],
-    ["commit", "-q", "-m", "initial"],
-  ]) {
-    const ran = Bun.spawnSync(["git", ...args], {
-      cwd: historyRoot,
-      env: commitEnv,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    if (ran.exitCode !== 0)
-      throw new Error(`git ${args.join(" ")} failed: ${ran.stderr.toString()}`);
-  }
   const gog = fakeGog([{ id: "people/c100", name: "Ada Lovelace" }]);
-  return { wikiRoot, historyRoot, historyRecord, gog };
+  return { wikiRoot, gog };
 }
 
 function argsFor(
@@ -218,9 +178,7 @@ function argsFor(
     case "wiki-personal.family.render":
     case "wiki-personal.family.check":
     case "wiki-personal.family.drift":
-    case "wiki-personal.rename.plan":
     case "wiki-personal.note.check":
-    case "wiki-personal.duplicate.check":
       return { args: ["--wiki", fixtures.wikiRoot] };
     case "wiki-personal.record.find":
       return { args: ["--wiki", fixtures.wikiRoot, "--query", "Ada"] };
@@ -229,21 +187,12 @@ function argsFor(
         args: ["--wiki", fixtures.wikiRoot],
         env: { WIKI_GOG_PATH: fixtures.gog.path },
       };
-    case "wiki-personal.section.history":
-      return {
-        args: [
-          "--wiki",
-          fixtures.historyRoot,
-          "--record",
-          fixtures.historyRecord,
-        ],
-      };
     default:
       throw new Error(`Unexpected route: ${spec.identity}`);
   }
 }
 
-test("all 10 singular routes succeed and all 10 removed routes are declined as unknown commands", () => {
+test("all 7 active singular routes succeed and removed and retired routes are declined as unknown commands", () => {
   const fixtures = makeFixtures();
 
   for (const spec of singularRoutes) {
@@ -292,9 +241,19 @@ test("all 10 singular routes succeed and all 10 removed routes are declined as u
     expect(removedMeta.outcome).toBe("refused");
     expect(removedMeta.exitCode).toBe(2);
   }
+
+  for (const retiredRoute of retiredWave1Routes) {
+    const retiredJson = runCli([...retiredRoute, "--json"]);
+    expect({ route: retiredRoute, exitCode: retiredJson.exitCode }).toEqual({
+      route: retiredRoute,
+      exitCode: 2,
+    });
+    const retiredMeta = readEnvelopeResult(retiredJson.stdout);
+    expect(retiredMeta.causeCode).toBe("USAGE_UNKNOWN_COMMAND");
+  }
 });
 
-test("help and discovery list 21 commands with no removed route or identity, and removed route --help has no Renamed to line", () => {
+test("help and discovery list 14 commands with no removed route or identity, and removed route --help has no Renamed to line", () => {
   const help = runCli(["--help"]);
   expect(help.exitCode).toBe(0);
   expect(help.stderr).toBe("");
@@ -328,7 +287,7 @@ test("help and discovery list 21 commands with no removed route or identity, and
   const declaredCommands = commands.filter(
     (item) => item.route.length > 0 && !item.route[0]?.startsWith("--"),
   );
-  expect(declaredCommands).toHaveLength(21);
+  expect(declaredCommands).toHaveLength(14);
 
   for (const spec of singularRoutes) {
     const removedIdentity = `wiki-personal.${spec.removedRoute.join(".")}`;

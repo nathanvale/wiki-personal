@@ -1,12 +1,10 @@
 import type { FamilyTable } from "agent-wiki-core/family";
-import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
-import { contactSourcesOf } from "../shared/contact-note-sources.ts";
-import type { Ledgers, Source } from "../shared/ledgers.ts";
 import { normalized } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
+import { contactSourcesOf } from "../shared/contact-note-sources.ts";
+import { requireUnfiledFolder } from "../shared/unfiled-folder.ts";
 
 export type MatchedOn =
-  | "source"
   | "contact-source"
   | "record-id"
   | "title"
@@ -20,19 +18,9 @@ export type Found = {
   readonly query: string;
   readonly answer: "none" | "one" | "several";
   readonly matches: readonly Match[];
-  readonly missingNotes: readonly string[];
-  readonly sourceLedger: "read" | "missing" | "invalid";
 };
 
 type Hit = readonly [path: string, on: MatchedOn];
-
-function names(source: Source, query: string): boolean {
-  return (
-    source.locator === query ||
-    source.locator === `gmail-message:${query}` ||
-    source.fingerprint === query
-  );
-}
 
 function exactHits(note: Note, query: string, wanted: string): Hit[] {
   const hits: Hit[] = [];
@@ -63,7 +51,6 @@ function answerOf(matches: number): Found["answer"] {
 
 export function findMatches(
   notes: readonly Note[],
-  ledgers: Ledgers,
   query: string,
   table: FamilyTable,
   filedOnly = false,
@@ -77,22 +64,10 @@ export function findMatches(
   const inScope = (path: string) =>
     !filedOnly || !path.startsWith(unfiled.folder);
   const candidates = notes.filter((note) => inScope(note.path));
-  const existing = new Set(candidates.map((note) => note.path));
-  const listed =
-    ledgers.status === "read"
-      ? ledgers.sources
-          .filter((source) => names(source, asTyped))
-          .flatMap((source) => source.notePaths)
-          .filter(inScope)
-      : [];
-  const exact: Hit[] = [
-    ...listed
-      .filter((path) => existing.has(path))
-      .map((path): Hit => [path, "source"]),
-    ...(wanted === ""
+  const exact: Hit[] =
+    wanted === ""
       ? []
-      : candidates.flatMap((note) => exactHits(note, asTyped, wanted))),
-  ];
+      : candidates.flatMap((note) => exactHits(note, asTyped, wanted));
   const hits =
     exact.length > 0 || wanted === "" ? exact : partialHits(candidates, wanted);
   const paths = [...new Set(hits.map(([path]) => path))].sort();
@@ -107,10 +82,6 @@ export function findMatches(
           ...new Set(hits.filter(([hit]) => hit === path).map(([, on]) => on)),
         ],
       })),
-      missingNotes: [
-        ...new Set(listed.filter((path) => !existing.has(path))),
-      ].sort(),
-      sourceLedger: ledgers.status,
     },
   };
 }

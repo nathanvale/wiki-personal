@@ -4,7 +4,7 @@ export function fieldsOf(value: unknown): Record<string, unknown> | null {
   return isMap ? Object.fromEntries(Object.entries(value)) : null;
 }
 
-export function nonEmpty(value: unknown): string | null {
+function nonEmpty(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
@@ -20,7 +20,7 @@ export function texts(value: unknown): string[] {
   });
 }
 
-export function utcDay(date: Date): string {
+function utcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
@@ -29,9 +29,4 @@ export function isoDate(value: unknown): string | null {
   if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const real = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(real.getTime()) && utcDay(real) === date ? date : null;
-}
-
-export function dateProperty(value: unknown): string | null {
-  if (value instanceof Date) return isoDate(utcDay(value));
-  return isoDate(nonBlank(value));
 }

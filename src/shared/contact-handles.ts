@@ -4,7 +4,7 @@ function uniqueStrings(items: readonly string[]): string[] {
   return [...new Set(items)];
 }
 
-export function googleContactSources(value: unknown): string[] {
+function googleContactSources(value: unknown): string[] {
   return texts(value)
     .map((item) => item.trim())
     .map((item) => (item.includes(":") ? item : `google:${item}`));

@@ -5,9 +5,10 @@ import { isAbsolute, join } from "node:path";
 import { insideFolder } from "../scripts/test-run.ts";
 import { applyArgs, crashCase } from "./support/note-name-crash.ts";
 import { rewriteHeavyScenario } from "./support/note-name-crash-scenarios.ts";
-import { cli } from "./support/status-fixture.ts";
 import { testFolder } from "./support/test-folder.ts";
 import { root, wiki } from "./support/wiki.ts";
+
+const cli = join(root, "src/cli.ts");
 
 function homeWikiStatePath(homeFolder: string): string {
   return join(homeFolder, ".local", "state", "my-agent-dojo", "wiki-personal");
@@ -108,7 +109,7 @@ test("inspect and changing commands under the test runner environment write stat
   const inspectCommands: readonly (readonly string[])[] = [
     ["note", "check", "--wiki", root],
     ["family", "check", "--wiki", root],
-    ["status"],
+    ["state", "report"],
   ];
   withFakeHome(isolatedHome, () => {
     for (const args of inspectCommands) {

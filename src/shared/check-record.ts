@@ -1,18 +1,30 @@
-import { checkNote } from "agent-wiki-core/family";
-import type {
-  Family,
-  FamilyTable,
-  Finding as CoreFinding,
-} from "agent-wiki-core/family";
-import { folderOf, sectionsOf } from "agent-wiki-core/notes";
+import type { Family, FamilyTable } from "agent-wiki-core/family";
+import { sectionsOf } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
-import { isoDate } from "./ledgers.ts";
-import {
-  assessmentWords,
-  noteRules,
-  provenanceLabels,
-  relationshipClaimLimit,
-} from "./wiki-rules.ts";
+import { isoDate } from "./values.ts";
+
+const provenanceLabels: readonly string[] = [
+  "Confirmed fact",
+  "Nathan's report",
+  "Approved interpretation",
+];
+
+const relationshipClaimLimit = 3;
+
+const assessmentWords: readonly string[] = [
+  "big five",
+  "openness",
+  "conscientiousness",
+  "extraversion",
+  "extroversion",
+  "agreeableness",
+  "neuroticism",
+  "percentile",
+  "myers-briggs",
+  "mbti",
+  "enneagram",
+  "attachment style",
+];
 
 type EvidenceFindingKind =
   | "fact-without-link"
@@ -28,8 +40,6 @@ export type EvidenceFinding = {
   readonly kind: EvidenceFindingKind;
   readonly detail: string;
 };
-
-export type RecordFinding = CoreFinding | EvidenceFinding;
 
 const link = /\]\([^)]+\)|\[\[[^\]]+\]\]/;
 const guarded = ["context", "facts", "current relationship context"];
@@ -170,12 +180,4 @@ export function recordEvidenceFindings(
     ...wordingFindings(note, sections),
     ...evidenceFindings(note, sections.get("evidence"), folder, table),
   ];
-}
-
-export function checkRecord(note: Note, table: FamilyTable): RecordFinding[] {
-  const folder = folderOf(note.path);
-  const evidence = recordEvidenceFindings(note, folder, table);
-  if (table.unfiledFolder !== null && folder === table.unfiledFolder)
-    return evidence;
-  return [...checkNote(note, table, { noteRules }), ...evidence];
 }

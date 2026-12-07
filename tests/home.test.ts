@@ -57,13 +57,11 @@ test("the empty home passes every wiki check with no findings", () => {
   for (const command of [
     ["family", "check"],
     ["family", "drift"],
-    ["evidence", "check"],
-    ["duplicate", "check"],
     ["note", "check"],
   ] as const) {
     const { exitCode, envelope } = wiki(...command, "--wiki", root);
     const data = envelopeData(envelope);
-    const findings = data["findings"] ?? data["duplicates"];
+    const findings = data["findings"];
     expect({ command, exitCode, findings }).toEqual({
       command,
       exitCode: 0,

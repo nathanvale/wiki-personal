@@ -7,7 +7,7 @@ Source packet: `/Users/nathanvale/code/scratch/claude-obsidian-pilot`
 ```sh
 bun install --frozen-lockfile
 bun run start -- --help
-bun run start -- status
+bun run start -- state report
 bun run check
 ```
 
@@ -28,21 +28,23 @@ A command gets an add-on's capability only when `installedAddons` in
 
 ## Wiki commands
 
-Every command only reads the wiki. `<wiki root>` is the folder that has the `wiki/` folder inside it.
+`<wiki root>` is the folder that has the `wiki/` folder inside it.
 
 ```sh
 bun run start family list --wiki <wiki root>
 bun run start family render --wiki <wiki root> --json
 bun run start family check --wiki <wiki root>
 bun run start family drift --wiki <wiki root>
-bun run start rename plan --wiki <wiki root>
-bun run start duplicate check --wiki <wiki root>
-bun run start record find --wiki <wiki root> --query <name, ID or source> [--filed-only]
-bun run start evidence check --wiki <wiki root>
-bun run start freshness report --wiki <wiki root> --engine <engine script> [--as-of <date>] [--within <days>]
-bun run start section history --wiki <wiki root> --record <record path>
-bun run start filing plan --wiki <wiki root> --record <inbox note> --family <family> [--title "First Last"]
+bun run start family example --wiki <wiki root> --family <family>
+bun run start note check --wiki <wiki root> --record <record path>
+bun run start note create --wiki <wiki root> --family <family> --title <title>
+bun run start note file --wiki <wiki root> --record <inbox note> --family <family>
+bun run start state report
+bun run start record find --wiki <wiki root> --query <name, ID or contact source> [--filed-only]
+bun run start note-name plan --wiki <wiki root>
+bun run start note-name apply --wiki <wiki root>
+bun run start contact check --wiki <wiki root>
 bun run start inbox shortlist --wiki <wiki root> [--person-cards]
 ```
 
-`freshness report` runs the engine with `python3` from the path. `section history` reads git history: for each section of one record, when it was added, when it last changed and how many times; it needs at least 3 commits over 30 days before it calls a section untouched. `GLOSSARY.md` owns this CLI's words.
+`family check` runs the core note contract, heading, variant and note-name checks together with this wiki's evidence and duplicate rules. `GLOSSARY.md` owns this CLI's words.
