@@ -179,7 +179,13 @@ function statusCommand(state?: StateAddon) {
 
 const repoRoot = resolve(import.meta.dirname, "..");
 
-const readOnlyCommands = [
+const coreOptions = {
+  repoRoot,
+  environment: process.env,
+  noteRules,
+} as const;
+
+const localReadOnlyCommands = [
   renamePlan,
   ...filingCommands,
   evidenceCheck,
@@ -188,24 +194,24 @@ const readOnlyCommands = [
   recordFind,
   sectionHistoryCommand,
   inboxShortlistCommand,
-  ...wikiCoreFor("wiki-personal", {
-    repoRoot,
-    environment: process.env,
-    noteRules,
-  }),
   contactCheckCommand,
 ] as const;
 
 export const commands = [
   statusCommand(),
-  ...readOnlyCommands,
+  ...localReadOnlyCommands,
+  ...wikiCoreFor("wiki-personal", coreOptions),
   noteNamePlanFor(),
 ] as const;
 
 export function commandsFor(state: StateAddon) {
   return [
     statusCommand(state),
-    ...readOnlyCommands,
+    ...localReadOnlyCommands,
+    ...wikiCoreFor("wiki-personal", {
+      ...coreOptions,
+      state,
+    }),
     noteNamePlanFor(state),
     noteNameApplyFor(state),
   ] as const;
