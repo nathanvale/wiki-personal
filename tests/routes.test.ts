@@ -1,17 +1,23 @@
 import { expect, test } from "bun:test";
-import { wikiCoreFor } from "agent-wiki-core/commands";
+import { stateAddon } from "agent-cli-kernel/addons/state";
+import { stateReportIdentity, wikiCoreFor } from "agent-wiki-core/commands";
 import { canonicalRoutes, routeName } from "../src/shared/routes.ts";
 import {
   readObject,
   readObjectArray,
   readStringArray,
 } from "./support/json.ts";
+import { testFolder } from "./support/test-folder.ts";
 import { envelopeData, root, wiki } from "./support/wiki.ts";
 
 const coreMountedRoutes = new Set(
   wikiCoreFor("wiki-personal", {
     repoRoot: root,
     environment: process.env,
+    state: stateAddon({
+      root: testFolder("routes-state-"),
+      report: stateReportIdentity("wiki-personal"),
+    }),
   }).map((command) => command.route.join(" ")),
 );
 
@@ -61,7 +67,9 @@ test("canonicalRoutes matches every route this repository mounts on the CLI and 
     .map((route) => route.join(" "))
     .sort();
   expect(new Set(listed).size).toBe(keys.length);
-  expect(coreMountedRoutes.size).toBe(6);
+  expect(coreMountedRoutes.size).toBe(9);
+  for (const expected of ["note create", "note file", "state report"])
+    expect(coreMountedRoutes).toContain(expected);
   for (const route of coreMountedRoutes) expect(listed).not.toContain(route);
   expect(listed).toEqual([...expectedLocalRoutes]);
   expect(discoveredLocalRoutes()).toEqual(listed);

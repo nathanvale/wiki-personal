@@ -7,7 +7,7 @@ import { stateAddon } from "agent-cli-kernel/addons/state";
 import { commandsFor } from "./commands.ts";
 import { useContactsEnvironment } from "./contact/gog.ts";
 import { wikiCauses } from "./shared/causes.ts";
-import { usePathParser } from "agent-wiki-core/commands";
+import { stateReportIdentity, usePathParser } from "agent-wiki-core/commands";
 
 function resolveStateRoot(): string {
   const xdg = process.env.XDG_STATE_HOME;
@@ -21,7 +21,7 @@ function resolveStateRoot(): string {
 const argv = process.argv.slice(2);
 const state = stateAddon({
   root: resolveStateRoot(),
-  report: "wiki-personal.status",
+  report: stateReportIdentity("wiki-personal"),
 });
 const contract = contractFor({
   cli: "wiki-personal",
