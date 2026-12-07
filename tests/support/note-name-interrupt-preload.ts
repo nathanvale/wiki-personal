@@ -7,9 +7,9 @@ export const pausePointEnvVar = "NOTE_NAME_INTERRUPT_PAUSE_AT";
 export const readyMarker = "NOTE_NAME_INTERRUPT_READY\n";
 export const preloadPath = import.meta.path;
 
-const markdownFilesFilter = /agent-wiki-core\/src\/shared\/markdown-files\.ts$/;
-const renameImportPattern = /\brenameSync,/;
-const nodeFsImportEnd = 'from "node:fs";';
+const markdownFilesFilter =
+  /agent-wiki-core\/src\/shared\/wiki-write-move\.ts$/;
+const renameImportPattern = /import \{ renameSync \} from "node:fs";/;
 
 function pauseConditionSource(pausePoint: InterruptPausePoint): string {
   if (pausePoint === "stage") {
@@ -22,13 +22,13 @@ function instrumentMarkdownFiles(
   source: string,
   pausePoint: InterruptPausePoint,
 ): string {
-  if (!renameImportPattern.test(source) || !source.includes(nodeFsImportEnd)) {
+  if (!renameImportPattern.test(source)) {
     throw new Error(
-      "Interrupt preload could not find renameSync import in markdown-files.ts.",
+      "Interrupt preload could not find renameSync import in wiki-write-move.ts.",
     );
   }
   const wrapper = [
-    nodeFsImportEnd,
+    'import { renameSync as __realRenameSync, writeSync as __interruptWriteSync } from "node:fs";',
     "function renameSync(oldPath: Parameters<typeof __realRenameSync>[0], newPath: Parameters<typeof __realRenameSync>[1]): void {",
     "  __realRenameSync(oldPath, newPath);",
     `  if (${pauseConditionSource(pausePoint)}) {`,
@@ -37,12 +37,7 @@ function instrumentMarkdownFiles(
     "  }",
     "}",
   ].join("\n");
-  return source
-    .replace(
-      renameImportPattern,
-      "renameSync as __realRenameSync, writeSync as __interruptWriteSync,",
-    )
-    .replace(nodeFsImportEnd, wrapper);
+  return source.replace(renameImportPattern, wrapper);
 }
 
 const configuredPausePoint = process.env[pausePointEnvVar];

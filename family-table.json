@@ -21,8 +21,7 @@
       "folder": "wiki/projects/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -47,8 +46,7 @@
       "folder": "wiki/products/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -78,10 +76,7 @@
       "folder": "wiki/people/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" },
-        { "name": "aliases", "value": "[]" },
-        { "name": "contact_sources", "value": "[]" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -116,10 +111,7 @@
       "folder": "wiki/me/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" },
-        { "name": "aliases", "value": "[]" },
-        { "name": "contact_sources", "value": "[]" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -204,10 +196,7 @@
       "folder": "wiki/organizations/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" },
-        { "name": "aliases", "value": "[]" },
-        { "name": "contact_sources", "value": "[]" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -237,9 +226,7 @@
       "folder": "wiki/pets/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" },
-        { "name": "aliases", "value": "[]" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -274,9 +261,7 @@
       "folder": "wiki/places/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" },
-        { "name": "aliases", "value": "[]" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": [
         {
@@ -306,8 +291,7 @@
       "folder": "wiki/systems/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": []
     },
@@ -316,8 +300,7 @@
       "folder": "wiki/reference/",
       "familyFields": [
         { "name": "status", "value": "active" },
-        { "name": "updated", "value": "\"{{date}}\"" },
-        { "name": "record_id", "value": "\"\"" }
+        { "name": "updated", "value": "\"{{date}}\"" }
       ],
       "headings": []
     },

@@ -346,9 +346,10 @@ test("help and discovery list 18 commands with no removed route or identity, and
     expect(help.stdout).not.toContain(spec.removedRoute.join(" "));
 
     const removedHelp = runCli([...spec.removedRoute, "--help"]);
-    expect(removedHelp.stderr).toBe("");
+    expect(removedHelp.exitCode).toBe(2);
+    expect(removedHelp.stderr).toContain("USAGE_UNKNOWN_COMMAND");
     expect(removedHelp.stdout).not.toContain("Renamed to");
-    expect(removedHelp.stdout).toBe(help.stdout);
+    expect(removedHelp.stderr).not.toContain("Renamed to");
   }
 });
 

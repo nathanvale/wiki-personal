@@ -70,7 +70,7 @@ test("P0: note-name plan refuses a blocking non-folder parent and applyMovesOnDi
     applyMovesOnDisk(fixture, [
       { from: "wiki/reference/old.md", to: "wiki/research/moved-note.md" },
     ]),
-  ).toThrow(/EEXIST|ENOTDIR/);
+  ).toThrow(/has non-folder ancestor|EEXIST|ENOTDIR/);
   expect(existsSync(join(fixture, "wiki/reference/old.md"))).toBe(true);
   expect(readFileSync(join(fixture, "wiki/reference/old.md"), "utf8")).toBe(
     originalContent,
