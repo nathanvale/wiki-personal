@@ -6,9 +6,6 @@ created: "{{date}}"
 tags: [vault-pilot]
 status: active
 updated: "{{date}}"
-record_id: ""
-aliases: []
-contact_sources: []
 ---
 
 # {{title}}

@@ -62,7 +62,7 @@ function record(
   ].join("\n");
 }
 
-test("person, me and organization templates each carry every contact base field", () => {
+test("person, me and organization templates omit reserved optional base fields while carrying family fields", () => {
   const rendered = templates();
   for (const family of ["person", "me", "organization"]) {
     const lines = (rendered[`templates/${family}.md`] ?? "").split("\n");
@@ -70,8 +70,10 @@ test("person, me and organization templates each carry every contact base field"
       expect({ family, field, present: lines.includes(field) }).toEqual({
         family,
         field,
-        present: true,
+        present: false,
       });
+    expect(lines).toContain("status: active");
+    expect(lines).toContain('updated: "{{date}}"');
   }
 });
 

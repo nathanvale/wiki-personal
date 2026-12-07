@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { applyMovesOnDisk } from "agent-wiki-core/notes";
 import {
@@ -19,17 +19,23 @@ test("coreApplyMovesStagePath matches the real stage file created on disk by cor
   expect(kept.kind).toBe("kept");
   if (kept.kind !== "kept") return;
 
-  const blockerDir = join(wikiRoot, to);
-  mkdirSync(blockerDir, { recursive: true });
-  writeFileSync(join(blockerDir, "blocker.txt"), "blocks rename\n");
+  let renameCalls = 0;
+  expect(() =>
+    applyMovesOnDisk(wikiRoot, [{ from, to }], {
+      rename(oldPath, newPath) {
+        renameCalls += 1;
+        if (renameCalls === 1) {
+          renameSync(oldPath, newPath);
+          return;
+        }
+        throw new Error("Simulated destination rename failure.");
+      },
+    }),
+  ).toThrow("Simulated destination rename failure.");
 
-  expect(() => applyMovesOnDisk(wikiRoot, [{ from, to }])).toThrow(
-    /EISDIR|ENOTEMPTY|EEXIST/,
+  const remaining = readdirSync(join(wikiRoot, "wiki/people")).map(
+    (entry) => `wiki/people/${entry}`,
   );
-
-  const remaining = readdirSync(join(wikiRoot, "wiki/people"))
-    .filter((entry) => entry !== "new-name.md")
-    .map((entry) => `wiki/people/${entry}`);
   const expectedStagePath = coreApplyMovesStagePath(from, to);
   expect(remaining).toEqual([expectedStagePath]);
 

@@ -221,7 +221,6 @@ test("filing plan on a family without variants matches main 987acce byte-for-byt
             familyFields: [
               { name: "status", value: "active" },
               { name: "updated", value: '"{{date}}"' },
-              { name: "record_id", value: '""' },
             ],
             headings: [
               { name: "Context", hint: "Context hint.", optional: false },

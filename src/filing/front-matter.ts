@@ -229,6 +229,10 @@ type FrontMatterOptions = {
   readonly summary: string | null;
 };
 
+const aliasFamilies = new Set(["person", "me", "organization", "pet", "place"]);
+
+const contactSourceFamilies = new Set(["person", "me", "organization"]);
+
 function renderFamilyField(
   field: FamilyField,
   options: FrontMatterOptions,
@@ -238,15 +242,34 @@ function renderFamilyField(
       return `status: ${options.status}`;
     case "updated":
       return `updated: "${options.today}"`;
-    case "record_id":
-      return formatRecordId(options.recordId);
-    case "aliases":
-      return `aliases: [${options.aliases.map((item) => JSON.stringify(item)).join(", ")}]`;
-    case "contact_sources":
-      return `contact_sources: [${options.contactSources.map((item) => JSON.stringify(item)).join(", ")}]`;
     default:
-      return `${field.name}: ${field.value}`;
+      return `${field.name}: ${field.value ?? ""}`;
   }
+}
+
+function optionalBaseFieldLines(
+  options: FrontMatterOptions,
+): readonly string[] {
+  const familyName = options.family.family;
+  const lines: string[] = [];
+  if (familyName !== "research" || options.recordId !== null) {
+    lines.push(formatRecordId(options.recordId));
+  }
+  if (aliasFamilies.has(familyName) || options.aliases.length > 0) {
+    lines.push(
+      `aliases: [${options.aliases.map((item) => JSON.stringify(item)).join(", ")}]`,
+    );
+  }
+  if (
+    contactSourceFamilies.has(familyName) ||
+    options.family.contactBase === true ||
+    options.contactSources.length > 0
+  ) {
+    lines.push(
+      `contact_sources: [${options.contactSources.map((item) => JSON.stringify(item)).join(", ")}]`,
+    );
+  }
+  return lines;
 }
 
 function baseHeaderLinesMirroringUnexportedCoreOrder(
@@ -273,6 +296,7 @@ export function buildFrontMatter(options: FrontMatterOptions): string {
     ...options.family.familyFields.map((field) =>
       renderFamilyField(field, options),
     ),
+    ...optionalBaseFieldLines(options),
     "---",
   ];
   return lines.join("\n");

@@ -19,8 +19,8 @@
     "format": "biome format --write ."
   },
   "dependencies": {
-    "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#64e0faa68197d701c36444dc10335408684e6514",
-    "agent-wiki-core": "github:nathanvale/agent-wiki-core#a593495507300ebdbd81d891cef03041deb290fc",
+    "agent-cli-kernel": "github:nathanvale/agent-cli-kernel#efcd61187982f96af9abf128fb84ff2f9f66eb3e",
+    "agent-wiki-core": "github:nathanvale/agent-wiki-core#5f4371396547cbeee8e04b6248fbeac35192a6d3",
     "rumdl": "0.3.5"
   },
   "devDependencies": {
