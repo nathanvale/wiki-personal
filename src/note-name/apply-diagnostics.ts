@@ -81,7 +81,7 @@ export function noteNameApplyDiagnosticsFor(
         "note-name.apply.unconfirmed",
         {
           command: route,
-          outcome: "failed",
+          outcome: "unconfirmed",
           causeCode,
           transactionState,
           putBack,
