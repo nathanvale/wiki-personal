@@ -17,6 +17,7 @@ import {
   wikiStations,
   withWikiRoot,
 } from "agent-wiki-core/commands";
+import { noteNameApplyDiagnosticsFor } from "./apply-diagnostics.ts";
 import {
   encodeApplyRecord,
   keepOriginals,
@@ -190,7 +191,7 @@ export function noteNameApplyFor(state: StateAddon) {
     summary:
       "Apply planned note name changes and rewrite relative links, startup.md routes and replaced_by values.",
     input: wikiInput,
-    capabilities: {},
+    capabilities: { diagnostics: true },
     effectClass: "repository-local",
     effects: ["note.move", "note.rewrite"],
     ifNoResult: state.descriptor.ifNoResult,
@@ -327,125 +328,167 @@ export function noteNameApplyFor(state: StateAddon) {
       }),
     ],
     run: async (input, context) => {
-      const prepared = await withWikiRoot(input["--wiki"], async (wikiRoot) => {
-        const canonical = canonicalWikiRoot(wikiRoot);
-        const unfinished = await findUnfinishedNoteName(state, canonical);
-        if (unfinished !== null && !unfinished.restored) {
-          return {
-            kind: "refused" as const,
-            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED" as const,
-            message: formatUnresolvedMessage(unfinished),
-          };
+      const diag = noteNameApplyDiagnosticsFor(context.diagnostics, applyRoute);
+      try {
+        const prepared = await withWikiRoot(
+          input["--wiki"],
+          async (wikiRoot) => {
+            const canonical = canonicalWikiRoot(wikiRoot);
+            const unfinished = await findUnfinishedNoteName(state, canonical);
+            if (unfinished !== null && !unfinished.restored) {
+              return {
+                kind: "refused" as const,
+                causeCode: "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED" as const,
+                message: formatUnresolvedMessage(unfinished),
+              };
+            }
+            const planned = planNoteNames(wikiRoot);
+            if (planned.kind === "refused") return planned;
+            return {
+              kind: "ready" as const,
+              wikiRoot,
+              canonical,
+              unfinished,
+              planned,
+            };
+          },
+        );
+        if (!prepared.ok) {
+          const station = preconditionUnmet(applyIdentity);
+          diag.refused(station.causeCode, "wiki-root");
+          return context.result(station, prepared.refusal);
         }
-        const planned = planNoteNames(wikiRoot);
-        if (planned.kind === "refused") return planned;
-        return {
-          kind: "ready" as const,
-          wikiRoot,
-          canonical,
-          unfinished,
-          planned,
-        };
-      });
-      if (!prepared.ok)
-        return context.result(
-          preconditionUnmet(applyIdentity),
-          prepared.refusal,
-        );
-      if (prepared.value.kind === "refused") {
-        return context.result(
-          {
-            commandIdentity: applyIdentity,
-            causeCode: prepared.value.causeCode,
-          },
-          refused(prepared.value.message),
-        );
-      }
-      const { wikiRoot, canonical, unfinished, planned } = prepared.value;
-      const kept = keepOriginals(wikiRoot, planned.moves, planned.fileUpdates);
-      if (kept.kind === "failed") {
-        return context.result(
-          {
-            commandIdentity: applyIdentity,
-            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
-          },
-          refused(kept.message),
-        );
-      }
-      const record = kept.record;
-      const changeCount = planned.moves.length + planned.rewrites.length;
-      const work: ApplyWork = {
-        effects: { kind: "not-started" },
-        putBack: false,
-      };
-      const outcome = await state.transaction(
-        context.state,
-        {
-          command: applyIdentity,
-          scope: { resources: [{ resource: "wiki", key: canonical }] },
-          revisions: encodeApplyRecord(record),
-          facts: {
-            wikiRoot: canonical,
-            moves: planned.moves.length,
-            rewrites: planned.rewrites.length,
-          },
-          ...(unfinished === null ? {} : { supersedeUnresolved: true }),
-        },
-        (transaction) =>
-          runApplyWork(transaction, wikiRoot, planned, record, work),
-      );
-      if (outcome.kind !== "ran") {
-        const blocked = await refusalForBlockedOutcome(
-          state,
-          canonical,
-          outcome.kind,
-        );
-        return context.result(
-          { commandIdentity: applyIdentity, causeCode: blocked.causeCode },
-          refused(blocked.message),
-        );
-      }
-      const stateKind = outcome.proof.transactionState;
-      if (stateKind === "completed") {
-        removeKeptOriginals(wikiRoot);
-        return context.result(
-          {
-            commandIdentity: applyIdentity,
-            causeCode: "SUCCESS_COMPLETED" satisfies keyof typeof commonCauses,
-          },
-          {
-            message: completedMessage(planned),
-            data: {
-              moves: planned.moves,
-              rewrites: planned.rewrites,
-              changeCount,
+        if (prepared.value.kind === "refused") {
+          diag.refused(
+            prepared.value.causeCode,
+            prepared.value.causeCode === "DOMAIN_NOTE_NAME_APPLY_UNRESOLVED"
+              ? "unresolved-case"
+              : "plan",
+          );
+          return context.result(
+            {
+              commandIdentity: applyIdentity,
+              causeCode: prepared.value.causeCode,
             },
+            refused(prepared.value.message),
+          );
+        }
+        const { wikiRoot, canonical, unfinished, planned } = prepared.value;
+        const kept = keepOriginals(
+          wikiRoot,
+          planned.moves,
+          planned.fileUpdates,
+        );
+        if (kept.kind === "failed") {
+          diag.refused("DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE", "keep-originals");
+          return context.result(
+            {
+              commandIdentity: applyIdentity,
+              causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
+            },
+            refused(kept.message),
+          );
+        }
+        const record = kept.record;
+        const changeCount = planned.moves.length + planned.rewrites.length;
+        const work: ApplyWork = {
+          effects: { kind: "not-started" },
+          putBack: false,
+        };
+        const outcome = await state.transaction(
+          context.state,
+          {
+            command: applyIdentity,
+            scope: { resources: [{ resource: "wiki", key: canonical }] },
+            revisions: encodeApplyRecord(record),
+            facts: {
+              wikiRoot: canonical,
+              moves: planned.moves.length,
+              rewrites: planned.rewrites.length,
+            },
+            ...(unfinished === null ? {} : { supersedeUnresolved: true }),
+          },
+          (transaction) =>
+            runApplyWork(transaction, wikiRoot, planned, record, work),
+        );
+        if (outcome.kind !== "ran") {
+          const blocked = await refusalForBlockedOutcome(
+            state,
+            canonical,
+            outcome.kind,
+          );
+          diag.refused(
+            blocked.causeCode,
+            outcome.kind === "held-lock"
+              ? "held-lock"
+              : outcome.kind === "unresolved-case"
+                ? "unresolved-case"
+                : "unavailable",
+          );
+          return context.result(
+            { commandIdentity: applyIdentity, causeCode: blocked.causeCode },
+            refused(blocked.message),
+          );
+        }
+        const stateKind = outcome.proof.transactionState;
+        if (stateKind === "completed") {
+          removeKeptOriginals(wikiRoot);
+          diag.completed(planned.moves.length, planned.rewrites.length);
+          return context.result(
+            {
+              commandIdentity: applyIdentity,
+              causeCode:
+                "SUCCESS_COMPLETED" satisfies keyof typeof commonCauses,
+            },
+            {
+              message: completedMessage(planned),
+              data: {
+                moves: planned.moves,
+                rewrites: planned.rewrites,
+                changeCount,
+              },
+              transaction: outcome.proof,
+            },
+          );
+        }
+        if (stateKind === "unchanged") {
+          diag.refused(
+            "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
+            "stopped-before-write",
+          );
+          return context.result(
+            {
+              commandIdentity: applyIdentity,
+              causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
+            },
+            refused(
+              `No ${applyRoute} effect started: a file changed after its original was kept. Run ${applyRoute} again.`,
+            ),
+          );
+        }
+        const causeCode = failedCauseFor(stateKind);
+        diag.unconfirmed(
+          causeCode,
+          stateKind,
+          work.putBack,
+          planned.moves.length,
+          planned.rewrites.length,
+        );
+        return context.result(
+          {
+            commandIdentity: applyIdentity,
+            causeCode,
+          },
+          {
+            message: failedMessage(stateKind, work),
+            data: null,
             transaction: outcome.proof,
           },
         );
+      } catch (error) {
+        diag.failed(error);
+        throw error;
       }
-      if (stateKind === "unchanged") {
-        return context.result(
-          {
-            commandIdentity: applyIdentity,
-            causeCode: "DOMAIN_NOTE_NAME_APPLY_UNAVAILABLE",
-          },
-          refused(
-            `No ${applyRoute} effect started: a file changed after its original was kept. Run ${applyRoute} again.`,
-          ),
-        );
-      }
-      return context.result(
-        {
-          commandIdentity: applyIdentity,
-          causeCode: failedCauseFor(stateKind),
-        },
-        {
-          message: failedMessage(stateKind, work),
-          data: null,
-          transaction: outcome.proof,
-        },
-      );
     },
   });
 }

@@ -14,7 +14,11 @@ import {
   readWikiMarkdownTexts,
 } from "agent-wiki-core/notes";
 import type { Note } from "agent-wiki-core/notes";
-import { expectedNotePath, noteTitle } from "agent-wiki-core/note-name";
+import {
+  checkNoteNameBytes,
+  expectedNotePath,
+  noteTitle,
+} from "agent-wiki-core/note-name";
 import {
   findStartupRoutes,
   startupRoutePrefix,
@@ -161,6 +165,7 @@ function rewriteReplacedByHeader(
 
 type CollectedTargets = {
   readonly emptyTitlePaths: readonly string[];
+  readonly oversizedDetails: readonly string[];
   readonly plannedPaths: ReadonlyMap<string, readonly string[]>;
   readonly plannedBaseNames: ReadonlyMap<string, readonly string[]>;
   readonly moves: NoteMove[];
@@ -183,6 +188,7 @@ function collectExpectedTargets(
   table: FamilyTable,
 ): CollectedTargets {
   const emptyTitlePaths: string[] = [];
+  const oversizedDetails: string[] = [];
   const plannedPaths = new Map<string, string[]>();
   const plannedBaseNames = new Map<string, string[]>();
   const moves: NoteMove[] = [];
@@ -203,6 +209,11 @@ function collectExpectedTargets(
       emptyTitlePaths.push(note.path);
       continue;
     }
+    const sizeCheck = checkNoteNameBytes(expectedPath);
+    if (!sizeCheck.ok) {
+      oversizedDetails.push(`${note.path}: ${sizeCheck.repair}`);
+      continue;
+    }
     const expectedBase = posix.basename(expectedPath);
     pushGrouped(plannedPaths, expectedPath, note.path);
     pushGrouped(plannedBaseNames, expectedBase, note.path);
@@ -217,6 +228,7 @@ function collectExpectedTargets(
   moves.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
   return {
     emptyTitlePaths,
+    oversizedDetails,
     plannedPaths,
     plannedBaseNames,
     moves,
@@ -425,6 +437,13 @@ export function planNoteNames(wikiRoot: string): NoteNamePlanResult {
       kind: "refused",
       causeCode: "DOMAIN_NOTE_NAME_TITLE_EMPTY",
       message: `Title gives an empty slug for: ${collected.emptyTitlePaths.join(", ")}.`,
+    };
+  }
+  if (collected.oversizedDetails.length > 0) {
+    return {
+      kind: "refused",
+      causeCode: preconditionCause,
+      message: collected.oversizedDetails.join(" "),
     };
   }
   const collisions = findCollisions(wikiRoot, collected);
