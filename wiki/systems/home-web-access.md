@@ -121,7 +121,8 @@ Read on 9 December 2026, about 14:55 AEDT:
   to match it.
 - On the router: dnsmasq records `cname=ha.nathanvale.com,mini.home.arpa`,
   `host-record=mini.home.arpa,192.168.1.100` and
-  `host-record=ha.home.arpa,192.168.1.100`.
+  `host-record=ha.home.arpa,192.168.1.100`, read the same way as the drift
+  check in [Home Networking](home-networking.md).
 - Public DNS and the 302 redirect to Cloudflare Access, from Home-Private.
 - Design history and the 23 October and 9 December changes are in Nathan's
   vault note "Home web access", used here as reference only.

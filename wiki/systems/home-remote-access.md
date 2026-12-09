@@ -25,27 +25,31 @@ the home ISP, not Mullvad.
 | Server | UniFi "WireGuard Server 1" on the router |
 | Listens on | The router's ISP address (Internet 1, `ppp0`), UDP port 51820 |
 | Tunnel network | `192.168.2.0/24`, router at `192.168.2.1` |
-| DNS given to peers | The router, so `ha.nathanvale.com` resolves to the Mac Mini privately |
+| DNS given to clients | The router, so `ha.nathanvale.com` resolves to the Mac Mini privately |
 | Firewall zone | VPN: can reach Home, cannot reach Home-Private or Home-Torrent |
 
-## Peers
+## Remote access clients
 
-| Peer name in UniFi | Tunnel address |
+Each device is a **Remote Access Client** in the vpn-setup glossary.
+
+| Client name in UniFi | Tunnel address |
 | --- | --- |
 | Nathan MacBook 2026-12 | `192.168.2.5` |
 | Nathan iPhone 18 2026-12b | `192.168.2.7` |
 
-Each peer's private key lives only on that device, in the WireGuard app. One
+Each client's private key lives only on that device, in the WireGuard app. One
 key per device: two devices on one key knock each other off the tunnel.
 
 Both keys were replaced on 9 December 2026 after screenshots showed the old
-ones; the old peers (`192.168.2.2`, `192.168.2.3`, `192.168.2.4`) and an
+ones; the old clients (`192.168.2.2`, `192.168.2.3`, `192.168.2.4`) and an
 unused new one (`192.168.2.6`) were removed.
 
 ## Profiles
 
-A device can hold more than one tunnel setup (a profile) for its peer. Only one
-runs at a time.
+A **Remote Access Profile** is one tunnel setup on a device; a device can hold
+more than one, and only one runs at a time. The WireGuard app labels them
+"Reach home" (the **Reach-Home Profile**) and "All via home" (the
+**All-Via-Home Profile**).
 
 | Profile | Carries | Runs | Devices |
 | --- | --- | --- | --- |
@@ -72,14 +76,15 @@ Reach home gives no privacy away from home. On Wi-Fi Nathan does not trust,
 connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Reach
 home (iOS runs one VPN at a time), so the Mini is out of reach until he
 disconnects it. The router cannot send
-remote access peers out through Mullvad: in UniFi Network 11.1.61 a
+remote access clients out through Mullvad: in UniFi Network 11.1.61 a
 policy-based route takes only home networks or devices as its source, not
 WireGuard Server 1
 ([vpn-setup#17](https://github.com/nathanvale/vpn-setup/issues/17)).
 
 ## Mullvad app
 
-The Mullvad VPN app on the iPhone is for Wi-Fi Nathan does not trust. It uses
+The Mullvad VPN app on the iPhone is its **Provider App**, for an **Untrusted
+Network** such as café or hotel Wi-Fi. It uses
 the same Mullvad account as the router; Mullvad lists the phone as the device
 "Cute Ghost". It stays disconnected at home.
 
@@ -132,8 +137,8 @@ down or the ISP address is unreachable.
    Drive bin) after importing.
 5. Away from home Wi-Fi, turn the tunnel on and open
    `https://ha.nathanvale.com`. It should open without the Google login.
-6. Add the device to the peer table above. The drift check expects the number
-   of peers to match this table, so it will report drift until both agree.
+6. Add the device to the client table above. The drift check expects the number
+   of clients to match this table, so it will report drift until both agree.
 
 ### Replace a device's key
 
@@ -160,7 +165,7 @@ Wi-Fi, Home-Private, Use Connectivity Assist off. After that the check passed
 ## Evidence
 
 Read from the live router on 9 December 2026: the WireGuard server config with
-keys removed (port, tunnel address, peer names and addresses) and
+keys removed (port, tunnel address, client names and addresses) and
 `ip -br addr show wgsrv1`. Tailscale state from `tailscale status --json` on
 the Mini, same day.
 
@@ -174,5 +179,5 @@ passed on both devices on Home-Private
 Key replacement the same evening: the router showed first handshakes from
 `192.168.2.5` (MacBook, from `192.168.20.180`) and `192.168.2.7` (iPhone,
 from `192.168.20.138`), SSH to the Mini worked from `192.168.2.5`, and after
-removal `wg show wgsrv1` listed only those two peers. The iPhone's Mullvad app
+removal `wg show wgsrv1` listed only those two clients. The iPhone's Mullvad app
 passed Mullvad's connection check with Force all apps on.
