@@ -29,7 +29,7 @@ It is part of [Home Networking](home-networking.md).
 | Router tunnel interface | `wgclt1`, address `10.67.250.247/32` | None yet |
 | DNS handed to devices | `10.64.0.1` (Mullvad's resolver, inside the tunnel) | Router default for now |
 | Kill switch | On | Not routed yet |
-| Can reach the Mac Mini and smart devices | Not directly; through the Reach home tunnel (see [Home Remote Access](home-remote-access.md)) | No |
+| Can reach the Mac Mini and smart devices | Not directly; through the Mini link tunnel (see [Home Remote Access](home-remote-access.md)) | No |
 
 ## How routing works
 
@@ -78,9 +78,9 @@ From a device on `Home-Private`:
 3. Try `http://192.168.1.100:8123`. It must fail: Home-Private cannot reach
    the Home network.
 
-Turn off All via home and the Mullvad app on the device first; Reach home can
-stay on, because it carries only home traffic. The MacBook's full tunnel
-carried all traffic during the first test and hid the result.
+Turn off Mini link and the Mullvad app on the device first. Mini link would
+make step 3 pass through the tunnel, and the Mullvad app hides the router's
+result. A full tunnel on the MacBook hid the result during the first test.
 
 On an iPhone, also turn off **Use Connectivity Assist** for Home-Private
 (Settings, Wi-Fi, Home-Private). Home-Private has no IPv6, and with it on the

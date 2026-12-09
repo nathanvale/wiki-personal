@@ -1,7 +1,7 @@
 ---
 family: system
 title: "Home Remote Access"
-summary: "Reaching home from outside through the router's WireGuard server; Reach home runs automatically on the MacBook and iPhone, the Mullvad app covers untrusted Wi-Fi; Tailscale is the fallback."
+summary: "Reaching home from outside through the router's WireGuard server; Mini link runs automatically on the MacBook and iPhone, the Mullvad app covers untrusted Wi-Fi; Tailscale is the fallback."
 created: "2026-12-09"
 tags: [vault-pilot]
 status: active
@@ -46,35 +46,32 @@ unused new one (`192.168.2.6`) were removed.
 
 ## Profiles
 
-A **Remote Access Profile** is one tunnel setup on a device; a device can hold
-more than one, and only one runs at a time. The WireGuard app labels them
-"Reach home" (the **Reach-Home Profile**) and "All via home" (the
-**All-Via-Home Profile**).
+A **Remote Access Profile** is one tunnel setup on a device. Each device has
+one: **Mini link**, which carries only `192.168.1.0/24` and `192.168.2.0/24`
+(no DNS line), so it reaches the Mac Mini and changes nothing else. It turns
+itself on (On-Demand):
 
-| Profile | Carries | Runs | Devices |
-| --- | --- | --- | --- |
-| **Reach home** | Only `192.168.1.0/24` and `192.168.2.0/24`; no DNS line | Automatically (On-Demand) | MacBook, iPhone |
-| **All via home** | Everything (`0.0.0.0/0`), DNS from the router | By hand, on Wi-Fi Nathan does not trust | MacBook |
-
-On-Demand rules:
-
-| Device | Rule |
+| Device | On-Demand rule |
 | --- | --- |
-| MacBook, Reach home | Wi-Fi, except `Telstra55EA33`; Ethernet off |
-| iPhone, Reach home | Mobile data on; Wi-Fi, except `Telstra55EA33` |
-| MacBook, All via home | Off |
+| MacBook | Wi-Fi, except `Telstra55EA33`; Ethernet off |
+| iPhone | Mobile data on; Wi-Fi, except `Telstra55EA33` |
+
+Until 9 December 2026 the profiles were named "Reach home" and "All via home".
+"Home" read as the house, so Nathan picked the wrong one at home. All via home
+(everything out through the home ISP) was deleted: the Mullvad app covers
+untrusted Wi-Fi instead.
 
 What each place gets:
 
 | Where | Browsing goes out through | Mac Mini |
 | --- | --- | --- |
 | `Telstra55EA33` or a home cable | Telstra (Home has no Mullvad) | Direct, no tunnel |
-| `Home-Private` | Mullvad | Through Reach home |
-| Mobile data or other Wi-Fi | That network, with no VPN | Through Reach home |
+| `Home-Private` | Mullvad | Through Mini link |
+| Mobile data or other Wi-Fi | That network, with no VPN | Through Mini link |
 
-Reach home gives no privacy away from home. On Wi-Fi Nathan does not trust,
-connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Reach
-home (iOS runs one VPN at a time), so the Mini is out of reach until he
+Mini link gives no privacy away from home. On Wi-Fi Nathan does not trust,
+connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Mini
+link (iOS runs one VPN at a time), so the Mini is out of reach until he
 disconnects it. The router cannot send
 remote access clients out through Mullvad: in UniFi Network 11.1.61 a
 policy-based route takes only home networks or devices as its source, not
@@ -102,7 +99,7 @@ away from home.
 | | Café Wi-Fi with Mullvad | Home-Private | `Telstra55EA33` |
 | --- | --- | --- | --- |
 | Who can see which sites | Mullvad only | Mullvad only (the router) | Telstra |
-| Mac Mini | No (disconnect Mullvad first) | Through Reach home | Direct |
+| Mac Mini | No (disconnect Mullvad first) | Through Mini link | Direct |
 | App needed | Mullvad app | None | None |
 
 ### Gotcha: updating the Mullvad app
@@ -127,7 +124,7 @@ down or the ISP address is unreachable.
    WireGuard Server 1, and add a client named after the device. UniFi picks
    the next free tunnel address and shows a QR code.
 3. In the WireGuard app on the new device, add a tunnel from the QR code.
-4. To make it Reach home: edit the tunnel, set Allowed IPs to
+4. To make it Mini link: rename the tunnel `Mini link`, set Allowed IPs to
    `192.168.1.0/24, 192.168.2.0/24`, clear DNS, and turn on On-Demand as in
    the rules table above. Keep a screenshot of the edit screen to yourself,
    because it shows the private key.
@@ -148,12 +145,6 @@ down or the ISP address is unreachable.
 3. In UniFi, WireGuard Server 1, Manage, tick the old client, Remove, Apply
    Changes.
 
-### Gotcha: All via home on Home-Private
-
-All via home sends everything through the home ISP, not Mullvad, even while
-the device is on `Home-Private`. Never give it an On-Demand rule, and turn it
-off before VPN leak tests.
-
 ### Gotcha: iPhone leaks over mobile data on Home-Private
 
 Home-Private has IPv4 only. With **Use Connectivity Assist** on for that
@@ -170,8 +161,9 @@ keys removed (port, tunnel address, client names and addresses) and
 the Mini, same day.
 
 Profiles tested the same afternoon: on Home-Private the MacBook reached the
-Mini over Reach home (seen by the Mini as `192.168.2.2`) while
-am.i.mullvad.net still showed Mullvad; the iPhone's Reach home handshake came
+Mini over Mini link (then named Reach home; seen by the Mini as
+`192.168.2.2`) while
+am.i.mullvad.net still showed Mullvad; the iPhone's handshake came
 from a Telstra mobile address with Wi-Fi off; Mullvad's connection check
 passed on both devices on Home-Private
 ([vpn-setup#12](https://github.com/nathanvale/vpn-setup/issues/12)).
