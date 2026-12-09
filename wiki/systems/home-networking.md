@@ -1,7 +1,7 @@
 ---
 family: system
 title: "Home Networking"
-summary: "As-built map of the home network: router, internet connection, networks, Wi-Fi, firewall zones, wired devices and where each credential lives."
+summary: "As-built map of home networking: router, internet connection, networks, Wi-Fi, firewall zones, wired devices and where each credential lives."
 created: "2026-12-09"
 tags: [vault-pilot]
 status: active
@@ -10,7 +10,7 @@ updated: "2026-12-09"
 
 # Home Networking
 
-This note is the map of the whole home network as built on 9 December 2026.
+This note is the map of all home networking as built on 9 December 2026.
 Read it first, then follow the linked note for the part you need. Values here
 were read from the live router, not copied from older notes; run the drift
 check below before trusting them on a later date.
@@ -25,16 +25,17 @@ this note says "home networking" for the whole setup.
   Each network below has its own number.
 - **Firewall zone**: a group of networks that share the same rules about what
   they may reach.
-- **Policy route**: a rule that sends one network's traffic down a chosen path,
-  here a VPN tunnel, instead of the normal internet connection.
-- **Kill switch**: if the VPN tunnel drops, traffic stops instead of falling
-  back to the normal connection.
-- **Drift**: the live router no longer matches what these notes say.
+- **Policy-based route**: a rule that sends one network's traffic down a
+  chosen path, here an **Egress Tunnel**, instead of the normal internet
+  connection. UniFi shows it under Policy Table and as a traffic route.
+- **Kill Switch**: see the vpn-setup glossary.
+- **Gateway drift**: the live router no longer matches what these notes say.
+  (Not the wiki's own "Drift", which is about family templates.)
 - `ppp0` is the router's internet connection; `wgclt1` is its Mullvad tunnel;
   `wgsrv1` is its WireGuard server.
 
 The router answers on a different address in each network: `192.168.1.1` from
-Home, `192.168.20.1` from Home-Private, `192.168.30.1` from Home-Torrent. Use
+the **Home Network** (UniFi name `Home`), `192.168.20.1` from Home-Private, `192.168.30.1` from Home-Torrent. Use
 the one for the network the device is on.
 
 ## Parts
@@ -43,7 +44,7 @@ the one for the network the device is on.
 | --- | --- | --- |
 | Router | The UniFi Dream Router 7, its firmware, SSH and recovery | [UniFi Dream Router 7](../products/unifi-dream-router-7.md) |
 | VPN Wi-Fi networks | `Home-Private` (Mullvad) and `Home-Torrent` (AirVPN, not built yet) | [VPN Wi-Fi Networks](vpn-wi-fi-networks.md) |
-| Remote access | Reaching home from outside over WireGuard; Tailscale as fallback | [Home Remote Access](home-remote-access.md) |
+| Remote access | Reaching the **Home Network** from outside through Mini link; Tailscale as fallback | [Home Remote Access](home-remote-access.md) |
 | Web access | Home Assistant at `ha.nathanvale.com` through Caddy and a Cloudflare tunnel | [Home Web Access](home-web-access.md) |
 
 ## Diagram
@@ -56,7 +57,7 @@ flowchart LR
   GW --- PRIV["Home-Private<br/>VLAN 20, 192.168.20.0/24<br/>Wi-Fi Home-Private"]
   GW --- TOR["Home-Torrent<br/>VLAN 30, 192.168.30.0/24<br/>no Wi-Fi yet"]
   GW --- WGS["WireGuard Server 1<br/>192.168.2.0/24"]
-  PRIV -->|policy route, kill switch| MUL["Mullvad tunnel<br/>au-mel-wg-401"]
+  PRIV -->|policy-based route, kill switch| MUL["Mullvad tunnel<br/>au-mel-wg-401"]
   HOME --- MINI["Mac Mini Server<br/>192.168.1.100, port 3"]
   MINI -->|outbound tunnel| CF["Cloudflare<br/>ha.nathanvale.com"]
 ```
@@ -69,7 +70,7 @@ flowchart LR
 | Home-Private | 20 | `192.168.20.0/24` | `192.168.20.1` | `10.64.0.1` (Mullvad) | Tunnelled | Mullvad, kill switch on |
 | Home-Torrent | 30 | `192.168.30.0/24` | `192.168.30.1` | Router (not yet set) | Tunnelled | Not routed yet |
 | WireGuard Server 1 | none | `192.168.2.0/24` | `192.168.2.1` | Router | VPN | ISP |
-| Mullvad (VPN Client) | none | `10.67.250.247/32` | none | `10.64.0.1` | External | Mullvad server `163.47.16.146` |
+| Mullvad (UniFi "VPN Client": the **Egress Tunnel**) | none | `10.67.250.247/32` | none | `10.64.0.1` | External | Mullvad server `163.47.16.146` |
 
 IPv6 is off on every local network. The router does not hand out IPv6
 addresses.
@@ -119,7 +120,7 @@ one unnamed device (`192.168.1.20`). Everything else uses Wi-Fi with DHCP.
 
 Never copy a secret into a note. Each one has a single home:
 
-| Secret | Home |
+| Secret | Kept in |
 | --- | --- |
 | Wi-Fi passwords | 1Password Personal: Home Wi-Fi, Home-Private Wi-Fi, Home-Torrent Wi-Fi (field: wireless network password) |
 | Router SSH password | 1Password Personal: Dream Router 7 SSH (field: password) |
@@ -135,7 +136,7 @@ Run the gateway drift check from a device on Home or Home-Private. It reads
 the router over SSH and changes nothing. Its prototype lives in the session
 scratchpad and is waiting for a home in the vpn-setup repository; until then
 the values it checks are the addressing plan above, the Mullvad endpoint and
-DNS, the kill switch flag, the WireGuard server port and peer count, and the
+DNS, the kill switch flag, the WireGuard server port and client count, and the
 Mac Mini reservation. Any line that says DRIFT means this note is out of date.
 
 ### After a firmware update
@@ -151,9 +152,10 @@ Mac Mini reservation. Any line that says DRIFT means this note is out of date.
 - Everyday devices, smart home devices and anything that needs the Mac Mini:
   `Telstra55EA33`.
 - Private browsing on a laptop or phone: `Home-Private`. It cannot reach the
-  Mac Mini, printers or smart devices.
+  Mac Mini, printers or smart devices directly; the device's Mini link reaches
+  the Mac Mini (see [Home Remote Access](home-remote-access.md)).
 - Torrenting: `Home-Torrent` once it is built. Until then, do not torrent:
-  the Home network blocks torrent apps, and Home-Private's Mullvad tunnel is
+  the **Home Network** blocks torrent apps, and Home-Private's Mullvad tunnel is
   kept for everyday browsing.
 
 ## Evidence

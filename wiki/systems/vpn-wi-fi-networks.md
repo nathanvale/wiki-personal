@@ -10,11 +10,12 @@ updated: "2026-12-09"
 
 # VPN Wi-Fi Networks
 
-A VPN Wi-Fi network is a separate network with its own Wi-Fi name. Joining it
-sends that device through a VPN; leaving it puts the device back on the normal
+A VPN Wi-Fi network (the glossary's **Routed Scope**) is a separate network
+with its own Wi-Fi name. Joining it sends that device through an **Egress
+Tunnel**; leaving it puts the device back on the normal
 internet path. Nothing is installed on the device. In the
 [vpn-setup glossary](https://github.com/nathanvale/vpn-setup/blob/main/GLOSSARY.md)
-each one is a **Routed Scope**, and its VPN is an **Egress Tunnel**.
+each one is a **Routed Scope**.
 
 It is part of [Home Networking](home-networking.md).
 
@@ -29,11 +30,11 @@ It is part of [Home Networking](home-networking.md).
 | Router tunnel interface | `wgclt1`, address `10.67.250.247/32` | None yet |
 | DNS handed to devices | `10.64.0.1` (Mullvad's resolver, inside the tunnel) | Router default for now |
 | Kill switch | On | Not routed yet |
-| Can reach the Mac Mini and smart devices | Not directly; through the Mini link tunnel (see [Home Remote Access](home-remote-access.md)) | No |
+| Can reach the Mac Mini and smart devices | Not directly; through the device's Mini link (see [Home Remote Access](home-remote-access.md)) | No |
 
 ## How routing works
 
-The UniFi policy route "Home-Private via Mullvad" adds two rules on the router:
+The UniFi policy-based route "Home-Private via Mullvad" adds two rules on the router:
 
 1. Anything from Home-Private going to a non-local address uses routing table
    178, whose only route is `default dev wgclt1`.
@@ -76,11 +77,12 @@ From a device on `Home-Private`:
 2. Check the device's public IP is not the home ISP address (the **Baseline
    IP**, Lightning Broadband PPPoE).
 3. Try `http://192.168.1.100:8123`. It must fail: Home-Private cannot reach
-   the Home network.
+   the **Home Network**.
 
 Turn off Mini link and the Mullvad app on the device first. Mini link would
 make step 3 pass through the tunnel, and the Mullvad app hides the router's
-result. A full tunnel on the MacBook hid the result during the first test.
+result. The retired All via home profile on the MacBook hid the result during
+the first test.
 
 On an iPhone, also turn off **Use Connectivity Assist** for Home-Private
 (Settings, Wi-Fi, Home-Private). Home-Private has no IPv6, and with it on the
@@ -103,7 +105,7 @@ it and confirm the connection returns.
 ### Add Home-Torrent (to do)
 
 Tracked on the [vpn-setup Wayfinder map](https://github.com/nathanvale/vpn-setup/issues/1):
-AirVPN account and config, VPN Client, policy route with kill switch for
+AirVPN account and config, VPN Client entry, policy-based route with kill switch for
 Home-Torrent, DNS set to AirVPN's resolver, the `Home-Torrent` Wi-Fi with the
 password from 1Password, then the same proofs.
 

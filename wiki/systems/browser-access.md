@@ -105,27 +105,29 @@ exception. Keep ordinary personal Chrome work on the native surface below.
 
 ### Nathan's home route
 
-For Ovis and Home Assistant, start at the canonical vault's
-Home web access (`vault: systems/home-web-access.md`)
-note. It owns the approved hostnames, private/public login behavior, runtime
+For Ovis and Home Assistant, start at the wiki note
+[Home Web Access](home-web-access.md); the vault note of the same name is
+history only. It owns the approved hostnames, private/public login behavior, runtime
 configuration locations and verification boundaries. Resolve the vault through
 `$HOME/.config/context/vault.md` if the adjacent checkout is unavailable.
 Read that setup before changing DNS, proxies, certificates or login protection;
 inspect the named runtime owners before treating recorded state as current.
 
-Nathan already uses WireGuard on his UniFi home router. Its
+Nathan already uses WireGuard on his UniFi home router: each device's Mini
+link (see [Home Remote Access](home-remote-access.md) and the
+vpn-setup glossary's **Remote Access Tunnel**). Its
 [VPN server settings](https://192.168.1.1/network/default/settings/vpn/server)
 are the existing configuration owner.
 
-- Home-LAN access may not need a VPN. For remote access, use an existing
-  authorized client route on the device making the connection, including the
+- Access from the Home Network needs no VPN. For remote access, use the
+  device's existing Mini link, including the
   execution host when needed. Verify routing, DNS and firewall access to the
-  actual Mini/app; do not infer addresses or client configuration. VPN access
+  actual Mini/app; do not infer addresses or Mini link settings. VPN access
   does not expose loopback listeners.
 - Inspect router settings read-only through native Chrome in the current
   personal profile. Hand login to Nathan.
 - Keep network effects in the foreground session. Obtain appropriate
-  authority before creating or importing peers, changing router rules or
+  authority before adding Remote Access Clients, changing router rules or
   certificate trust, replacing a VPN, or starting sharing. Preserve other Mini
   apps. Keep keys, configuration files, QR codes and credentials out of source
   and receipts.
