@@ -1,7 +1,7 @@
 ---
 family: system
 title: "Home Remote Access"
-summary: "Reaching the home network from outside through the router's WireGuard server; the Reach home profile runs automatically on the MacBook and iPhone, with Tailscale on the Mac Mini as the fallback."
+summary: "Reaching home from outside through the router's WireGuard server; Reach home runs automatically on the MacBook and iPhone, the Mullvad app covers untrusted Wi-Fi; Tailscale is the fallback."
 created: "2026-12-09"
 tags: [vault-pilot]
 status: active
@@ -32,11 +32,15 @@ the home ISP, not Mullvad.
 
 | Peer name in UniFi | Tunnel address |
 | --- | --- |
-| Nathan MacBook | `192.168.2.2` |
-| Nathan iPhone | `192.168.2.3` |
-| Nathan iPhone 18 Pro Max | `192.168.2.4` |
+| Nathan MacBook 2026-12 | `192.168.2.5` |
+| Nathan iPhone 18 2026-12b | `192.168.2.7` |
 
-Each peer's private key lives only on that device, in the WireGuard app.
+Each peer's private key lives only on that device, in the WireGuard app. One
+key per device: two devices on one key knock each other off the tunnel.
+
+Both keys were replaced on 9 December 2026 after screenshots showed the old
+ones; the old peers (`192.168.2.2`, `192.168.2.3`, `192.168.2.4`) and an
+unused new one (`192.168.2.6`) were removed.
 
 ## Profiles
 
@@ -45,7 +49,7 @@ runs at a time.
 
 | Profile | Carries | Runs | Devices |
 | --- | --- | --- | --- |
-| **Reach home** | Only `192.168.1.0/24` and `192.168.2.0/24`; no DNS line | Automatically (On-Demand) | MacBook, iPhone 18 Pro Max |
+| **Reach home** | Only `192.168.1.0/24` and `192.168.2.0/24`; no DNS line | Automatically (On-Demand) | MacBook, iPhone |
 | **All via home** | Everything (`0.0.0.0/0`), DNS from the router | By hand, on Wi-Fi Nathan does not trust | MacBook |
 
 On-Demand rules:
@@ -65,12 +69,42 @@ What each place gets:
 | Mobile data or other Wi-Fi | That network, with no VPN | Through Reach home |
 
 Reach home gives no privacy away from home. On Wi-Fi Nathan does not trust,
-switch to the Mullvad app; it replaces Reach home (iOS runs one VPN at a time),
-so the Mini is out of reach until he switches back. The router cannot send
+connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Reach
+home (iOS runs one VPN at a time), so the Mini is out of reach until he
+disconnects it. The router cannot send
 remote access peers out through Mullvad: in UniFi Network 11.1.61 a
 policy-based route takes only home networks or devices as its source, not
 WireGuard Server 1
 ([vpn-setup#17](https://github.com/nathanvale/vpn-setup/issues/17)).
+
+## Mullvad app
+
+The Mullvad VPN app on the iPhone is for Wi-Fi Nathan does not trust. It uses
+the same Mullvad account as the router; Mullvad lists the phone as the device
+"Cute Ghost". It stays disconnected at home.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Force all apps | On | No app can send traffic around the tunnel |
+| Local network sharing | Off | Nothing else on café Wi-Fi can reach the phone |
+| Quantum-resistant tunnel | On | Default |
+| DAITA, custom DNS, DNS content blockers | Off | Defaults |
+
+While it is connected with Local network sharing off, iPhone Mirroring,
+AirDrop and AirPlay stop working. That is fine, because the app is only used
+away from home.
+
+| | Café Wi-Fi with Mullvad | Home-Private | `Telstra55EA33` |
+| --- | --- | --- | --- |
+| Who can see which sites | Mullvad only | Mullvad only (the router) | Telstra |
+| Mac Mini | No (disconnect Mullvad first) | Through Reach home | Direct |
+| App needed | Mullvad app | None | None |
+
+### Gotcha: updating the Mullvad app
+
+With Force all apps on, an App Store update of Mullvad while it is connected
+cuts the phone's internet until the phone restarts. Disconnect Mullvad before
+updating it, or restart the phone if the internet stops after an update.
 
 ## Fallback
 
@@ -92,10 +126,22 @@ down or the ISP address is unreachable.
    `192.168.1.0/24, 192.168.2.0/24`, clear DNS, and turn on On-Demand as in
    the rules table above. Keep a screenshot of the edit screen to yourself,
    because it shows the private key.
+   UniFi shows the QR code and config only once. Scan the QR on the device it
+   belongs to; a downloaded `.conf` lands in the browser's download folder,
+   which on the MacBook syncs to Google Drive, so delete it (and empty the
+   Drive bin) after importing.
 5. Away from home Wi-Fi, turn the tunnel on and open
    `https://ha.nathanvale.com`. It should open without the Google login.
 6. Add the device to the peer table above. The drift check expects the number
    of peers to match this table, so it will report drift until both agree.
+
+### Replace a device's key
+
+1. Add a new client for the device (as in "Add a device") and set it up.
+2. Check the router sees its first handshake from that device:
+   `wg show wgsrv1 dump` over SSH, looking at its tunnel address.
+3. In UniFi, WireGuard Server 1, Manage, tick the old client, Remove, Apply
+   Changes.
 
 ### Gotcha: All via home on Home-Private
 
@@ -124,3 +170,9 @@ am.i.mullvad.net still showed Mullvad; the iPhone's Reach home handshake came
 from a Telstra mobile address with Wi-Fi off; Mullvad's connection check
 passed on both devices on Home-Private
 ([vpn-setup#12](https://github.com/nathanvale/vpn-setup/issues/12)).
+
+Key replacement the same evening: the router showed first handshakes from
+`192.168.2.5` (MacBook, from `192.168.20.180`) and `192.168.2.7` (iPhone,
+from `192.168.20.138`), SSH to the Mini worked from `192.168.2.5`, and after
+removal `wg show wgsrv1` listed only those two peers. The iPhone's Mullvad app
+passed Mullvad's connection check with Force all apps on.
