@@ -58,8 +58,23 @@ itself on (On-Demand):
 
 The iPhone rule leaves other Wi-Fi out on purpose (set 9 December 2026): iOS
 runs one VPN at a time, so an automatic Mini link on café Wi-Fi could knock
-the Mullvad app off without Nathan noticing. The MacBook has no Mullvad app,
-so it keeps the wider rule.
+the Mullvad app off without Nathan noticing. The MacBook keeps the wider rule
+because a narrow one cannot work there: macOS shows Wi-Fi names only to apps
+with Location Services, and WireGuard never asks for it, so a rule naming
+`Home-Private` never fires (tested 9 December 2026). The wider rule works
+because an unreadable name never matches the exception.
+
+At a café the MacBook joins the iPhone's Personal Hotspot instead of the café's
+Wi-Fi (Nathan's choice, 9 December 2026). The hotspot shares only the phone's
+mobile data, not its VPN, so the MacBook's own Mini link still reaches the Mac
+Mini, and the café sees nothing. If mobile data does not work, the MacBook
+falls back to café Wi-Fi with no Mullvad: the café can see which sites it
+visits (pages stay encrypted), and Mini link still reaches the Mac Mini.
+Nathan accepts that for the rare times it happens. The MacBook also has the
+Mullvad app (see [Mullvad app](#mullvad-app)), to connect by hand on café Wi-Fi.
+On the MacBook, Mullvad and Mini link cannot work together: with Mullvad
+connected the Mac Mini is out of reach, even with Local network sharing on.
+Disconnect Mullvad to reach the Mini.
 
 Until 9 December 2026 the profiles were named "Reach home" and "All via home".
 "Home" read as the house, so Nathan picked the wrong one at home. All via home
@@ -73,7 +88,8 @@ What each place gets:
 | `Telstra55EA33` or a cable at the house | The ISP, Lightning Broadband (no Mullvad) | Direct, no tunnel |
 | `Home-Private` | Mullvad | Through Mini link |
 | Mobile data | That network, with no VPN | Through Mini link |
-| Other Wi-Fi (café, hotel) | The Mullvad app (iPhone) | iPhone: tap Mini link on by hand, which disconnects Mullvad. MacBook: Mini link, automatically |
+| Other Wi-Fi (café, hotel) | The Mullvad app | iPhone: tap Mini link on by hand, which disconnects Mullvad. MacBook: disconnect Mullvad; Mini link is on automatically |
+| MacBook on the iPhone's hotspot | The iPhone's mobile data (not its VPN) | MacBook: Mini link, automatically |
 
 Mini link gives no privacy away from the house. On an **Untrusted Network**,
 connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Mini
@@ -90,6 +106,11 @@ The Mullvad VPN app on the iPhone is its **Provider App**, for an **Untrusted
 Network** such as café or hotel Wi-Fi. It uses
 the same Mullvad account as the router; Mullvad lists the phone as the device
 "Cute Ghost". It stays disconnected at home.
+
+The MacBook has the Mullvad app too (device "Agile Clam"), installed with
+`mise run install:mullvad-desktop` in vpn-setup, with Local network sharing,
+Auto-connect and Lockdown mode off. Nathan connects it by hand on café Wi-Fi
+and leaves it disconnected otherwise.
 
 | Setting | Value | Why |
 | --- | --- | --- |
