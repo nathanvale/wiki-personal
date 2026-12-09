@@ -10,13 +10,13 @@ updated: "2026-12-09"
 
 # Home Remote Access
 
-Remote access lets Nathan's own devices reach the home network from anywhere,
-as if they were at home. It is the **Remote Access Tunnel** in the
+Remote access lets Nathan's own devices reach the **Home Network** from any
+other network, as if they were plugged in there. It is the **Remote Access Tunnel** in the
 [vpn-setup glossary](https://github.com/nathanvale/vpn-setup/blob/main/GLOSSARY.md),
 and part of [Home Networking](home-networking.md).
 
-It is not a privacy VPN. Anything it carries to the internet leaves through
-the home ISP, not Mullvad.
+It gives no privacy. Mini link carries only home addresses, so nothing it
+carries reaches the internet.
 
 ## Setup
 
@@ -24,8 +24,8 @@ the home ISP, not Mullvad.
 | --- | --- |
 | Server | UniFi "WireGuard Server 1" on the router |
 | Listens on | The router's ISP address (Internet 1, `ppp0`), UDP port 51820 |
-| Tunnel network | `192.168.2.0/24`, router at `192.168.2.1` |
-| DNS given to clients | The router, so `ha.nathanvale.com` resolves to the Mac Mini privately |
+| Tunnel Subnet | `192.168.2.0/24`, router at `192.168.2.1` |
+| DNS offered to clients | The router (`192.168.2.1`). Mini link has no DNS line, so it does not use it: `ha.nathanvale.com` takes the public path over Mini link (checked 9 December 2026) |
 | Firewall zone | VPN: can reach Home, cannot reach Home-Private or Home-Torrent |
 
 ## Remote access clients
@@ -37,8 +37,8 @@ Each device is a **Remote Access Client** in the vpn-setup glossary.
 | Nathan MacBook 2026-12 | `192.168.2.5` |
 | Nathan iPhone 18 2026-12b | `192.168.2.7` |
 
-Each client's private key lives only on that device, in the WireGuard app. One
-key per device: two devices on one key knock each other off the tunnel.
+Each client's private key lives only on that device, in the WireGuard app,
+with one key per device (see **Remote Access Client** in the glossary).
 
 Both keys were replaced on 9 December 2026 after screenshots showed the old
 ones; the old clients (`192.168.2.2`, `192.168.2.3`, `192.168.2.4`) and an
@@ -46,8 +46,8 @@ unused new one (`192.168.2.6`) were removed.
 
 ## Profiles
 
-A **Remote Access Profile** is one tunnel setup on a device. Each device has
-one: **Mini link**, which carries only `192.168.1.0/24` and `192.168.2.0/24`
+Each device has one **Remote Access Profile** (the WireGuard app calls it a
+tunnel): Mini link (glossary **Mini Link**), which carries only `192.168.1.0/24` and `192.168.2.0/24`
 (no DNS line), so it reaches the Mac Mini and changes nothing else. It turns
 itself on (On-Demand):
 
@@ -65,16 +65,16 @@ What each place gets:
 
 | Where | Browsing goes out through | Mac Mini |
 | --- | --- | --- |
-| `Telstra55EA33` or a home cable | Telstra (Home has no Mullvad) | Direct, no tunnel |
+| `Telstra55EA33` or a cable at the house | The ISP, Lightning Broadband (no Mullvad) | Direct, no tunnel |
 | `Home-Private` | Mullvad | Through Mini link |
 | Mobile data or other Wi-Fi | That network, with no VPN | Through Mini link |
 
-Mini link gives no privacy away from home. On Wi-Fi Nathan does not trust,
+Mini link gives no privacy away from the house. On an **Untrusted Network**,
 connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Mini
 link (iOS runs one VPN at a time), so the Mini is out of reach until he
 disconnects it. The router cannot send
 remote access clients out through Mullvad: in UniFi Network 11.1.61 a
-policy-based route takes only home networks or devices as its source, not
+policy-based route takes only local networks (VLANs) or devices as its source, not
 WireGuard Server 1
 ([vpn-setup#17](https://github.com/nathanvale/vpn-setup/issues/17)).
 
@@ -98,21 +98,21 @@ away from home.
 
 | | Café Wi-Fi with Mullvad | Home-Private | `Telstra55EA33` |
 | --- | --- | --- | --- |
-| Who can see which sites | Mullvad only | Mullvad only (the router) | Telstra |
-| Mac Mini | No (disconnect Mullvad first) | Through Mini link | Direct |
+| Who can see which sites | Mullvad only | Mullvad only (the router) | The ISP (Lightning Broadband) |
+| Mac Mini | No (disconnect the Mullvad app first) | Through Mini link | Direct |
 | App needed | Mullvad app | None | None |
 
 ### Gotcha: updating the Mullvad app
 
 With Force all apps on, an App Store update of Mullvad while it is connected
-cuts the phone's internet until the phone restarts. Disconnect Mullvad before
+cuts the phone's internet until the phone restarts. Disconnect the app before
 updating it, or restart the phone if the internet stops after an update.
 
 ## Fallback
 
 Tailscale runs on the Mac Mini (Homebrew, machine name `mac-mini-server`,
 address `100.87.227.1`). It shares no subnet routes, so it reaches the Mini
-only, not the rest of the home network. Use it when the WireGuard server is
+only, not the rest of the **Home Network**. Use it when the WireGuard server is
 down or the ISP address is unreachable.
 
 ## Runbooks
@@ -123,7 +123,8 @@ down or the ISP address is unreachable.
 2. On another screen (the MacBook), open UniFi: Settings, VPN, VPN Server,
    WireGuard Server 1, and add a client named after the device. UniFi picks
    the next free tunnel address and shows a QR code.
-3. In the WireGuard app on the new device, add a tunnel from the QR code.
+3. In the WireGuard app on the new device, add a tunnel (a Remote Access
+   Profile) from the QR code.
 4. To make it Mini link: rename the tunnel `Mini link`, set Allowed IPs to
    `192.168.1.0/24, 192.168.2.0/24`, clear DNS, and turn on On-Demand as in
    the rules table above. Keep a screenshot of the edit screen to yourself,
@@ -132,8 +133,9 @@ down or the ISP address is unreachable.
    belongs to; a downloaded `.conf` lands in the browser's download folder,
    which on the MacBook syncs to Google Drive, so delete it (and empty the
    Drive bin) after importing.
-5. Away from home Wi-Fi, turn the tunnel on and open
-   `https://ha.nathanvale.com`. It should open without the Google login.
+5. On mobile data, check Mini link connects and `ssh mac-mini` works.
+   `https://ha.nathanvale.com` shows the Google login, because Mini link has
+   no DNS line (open decision: add DNS `192.168.2.1` to Mini link).
 6. Add the device to the client table above. The drift check expects the number
    of clients to match this table, so it will report drift until both agree.
 
