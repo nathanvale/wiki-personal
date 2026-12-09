@@ -135,7 +135,8 @@ down or the ISP address is unreachable.
    Drive bin) after importing.
 5. On mobile data, check Mini link connects and `ssh mac-mini` works.
    `https://ha.nathanvale.com` shows the Google login, because Mini link has
-   no DNS line (open decision: add DNS `192.168.2.1` to Mini link).
+   no DNS line. The Home Assistant app uses `http://192.168.1.100:8123`
+   instead (see [Home Web Access](home-web-access.md)).
 6. Add the device to the client table above. The drift check expects the number
    of clients to match this table, so it will report drift until both agree.
 

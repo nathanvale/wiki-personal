@@ -40,9 +40,14 @@ trust boundary: any device on those two networks reaches Nathan's Home
 Assistant account without a login. Adding another network to that list is a
 new access decision.
 
-The Home Assistant iPhone app cannot pass the Google login. Mini link reaches
-Caddy only if the phone uses the router's DNS, and Mini link has no DNS line,
-so this is an open decision (see [Home Remote Access](home-remote-access.md)).
+The Home Assistant iPhone app cannot pass the Google login, so it skips the
+domain: its Internal URL and External URL are both `http://192.168.1.100:8123`,
+with `Telstra55EA33` as its home Wi-Fi (set 9 December 2026). That works on
+`Telstra55EA33` directly and anywhere Mini link is on (see
+[Home Remote Access](home-remote-access.md)). It does not work while the
+Mullvad app is connected. Mini link keeps no DNS line on purpose: the router
+forwards lookups to the ISP's resolvers, so router DNS would leak every
+Home-Private lookup to the ISP.
 
 Home Assistant also listens on port 8123 on every interface of the Mini
 (OrbStack, checked 9 December 2026), so any device on the Home Network can
