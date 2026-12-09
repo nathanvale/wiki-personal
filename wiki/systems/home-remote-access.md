@@ -64,9 +64,11 @@ so it keeps the wider rule.
 At a café the MacBook joins the iPhone's Personal Hotspot instead of the café's
 Wi-Fi (Nathan's choice, 9 December 2026). The hotspot shares only the phone's
 mobile data, not its VPN, so the MacBook's own Mini link still reaches the Mac
-Mini, and the café sees nothing. The MacBook has no Mullvad app; install one
-only if it must use café Wi-Fi, and then narrow its On-Demand rule like the
-iPhone's.
+Mini, and the café sees nothing. If mobile data does not work, the MacBook
+falls back to café Wi-Fi with no Mullvad: the café can see which sites it
+visits (pages stay encrypted), and Mini link still reaches the Mac Mini.
+Nathan accepts that for the rare times it happens. The MacBook has no Mullvad
+app; if that changes, narrow its On-Demand rule like the iPhone's.
 
 Until 9 December 2026 the profiles were named "Reach home" and "All via home".
 "Home" read as the house, so Nathan picked the wrong one at home. All via home
