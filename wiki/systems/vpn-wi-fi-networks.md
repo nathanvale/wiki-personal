@@ -53,6 +53,13 @@ the zone firewall, which is why the "Block Tunnelled DNS to Gateway" policy
 never matched and is now paused. Leave it paused: turning it on changes
 nothing, and the redirect is what keeps DNS inside the tunnel.
 
+Every DNS query from Home-Private is answered by Mullvad's resolver, even one
+addressed to another server such as `1.1.1.1` or a Cloudflare nameserver (the
+reply lacks the authoritative flag). Mullvad caches "name not found", so a
+DNS record created minutes ago can look missing from Home-Private. Check new
+records over DNS-over-HTTPS instead:
+`curl -s -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=<name>&type=A'`.
+
 Proof, 9 December 2026: ten probe queries to the router from Home-Private
 produced zero packets on the ISP link (`ppp0`) and three upstream queries on
 `wgclt1`. The resolver seen by a public leak test was `163.47.16.146`, the

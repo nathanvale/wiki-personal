@@ -60,8 +60,16 @@ WireGuard on demand instead (see [Home Remote Access](home-remote-access.md)).
 - Cloudflare tunnel `ovis-mini` runs on the Mini and connects outward, so no
   port is open on the router.
 - The tunnel sends `ha.nathanvale.com` to `127.0.0.1:8123` and requires a
-  valid Cloudflare Access login. It also carries `library.myagentdojo.com`
-  (port 8787) for another project.
+  valid Cloudflare Access login. It also carries `books-mcp.nathanvale.com`
+  (port 8787), the world-library MCP server, which requires its own bearer
+  key. `books.nathanvale.com` is reserved for a future books web app.
+- MCP hostnames follow `<service>-mcp.nathanvale.com` with the endpoint at
+  `/mcp`: one level deep so the wildcard certificates cover it, and separate
+  from the app's hostname so each can have its own login rule.
+- The tunnel's `cert.pem` belongs to the `myagentdojo.com` zone, so
+  `cloudflared tunnel route dns` puts records in the wrong zone (it created
+  `books-mcp.nathanvale.com.myagentdojo.com`). Add `nathanvale.com` records in
+  the Cloudflare dashboard instead, as a proxied CNAME to the tunnel.
 - Cloudflare Access allows only Google sign-in as `hi@nathanvale.com`.
 
 ## Where it is configured
