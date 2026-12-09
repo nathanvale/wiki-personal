@@ -61,6 +61,13 @@ runs one VPN at a time, so an automatic Mini link on café Wi-Fi could knock
 the Mullvad app off without Nathan noticing. The MacBook has no Mullvad app,
 so it keeps the wider rule.
 
+At a café the MacBook joins the iPhone's Personal Hotspot instead of the café's
+Wi-Fi (Nathan's choice, 9 December 2026). The hotspot shares only the phone's
+mobile data, not its VPN, so the MacBook's own Mini link still reaches the Mac
+Mini, and the café sees nothing. The MacBook has no Mullvad app; install one
+only if it must use café Wi-Fi, and then narrow its On-Demand rule like the
+iPhone's.
+
 Until 9 December 2026 the profiles were named "Reach home" and "All via home".
 "Home" read as the house, so Nathan picked the wrong one at home. All via home
 (everything out through the home ISP) was deleted: the Mullvad app covers
@@ -74,6 +81,7 @@ What each place gets:
 | `Home-Private` | Mullvad | Through Mini link |
 | Mobile data | That network, with no VPN | Through Mini link |
 | Other Wi-Fi (café, hotel) | The Mullvad app (iPhone) | iPhone: tap Mini link on by hand, which disconnects Mullvad. MacBook: Mini link, automatically |
+| MacBook on the iPhone's hotspot | The iPhone's mobile data (not its VPN) | MacBook: Mini link, automatically |
 
 Mini link gives no privacy away from the house. On an **Untrusted Network**,
 connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Mini
