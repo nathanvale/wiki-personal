@@ -54,7 +54,12 @@ itself on (On-Demand):
 | Device | On-Demand rule |
 | --- | --- |
 | MacBook | Wi-Fi, except `Telstra55EA33`; Ethernet off |
-| iPhone | Mobile data on; Wi-Fi, except `Telstra55EA33` |
+| iPhone | Mobile data on; Wi-Fi, only `Home-Private` |
+
+The iPhone rule leaves other Wi-Fi out on purpose (set 9 December 2026): iOS
+runs one VPN at a time, so an automatic Mini link on café Wi-Fi could knock
+the Mullvad app off without Nathan noticing. The MacBook has no Mullvad app,
+so it keeps the wider rule.
 
 Until 9 December 2026 the profiles were named "Reach home" and "All via home".
 "Home" read as the house, so Nathan picked the wrong one at home. All via home
@@ -67,7 +72,8 @@ What each place gets:
 | --- | --- | --- |
 | `Telstra55EA33` or a cable at the house | The ISP, Lightning Broadband (no Mullvad) | Direct, no tunnel |
 | `Home-Private` | Mullvad | Through Mini link |
-| Mobile data or other Wi-Fi | That network, with no VPN | Through Mini link |
+| Mobile data | That network, with no VPN | Through Mini link |
+| Other Wi-Fi (café, hotel) | The Mullvad app (iPhone) | iPhone: tap Mini link on by hand, which disconnects Mullvad. MacBook: Mini link, automatically |
 
 Mini link gives no privacy away from the house. On an **Untrusted Network**,
 connect the Mullvad app (see [Mullvad app](#mullvad-app)); it replaces Mini
